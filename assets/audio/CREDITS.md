@@ -28,8 +28,8 @@
 
 ## 구역별 전투 배경음 (assets/audio/bgm/zone — 2026-12-05, D-159)
 - 팀(홍도도)이 2026-10-31 디스코드 #참고자료방에 올린 "각 스테이지에 어울릴 듯 한 배경음악" 10곡. 원본 mp3는 `assets/audio/bgm/stage/`(앱에 안 넣음).
-- **출처 · 사용 조건(상업 이용 · 재배포 · 저작자 표시) 확인 전** — 확인될 때까지 공개 저장소에 커밋하지 않는다. 파일이 없으면 게임은 `bgm/battle.ogg`로 대신 튼다.
-- 곡: In Dark Down · Battle Maniacs · 異形 · 怒りの鉄槌 · Dark Stagnation · All Or Nothing～乾坤一擲～ · 伏魔殿 · 追憶のプライベートアイ · Scarlet Chamber · Sound Wave (작곡가 · 사이트는 확인 뒤 여기에)
+- **사용 조건: CC0** — 2026-12-13 팀 회의 답("배경음은 CC0, 저작자 표시만 확인하면 됨") · 같은 날 사용자 확인(Q-055 사용 조건 끝) → 저장소에 올림. 파일이 없으면 게임은 `bgm/battle.ogg`로 대신 튼다.
+- 곡: In Dark Down · Battle Maniacs · 異形 · 怒りの鉄槌 · Dark Stagnation · All Or Nothing～乾坤一擲～ · 伏魔殿 · 追憶のプライベートアイ · Scarlet Chamber · Sound Wave (작곡가 · 사이트: 팀이 알려 주면 여기에 적음 — CC0라 표시 의무는 없음)
 - 다시 만들기: `python tools/audio/build_zone_bgm.py` (앞뒤 무음 자르기 · battle.ogg 크기에 맞춤 · Vorbis q3)
 
 ## 성용 님 효과음 (assets/audio/sfx_team — 2026-12-05, D-160 · D-161)

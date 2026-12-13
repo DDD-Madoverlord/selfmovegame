@@ -83,7 +83,7 @@ def run(ctx):
     st = g.js('return { name: sound.bgm && sound.bgm.name, src: sound.bgm && sound.bgm.el.src, paused: sound.bgm && sound.bgm.el.paused };')
     ctx.check(st['name'] == want and st['paused'] is False, f'전투 배경음 = 구역 1 곡 ({want})', str(st))
 
-    # 곡 파일을 못 읽으면 battle 곡으로 대신 (공개 저장소에는 구역 곡을 안 올림)
+    # 곡 파일을 못 읽으면 battle 곡으로 대신 (앱판은 처음 쓸 때 받으므로 받기 전 · 못 받을 때)
     st = g.js("""const sm = await import('/js/engine_v2/audio/sound_v2.js');
         sm.BGM.zone__missing = 'bgm/zone/__missing.ogg'; sound.playBgm('zone__missing', 0.1);
         await new Promise(r => setTimeout(r, 1500)); const name = sound.bgm && sound.bgm.name; delete sm.BGM.zone__missing;

@@ -33,7 +33,7 @@ assets/audio/sfx_ext/
 
 # 사용 조건(상업 이용 · 재배포 · 저작자 표시) 확인 전 음원 — Q-055, assets/audio/CREDITS.md
 # 파일이 없으면 게임은 예전 소리로 대신 틂. 조건이 확인되면 CREDITS.md에 출처를 적고 그 줄을 지운 뒤 커밋
-assets/audio/bgm/zone/
+# (구역 배경음 bgm/zone/은 2026-12-13 CC0 확인으로 올림)
 assets/audio/sfx_team/
 assets/audio/sungyong_20261107/
 assets/audio/sfx_new/

@@ -533,7 +533,7 @@ class SoundManager {
         const el = new Audio(src);
         el.loop = true;
         el.preload = 'auto';
-        // 구역 곡 파일이 없으면(공개 저장소에는 안 올림 — 사용 조건 확인 전) 지금 전투곡으로 대신
+        // 구역 곡 파일이 없으면(못 받았거나 앱 밖 파일을 아직 못 받음) 지금 전투곡으로 대신
         if (name.startsWith('zone_')) {
             el.addEventListener('error', () => {
                 if (this.bgm?.el !== el) return;
