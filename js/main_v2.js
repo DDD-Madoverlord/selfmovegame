@@ -18,6 +18,7 @@ import { showTitle, skipTitle } from './ui_v2/title_v2.js';
 import { playLogoIntro } from './ui_v2/logoIntro_v2.js';
 import { maybePromptAccount } from './ui_v2/account_v2.js';
 import { mountTuneTab } from './ui_v2/tunePanel_v2.js';
+import { initBackButton } from './ui_v2/backButton_v2.js';
 import { shouldPlayIntro, playStoryIntro, introZoneOf } from './ui_v2/storyIntro_v2.js';
 import { isApp, checkForUpdate } from './ui_v2/appUpdate_v2.js';
 import { applyVfxChoices, readVfxChoices, readVfxStyle } from './engine_v2/vfx/vfxVariants.js';
@@ -274,5 +275,6 @@ export function initGameRouterV2() {
         setTimeout(() => prefetchRemote((ZONE_BGM[zone] || []).map(n => `assets/audio/bgm/zone/${n}.ogg`)), 4000);
     });
     window.madOverlordGameV2 = new GameRouterV2();
+    initBackButton({ battleBusy: () => battleEngineV2.cinematic === true, save: () => progress.save() });   // Android 뒤로 단추 (12-15)
     mountTuneTab();   // 밸런스 조절 탭 (시험용, D-127 — 시험 모드·?tune=1·값이 바뀌어 있을 때만 보임)
 }

@@ -7,9 +7,8 @@
     <script>if (new URLSearchParams(location.search).get('capture') === '1') document.documentElement.classList.add('capture');
         // 게임 연구소 안 스킬 미리보기 (11-05 피드백 11번, lab_v2.js): 무대만, 캐릭터와 첫 적이 보이게 잘라 채움
         if (new URLSearchParams(location.search).get('embed') === '1') document.documentElement.classList.add('capture', 'embed');</script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;700&family=Noto+Sans+KR:wght@400;700&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+    <!-- 글꼴은 앱 안에 (12-15, tools/fonts/fetch_fonts.py) — 인터넷이 없어도 같은 글자 모양 -->
+    <link rel="stylesheet" href="assets/fonts/fonts.css">
     <!-- 테스트 화면: 게임과 같은 리그 엔진(js/engine_v2/rig/)·이펙트 정의로 캐릭터 동작·스킬과 적 이펙트를 한 화면에서 확인 (전투 로직 없음) -->
     <style>
         :root {
