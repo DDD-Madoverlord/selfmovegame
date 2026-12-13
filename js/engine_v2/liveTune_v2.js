@@ -16,6 +16,7 @@
    ========================================================================== */
 
 import { ROLE, MELEE_FEATURE } from './battle/tuning.js';
+import { devToolsAllowed } from './devGate_v2.js';
 import { GRADES, GRADE_BASE, LEG, LEG_BASE, GRADE_TRAIT, GRADE_TRAIT_BASE } from './growth_v2.js';
 
 const KEY = 'mo_dev_tune';
@@ -116,7 +117,8 @@ function load() {
     tune = fresh();
     forceGrade = null;
     let saved = null;
-    try { saved = JSON.parse(read(KEY) || 'null'); } catch (e) { saved = null; }
+    // 플레이 묶음 · 공개 웹판에서는 이 기기에 남은 조절 값을 읽지 않음 (devGate_v2.js)
+    try { saved = devToolsAllowed() ? JSON.parse(read(KEY) || 'null') : null; } catch (e) { saved = null; }
     if (saved && typeof saved === 'object') {
         for (const p of leafPaths()) {
             const v = getAt(saved, p);
@@ -128,6 +130,7 @@ function load() {
 }
 
 function persist() {
+    if (!devToolsAllowed()) return;
     store(KEY, liveTune.isModified() ? JSON.stringify({ ...tune, forceGrade }) : null);
     push();
     listeners.forEach(fn => { try { fn(tune); } catch (e) { console.error(e); } });
@@ -138,7 +141,7 @@ export const liveTune = {
     base: () => fresh(),
     /** path: 'playerAtk' | 'enemyHp' | 'charAtk.mech' | 'role.ranged.dps' | 'grade.rare.atkSpd' | 'leg.base' | 'trait.power' | 'melee.building' */
     set(path, value) {
-        if (!okFor(path, value) || getAt(tune, path) == null || typeof getAt(tune, path) === 'object') return false;
+        if (!devToolsAllowed() || !okFor(path, value) || getAt(tune, path) == null || typeof getAt(tune, path) === 'object') return false;
         setAt(tune, path, clampPath(path, value));
         persist();
         return true;
@@ -179,6 +182,7 @@ export const liveTune = {
         return forceGrade;
     },
     setForcedGrade(id) {
+        if (!devToolsAllowed()) return;
         forceGrade = GRADE_IDS.includes(id) ? id : null;
         persist();
     },
@@ -192,9 +196,10 @@ export const liveTune = {
     },
     /** 조절 탭을 보이게 할지 (시험 모드 탭 · 주소 ?tune=1 · 값이 바뀌어 있으면 항상) */
     isEnabled() {
-        return read(KEY_ON) === '1' || this.isModified();
+        return devToolsAllowed() && (read(KEY_ON) === '1' || this.isModified());
     },
     enable(on = true) {
+        if (!devToolsAllowed()) return;
         store(KEY_ON, on ? '1' : null);
         listeners.forEach(fn => { try { fn(tune); } catch (e) { console.error(e); } });
     },

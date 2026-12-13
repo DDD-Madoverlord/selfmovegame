@@ -243,6 +243,8 @@ def check_play_index(path):
     page = open(path, encoding='utf-8').read()
     if 'madOverlordUpdateFeed' in page:
         sys.exit('플레이판 index.html에 업데이트 주소 설정이 남아 있습니다. 빌드를 중단합니다.')
+    if 'madOverlordDevTools' in page:   # 시험 모드 표시 (js/engine_v2/devGate_v2.js)
+        sys.exit('플레이판 index.html에 시험 모드 표시가 남아 있습니다. 빌드를 중단합니다.')
 
 
 def build_apk(version, build, config_arg, play=False):

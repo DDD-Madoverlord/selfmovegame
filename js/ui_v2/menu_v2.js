@@ -23,6 +23,7 @@ import { sound } from '../engine_v2/audio/sound_v2.js';
 import { icon, fillIcons } from './icons.js';
 import { openSettings } from './settingsPanel_v2.js';
 import { liveTune } from '../engine_v2/liveTune_v2.js';
+import { devToolsAllowed } from '../engine_v2/devGate_v2.js';
 import { TacticalRadar } from './radar_v2.js';
 import { StageMap, stageNpcs, plainName } from './stageMap_v2.js';
 import { openGrowthPanel, specialHtml } from './growthUi_v2.js';
@@ -94,7 +95,7 @@ export class MenuController {
      *  한 번 더 5번 누르면 캐릭터·파츠도 전부 해제 — 그때부터는 저장을 메모리에만 함 (progress_v2.js unlockEverythingTemp) */
     initUnlockTaps() {
         const emblem = this.root && this.root.querySelector('.v2-brand__emblem');
-        if (!emblem) return;
+        if (!emblem || !devToolsAllowed()) return;   // 플레이 묶음 · 공개 웹판에서는 시험 모드 없음 (devGate_v2.js)
         let taps = 0;
         let last = 0;
         emblem.addEventListener('click', () => {

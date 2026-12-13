@@ -328,6 +328,8 @@ def main():
     if '</head>' not in html or '</body>' not in html:
         sys.exit('index.html에 </head> 또는 </body>가 없음')
     head = web_head() if web else APP_HEAD
+    if web and '--dev-tools' in sys.argv:   # 팀만 보는 웹판: 시험 모드 · 밸런스 패널을 엶 (js/engine_v2/devGate_v2.js). 공개 웹판 · 플레이판에는 넣지 않음
+        head += '<script>window.madOverlordDevTools = true;</script>'
     feed = None if web else update_feed()
     if feed:   # 업데이트 정보 주소 (appUpdate_v2.js가 GitHub 대신 읽음)
         head += f'<script>window.madOverlordUpdateFeed = {json.dumps(feed)};</script>'

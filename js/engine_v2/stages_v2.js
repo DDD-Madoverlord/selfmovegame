@@ -36,6 +36,7 @@
    ========================================================================== */
 
 import { isZoneReleased, groupOfZone } from './contentSchedule_v2.js';
+import { devToolsAllowed } from './devGate_v2.js';
 
 // 구역 1: 새 기획 스테이지 1 "거대로봇 : 심연의 출격" (D-085, MD/기획_스테이지설계.md) — 11판(1-1 ~ 1-10 + 보스).
 // 지하 1,000m 제14 비밀 군사 벙커, 막는 세력 = 정부 직속 비밀 토벌군 '블랙 하운드' (적 능력은 enemies_v2.js).
@@ -957,7 +958,7 @@ export function chapterOf(stageOrId) {
 
 /** 시험용 전체 잠금 해제 (메뉴 왼쪽 위 아이콘 5번 — menu_v2.js). 메모리에만 있어 게임을 다시 켜면 원래대로 */
 let allStagesOpen = false;
-export function unlockAllStagesTemp() { allStagesOpen = true; }
+export function unlockAllStagesTemp() { if (devToolsAllowed()) allStagesOpen = true; }   // 플레이 묶음 · 공개 웹판에서는 안 열림 (devGate_v2.js)
 export function allStagesUnlocked() { return allStagesOpen; }
 
 /** 챕터가 열렸는지: 첫 스테이지가 열렸으면 */

@@ -156,5 +156,6 @@ def run(ctx):
     g.wait(300)
     g.page.click('#btn-to-lab-v2')
     g.wait(900)
-    st = g.js("return document.querySelectorAll('#lab-compare-v2 .v2-compare__trait').length;")
-    ctx.check(st == 0, '연구소: 커먼만 끼면 고유 능력치 줄 없음 (화면이 예전과 같음)', str(st))
+    st = g.js("return document.querySelectorAll('#lab-compare-v2 .v2-compare__trait:not(.is-base)').length;")
+    # 11-23부터 고유 능력치 줄은 늘 보임 — 커먼이면 모두 기본값 표시(.is-base)
+    ctx.check(st == 0, '연구소: 커먼만 끼면 고유 능력치 줄이 모두 기본값 (늘 보이되 .is-base)', str(st))

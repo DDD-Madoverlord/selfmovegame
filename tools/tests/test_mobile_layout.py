@@ -95,11 +95,12 @@ def run(ctx):
     g.wait(5500)
     st = g.js(vis + """const r = s => document.querySelector(s).getBoundingClientRect();
         return { active: window.madOverlordGameV2.currentScreen === 'battle',
-            hidden: ['#hud-name-v2', '#monster-state-text-v2', '.v2-log', '.v2-skill-name', '#battle-distance-v2', '.v2-skill kbd'].filter(vis),
+            hidden: ['#hud-name-v2', '#monster-state-text-v2', '.v2-log', '#battle-distance-v2', '.v2-skill kbd'].filter(vis), name: vis('.v2-skill-name'),
             badge: vis('#hud-state-badge-v2'), hp: document.getElementById('hud-hp-text-v2').innerText.trim(),
             skill: r('.v2-skill:not(.v2-skill--ult)').width, ult: r('.v2-skill--ult').width, pause: r('#btn-pause-v2').height };""")
     ctx.check(st['active'], '출격 단추 → 전투')
-    ctx.check(not st['hidden'], '전투: 이름·상태 글·전황 문장·스킬 이름·거리·단축키 숨김', str(st['hidden']))
+    # 스킬 이름은 11-22 팀 변경(ff6fe9e)으로 휴대폰에서도 보임 — 읽을 수 있는 크기인지는 아래 작은 글자 검사가 봄
+    ctx.check(not st['hidden'] and st['name'], '전투: 이름·상태 글·전황 문장·거리·단축키 숨김 · 스킬 이름은 보임', str(st['hidden']))
     ctx.check(st['badge'] and st['hp'] == '3,300', '전투: 초상화 옆 상태 아이콘 + 체력 숫자만', str(st))
     ctx.check(st['skill'] >= 54 and st['ult'] >= 70 and st['pause'] >= 34, '전투: 스킬 약 56px·필살기 약 72px·일시정지 약 36px (실제 크기)', str(st))
     t = g.page.evaluate(SMALL_TEXT, '#battle-hud-v2')

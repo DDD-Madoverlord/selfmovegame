@@ -62,7 +62,7 @@ def run(ctx):
         used = g.js("""b.skillCd.arm = 0; b.skillCd.body = 0; b.ultGauge = 1;
             return ['arm', 'body', 'head'].map(s => b.useSkill(s));""")
         ctx.check(all(used), f'{name}: 스킬 1·2·필살기 사용', str(used))
-        g.wait(1800)
+        g.wait(2600)   # 12-14: 가시 폭풍이 컷인(1.25초) 뒤에 날아가 맞음
         desc, expr = EFFECT[name]
         ctx.check(g.js(f'return {expr};'), f'{name}: {desc}', str(g.js(
             "return { buffs: Object.keys(b.buffs), zones: b.zones.length, turret: b.turretT, allies: b.allies.length };")))

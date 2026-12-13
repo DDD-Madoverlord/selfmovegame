@@ -31,7 +31,7 @@ function backPoints() {
     return ['backTop', 'backMid', 'backLow'].map(k => monster.getSocketPoint(k, 'body')).filter(Boolean).map(p => [p.x, p.bottom]);
 }
 /** 날아가는 뼛가시 하나 (vfx/skillFx2.js travel) */
-const THORN_SHOT = (fly, i) => ({ layers: [{ type: 'travel', at: 0, dur: fly, arc: 26 + (i % 3) * 14, len: 30, w: 9, color: THORN_BONE, tip: THORN_TIP }] });
+const THORN_SHOT = (fly, i) => ({ layers: [{ type: 'travel', at: 0, dur: fly, arc: 150 + (i % 3) * 14, len: 44, w: 12, color: THORN_BONE, tip: THORN_TIP }] });
 /** 적 발밑 가시독: 가시덤불(coral_pink)을 독빛으로 돌려 바닥에 박힌 가시 + 독 빛 */
 const THORN_POISON = sec => ({ layers: [
     { type: 'sprite', sheet: 'coral_pink', at: 0, dur: sec, size: 82, anchorY: 0.88, frameRange: [3, 5], loopSec: 1.3, pingPong: true, hue: 125, glow: 0, fadeIn: 0.15, fadeOut: 0.4, layer: 'ground' },
@@ -430,12 +430,15 @@ Object.assign(SKILLS, {
         desc: '등 가시를 사방으로 쏴 범위 피해 + 4초 가시 독 (지속 피해)',
         use(b) {
             monster.playSkillAnim('roar');
-            b.schedule(0.35, () => {
+            // 12-14: 필살기 컷인(battleDirector ultCutInUntil)이 끝난 뒤에 쏨 — 컷인에 가려 가시가 안 보이던 것. 가시도 크게, 높은 포물선으로 (test_spike_storm)
+            const launch = () => {
+                if (!b.isActive) return;
+                if (performance.now() < (b.director?.ultCutInUntil || 0)) { b.schedule(0.05, launch); return; }
                 b.fx.play(SET_VFX.spikeStorm, b.monsterX + 50, FOOT_B);
                 // D-118: 등에서 가시가 앞으로 날아가 맞은 적 발밑에 가시독 (coral_pink 가시덤불을 독빛으로) — 피해·가시 독 수치 그대로, 맞는 순간만 도착 때
                 const from = backPoints()[0] || [b.monsterX + 60, FOOT_B + 150];
                 b.enemiesInRange(b.playerRange + this.range).forEach((e, i) => {
-                    const fly = 0.16 + Math.min(0.2, Math.abs(aim(e).x - from[0]) / 2200) + (i % 4) * 0.03;
+                    const fly = 0.56 + Math.min(0.2, Math.abs(aim(e).x - from[0]) / 2200) + (i % 4) * 0.03;
                     b.fx.play(THORN_SHOT(fly, i), from[0], from[1], { to: [aim(e).x, aim(e).b] });
                     b.schedule(fly, () => {
                         if (!b.enemies.includes(e)) return;
@@ -446,10 +449,11 @@ Object.assign(SKILLS, {
                     });
                 });
                 for (let k = 0; k < 6; k++) {   // 빈 곳으로도 몇 개 흩뿌림
-                    const fly = 0.2 + k * 0.03;
+                    const fly = 0.58 + k * 0.03;
                     b.fx.play(THORN_SHOT(fly, k + 7), from[0], from[1], { to: [b.frontX() + 30 + k * 55 + Math.random() * 30, FOOT_B + 10] });
                 }
-            });
+            };
+            b.schedule(0.35, launch);
         }
     },
     thornArmor: {

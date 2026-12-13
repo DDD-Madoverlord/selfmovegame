@@ -24,7 +24,8 @@ CASES = [
             shieldHp: b.shieldHp > 0 };"""),
     ('repair_drone', SET('mech', 'w'), 'body', [900, 1500, 2200], """
         return { drones: b.fx.vfx.items.filter(it => it.type === 'drone').length === 3 };"""),
-    ('spike_storm', KAIJU_A, 'head', [560, 1000], """
+    # 가시 폭풍은 12-14부터 컷인(1.25초) 뒤 발사 — 1.5초 비행 중 · 2.3초 착탄 뒤
+    ('spike_storm', KAIJU_A, 'head', [1500, 2300], """
         return { poison: b.fx.vfx.items.some(it => it.sheet === 'coral_pink'), bleed: b.enemies.some(e => e.bleedT > 0) };"""),
     ('thorn_armor', KAIJU_A, 'body', [900, 2500], """
         return { back: b.fx.vfx.items.some(it => it.type === 'spineSprites'), noGroundSpikes: !b.fx.vfx.items.some(it => it.type === 'crystals'),

@@ -12,6 +12,7 @@ import { STAMINA, emptyStamina, validateStamina, maxOf, costOf, regen, view, wai
     buyLeft, buyPrice, markBuy } from './stamina_v2.js';
 import { bestOfflineStage, offlineRate } from './offlineReward_v2.js';
 import { saveIsolated } from './saveStore_v2.js';
+import { devToolsAllowed } from './devGate_v2.js';
 import { track } from './analytics_v2.js';
 
 export const StaminaMethods = {
@@ -47,7 +48,7 @@ export const StaminaMethods = {
     },
     /** 피로도를 쓰지 않는 상태인가 (스테이지와 상관없이) */
     staminaExempt() {
-        return !this.stamina.on || saveIsolated() || this.staminaTestOff === true || globalThis.madOverlordNoStamina === true;
+        return !this.stamina.on || saveIsolated() || this.staminaTestOff === true || (globalThis.madOverlordNoStamina === true && devToolsAllowed());
     },
     /** 이 판이 피로도를 쓰나 */
     staminaApplies(stage) {

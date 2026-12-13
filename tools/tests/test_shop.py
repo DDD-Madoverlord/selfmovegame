@@ -31,7 +31,7 @@ def run(ctx):
     # 확률 정보는 설정 › 정보로 옮김 (11-05 피드백 12) — 상점에는 안내 한 줄과 재화 표시줄, 연구소에는 단추 없음
     st = g.js("""const shop = document.querySelector('.v2-shop');
         return { btn: !!shop.querySelector('[data-act="prob"]'), note: shop.querySelector('.v2-shop__probnote')?.textContent || '',
-            dm: shop.querySelector('[data-currency] .v2-chip--dm strong')?.textContent, real: gameState.darkMatter.toLocaleString() };""")
+            dm: shop.querySelector('[data-currency] .v2-chip--dm strong')?.textContent, real: (await import('/js/ui_v2/fmt_v2.js')).fmtK(gameState.darkMatter) };""")
     ctx.check(not st['btn'] and '설정' in st['note'] and st['dm'] == st['real'], '상점: 확률 정보 단추 없이 "설정 › 정보" 안내 · 머리에 같은 재화 표시줄', str(st))
     g.key('Escape')
     g.page.click('#btn-menu-settings-v2')

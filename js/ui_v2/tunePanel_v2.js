@@ -8,6 +8,7 @@
    값·저장은 engine_v2/liveTune_v2.js
    ========================================================================== */
 
+import { devToolsAllowed } from '../engine_v2/devGate_v2.js';
 import { liveTune, CHARACTERS, ROLES, GRADE_IDS, GRADE_KEYS, specOf, fmtOf } from '../engine_v2/liveTune_v2.js';
 import { ROSTER } from '../engine_v2/roster_v2.js';
 import { ROLE_NAME } from '../engine_v2/role_v2.js';
@@ -178,6 +179,7 @@ function say(msg) {
 }
 
 export function openTunePanel() {
+    if (!devToolsAllowed()) return;   // 플레이 묶음 · 공개 웹판에서는 패널 없음 (devGate_v2.js)
     if (!panel) {
         panel = document.createElement('aside');
         panel.className = 'v2-tune';
