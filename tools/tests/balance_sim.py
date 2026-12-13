@@ -8,6 +8,7 @@
   강화 외 성장 (Q-006): --grade=rare  네 파츠 등급 / --opts=elite,siege,…  옵션(팔·머리·몸통·다리 차례로 하나씩 돌려 붙임)
                        --skill=3  스킬 레벨 / --mods=orbital,repair  전술 모듈 / --tag=geared  결과 파일 이름 끝에 붙임
                        --support=frost  보유 기본 장비 지원(주인공과 같은 강화·등급·스킬 레벨, 자동 호출) / --seed=69 고정 난수
+                       --tune=charAtk.hero:1.4,enemyHp:0.9  밸런스 조절 값(liveTune 경로:값)을 넣고 잼
                        --assist=4  그 판을 '못 깬 판 · 연패 4번'으로 두고 잼 (연패 보정 −40%, difficulty_v2.js ASSIST)
 
 ※ 한 번에 Chrome을 많이 띄우면 느려져 시작에 실패할 수 있다 → batch는 동시 실행 수를 제한하고,
@@ -123,6 +124,10 @@ def _sim(build, level, speed, results, stages, diff='normal'):
         except Exception:   # 시작이 늦으면 한 번 더
             g.reload_v2()
         head, body, arm, leg = BUILDS[build]
+        for path, val in (GEAR.get('tune') or {}).items():   # 밸런스 조절 값 (liveTune — 코드는 그대로 두고 값만 바꿔 잼)
+            ok = g.js(f"const {{ liveTune }} = await import('/js/engine_v2/liveTune_v2.js'); return liveTune.set('{path}', {val}) && liveTune.valueOf('{path}');")
+            if not ok or abs(float(ok) - val) > 1e-6:
+                raise RuntimeError(f'조절 값을 못 넣음: {path}={val} (돌아온 값 {ok})')
         for sid in stages:
             # 그 난이도까지 모든 스테이지를 깬 것으로 (난이도·스테이지 잠금 해제)
             g.js(f"""{DIFFS[:DIFFS.index(diff) + 1]}.forEach(d => {[sid for ids in ZONES.values() for sid in ids]}.forEach(id =>
@@ -296,11 +301,12 @@ def report():
 if __name__ == '__main__':
     if sys.argv[1] == 'report':
         report()
-    elif sys.argv[1] == 'zones':   # zones 1,2,3 [--builds=mech_laser,…] [--parallel=3]
+    elif sys.argv[1] == 'zones':   # zones 1,2,3 [--builds=mech_laser,…] [--parallel=3] [--diff=hard]
         zs = [int(z) for z in sys.argv[2].split(',')]
         bl = next((a.split('=')[1].split(',') for a in sys.argv[3:] if a.startswith('--builds=')), None)
         par = next((int(a.split('=')[1]) for a in sys.argv[3:] if a.startswith('--parallel=')), 2)
-        batch([], parallel=par, limit_sec=2100, jobs=zone_jobs(zs, bl))
+        dif = next((a.split('=')[1] for a in sys.argv[3:] if a.startswith('--diff=')), 'normal')
+        batch([], parallel=par, limit_sec=2100, diff=dif, jobs=zone_jobs(zs, bl))
     elif sys.argv[1] == 'batch':
         args = [a for a in sys.argv[2:] if not a.startswith('--parallel=')]
         par = next((int(a.split('=')[1]) for a in sys.argv[2:] if a.startswith('--parallel=')), 2)
@@ -317,6 +323,7 @@ if __name__ == '__main__':
             if a.startswith('--support='): GEAR['support'] = a.split('=')[1]
             if a.startswith('--seed='): GEAR['seed'] = int(a.split('=')[1])
             if a.startswith('--assist='): GEAR['assist'] = int(a.split('=')[1])
+            if a.startswith('--tune='): GEAR['tune'] = {k: float(v) for k, v in (x.split(':') for x in a.split('=', 1)[1].split(','))}
         stg = next((a.split('=')[1].split(',') for a in sys.argv[1:] if a.startswith('--stages=')), None)
         dif = next((a.split('=')[1] for a in sys.argv[1:] if a.startswith('--diff=')), 'normal')
         pos = [a for a in sys.argv[1:] if not a.startswith('--')]
