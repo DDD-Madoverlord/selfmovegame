@@ -8,7 +8,7 @@ Codex 앱에 들어 있는 CLI(codex exec)를 비대화형으로 돌린다. 로�
 - 기록: tools/ai/_runs/<시각>_<이름>/ 에 prompt.md · log.txt · result.md(마지막 보고) · changes.txt · diff.patch
 
 실행: python tools/ai/codex_task.py <브리프.md> [--name 이름] [--read-only] [--timeout 분]
-                                    [--model 모델] [--effort low|medium|high] [--image 그림 ...]
+                                    [--model 모델] [--effort low|medium|high] [--fast] [--image 그림 ...]
 끝 코드: 0 성공 / 1 Codex 오류 / 124 시간 초과
 """
 import argparse
@@ -94,6 +94,7 @@ def main():
     ap.add_argument('--model', help='모델 (기본: ~/.codex/config.toml)')
     ap.add_argument('--effort', choices=['low', 'medium', 'high'], help='생각 깊이')
     ap.add_argument('--image', nargs='+', default=[], help='함께 보낼 그림')
+    ap.add_argument('--fast', action='store_true', help='빠른 모드 (service_tier="fast" — 응답이 빠른 대신 사용량을 더 씀, 12-17)')
     args = ap.parse_args()
     if hasattr(sys.stdout, 'reconfigure'):
         sys.stdout.reconfigure(encoding='utf-8')
@@ -119,6 +120,8 @@ def main():
         cmd += ['-m', args.model]
     if args.effort:
         cmd += ['-c', f'model_reasoning_effort="{args.effort}"']
+    if args.fast:
+        cmd += ['-c', 'service_tier="fast"']
     cmd.append('-')   # 브리프는 stdin으로 (한글·긴 글을 명령줄에 넣지 않음)
 
     before = dirty_files()

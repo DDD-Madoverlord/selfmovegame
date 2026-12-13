@@ -48,3 +48,5 @@ assets/sprites/parts/*/src/*_try*.png
 
 # 팀 회의록 원본 (공개 저장소에 올리지 않음)
 회의록/
+tools/store/_out/
+tools/ai/_runs_*.log
