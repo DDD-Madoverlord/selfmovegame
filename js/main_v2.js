@@ -19,6 +19,14 @@ import { playLogoIntro } from './ui_v2/logoIntro_v2.js';
 import { maybePromptAccount } from './ui_v2/account_v2.js';
 import { mountTuneTab } from './ui_v2/tunePanel_v2.js';
 import { initBackButton } from './ui_v2/backButton_v2.js';
+import { initErrorLog } from './engine_v2/errorLog_v2.js';
+
+// 오류 기록 (12-16): 가장 먼저 켬 — 전투가 살아 있는데 1.2초 넘게 프레임이 안 돌면 '멈춤'으로 봄 (화면이 가려진 때 · 일시정지는 뺌)
+initErrorLog({
+    screen: () => window.madOverlordGameV2?.currentScreen || 'boot',
+    stuck: () => battleEngineV2.isActive && !document.hidden && performance.now() - battleEngineV2.lastTime > 1200,
+    track
+});
 import { shouldPlayIntro, playStoryIntro, introZoneOf } from './ui_v2/storyIntro_v2.js';
 import { isApp, checkForUpdate } from './ui_v2/appUpdate_v2.js';
 import { applyVfxChoices, readVfxChoices, readVfxStyle } from './engine_v2/vfx/vfxVariants.js';

@@ -17,7 +17,7 @@ import { progress } from '../engine_v2/progress_v2.js';
 import { rosterOf } from '../engine_v2/roster_v2.js';
 import { STAGES, CHAPTERS, stageById, isUnlocked, defaultStage, chapterOf, chapterUnlocked, defaultStageIn, unlockAllStagesTemp, allStagesUnlocked } from '../engine_v2/stages_v2.js';
 import { isZoneReleased, isCharacterReleased, releaseDateOf, releaseLabelOf } from '../engine_v2/contentSchedule_v2.js';
-import { DIFFICULTIES, difficultyOf, difficultyUnlocked, stageFor, FINAL_STAGE_ID } from '../engine_v2/difficulty_v2.js';
+import { DIFFICULTIES, shownDifficulties, difficultyOf, difficultyUnlocked, stageFor, FINAL_STAGE_ID } from '../engine_v2/difficulty_v2.js';
 import { ENEMY_TYPES } from '../engine_v2/enemies_v2.js';
 import { sound } from '../engine_v2/audio/sound_v2.js';
 import { icon, fillIcons } from './icons.js';
@@ -318,7 +318,7 @@ export class MenuController {
     renderDifficulties() {
         const box = $('menu-diffs-v2');
         if (!box) return;
-        box.innerHTML = DIFFICULTIES.map(d => {
+        box.innerHTML = shownDifficulties().map(d => {
             const open = difficultyUnlocked(d.id, progress);
             const on = d.id === progress.difficulty;
             return `<button class="v2-difftab${on ? ' is-on' : ''}${open ? '' : ' is-locked'}" data-diff="${d.id}" style="--diff:${d.color}"`

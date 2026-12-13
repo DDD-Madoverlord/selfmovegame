@@ -19,6 +19,7 @@
 
 import { STAGES, GROUP_FINAL } from './stages_v2.js';
 import { MUTATORS, weeklyMutator } from './growth_v2.js';
+import { isFeatureOn } from './contentSchedule_v2.js';
 
 export const DIFFICULTIES = [
     // 엘리트 (회의 ⑩ · D-154 ⑦, 2026-11-21): affixes = 속성 개수 [최소, 최대] (엘리트마다 그 사이에서 무작위) —
@@ -43,6 +44,11 @@ export const DEFAULT_DIFFICULTY = 'normal';
 export const FINAL_STAGE_ID = GROUP_FINAL[1];
 if (!STAGES.some(s => s.id === FINAL_STAGE_ID)) throw new Error(`difficulty_v2: FINAL_STAGE_ID '${FINAL_STAGE_ID}' 스테이지가 없음`);
 
+/** 난이도 탭에 보일 난이도 — 1차 오픈에서 잠근 것(나이트메어)은 뺌 */
+export function shownDifficulties() {
+    return DIFFICULTIES.filter(d => d.id !== 'nightmare' || isFeatureOn('nightmare'));
+}
+
 export function difficultyOf(id) {
     return DIFFICULTIES.find(d => d.id === id) || DIFFICULTIES[0];
 }
@@ -52,6 +58,7 @@ export function difficultyUnlocked(id, progress) {
     const i = DIFFICULTIES.findIndex(d => d.id === id);
     if (i === 0) return true;
     if (i < 0) return false;
+    if (id === 'nightmare' && !isFeatureOn('nightmare')) return false;   // 1차 오픈 잠금 (contentSchedule_v2.js FEATURES, D-168)
     const played = progress.diffStages && progress.diffStages[id] && Object.keys(progress.diffStages[id]).length > 0;
     return progress.stage(FINAL_STAGE_ID, DIFFICULTIES[i - 1].id).cleared || !!played;
 }

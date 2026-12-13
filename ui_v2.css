@@ -3559,3 +3559,12 @@ body.v2-mobile .v2-story__title-text { zoom: 1.2; }
 .v2-skill-guide__sets p.is-on { color: #e3e8f0; }
 .v2-skill-guide__sets b { color: inherit; margin-right: 4px; }
 .v2-skill-guide__sets p.is-on b { color: #7fd4ff; }
+
+/* ---- 오류로 게임이 멈췄을 때 안내 (12-16, js/engine_v2/errorLog_v2.js) — 다른 창 위에 뜸 ---- */
+.v2-crash { position: fixed; inset: 0; z-index: 30000; display: grid; place-items: center; padding: 16px; background: rgba(4, 6, 10, 0.78); font-family: var(--v2-font, sans-serif); }
+.v2-crash__box { width: min(440px, 100%); padding: 20px 22px; border: 1px solid #ff8a5c; border-radius: 6px; background: #161a22; color: #e9edf5; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6); }
+.v2-crash__box h2 { margin: 0 0 8px; font-size: 18px; color: #ffb38f; }
+.v2-crash__box p { margin: 0 0 16px; font-size: 14px; line-height: 1.5; color: #c3cbd9; }
+.v2-crash__actions { display: flex; gap: 8px; justify-content: flex-end; }
+.v2-crash__actions button { min-width: 96px; min-height: 40px; padding: 0 14px; border: 1px solid #3a4354; border-radius: 4px; background: #232a36; color: #e9edf5; font: 700 14px var(--v2-font, sans-serif); cursor: pointer; }
+.v2-crash__actions [data-act="restart"] { border-color: #ffb021; background: #ffb021; color: #1b1206; }

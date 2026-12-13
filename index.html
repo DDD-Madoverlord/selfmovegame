@@ -612,6 +612,27 @@
         </section>
     </div>
 
+    <!-- 오류 기록 (12-16): 게임 모듈이 뜨기 전에 난 오류를 모아 둠 → js/engine_v2/errorLog_v2.js가 가져감.
+         게임 모듈 자체를 못 읽으면(파일 없음 · 문법 오류) 여기서 바로 '다시 시작' 안내를 띄움 -->
+    <script>
+        window.madOverlordEarlyErrors = [];
+        window.addEventListener('error', function (e) {
+            if (window.madOverlordErrorLogReady) return;
+            var t = e.target;
+            var script = t && t.tagName === 'SCRIPT';
+            if (t && t !== window && !script && !e.message) return;   // 그림 · 소리 파일
+            window.madOverlordEarlyErrors.push({ message: e.message || ('스크립트를 읽지 못함: ' + (t && t.src || '')), stack: e.error && e.error.stack || '',
+                at: e.filename ? e.filename + ':' + (e.lineno || 0) : '' });
+            if (document.querySelector('.v2-crash') || !document.body) return;
+            var el = document.createElement('div');
+            el.className = 'v2-crash';
+            el.innerHTML = '<div class="v2-crash__box"><h2>게임을 불러오지 못했습니다</h2><p>다시 시작해 주세요. 저장된 진행은 그대로입니다.</p>'
+                + '<div class="v2-crash__actions"><button type="button">다시 시작</button></div></div>';
+            el.querySelector('button').setAttribute('data-act', 'restart');
+            el.querySelector('button').onclick = function () { location.reload(); };
+            document.body.appendChild(el);
+        }, true);
+    </script>
     <script type="module" src="js/ui_v2/mobileWeb_v2.js"></script>
     <!-- 외부 라이브러리: Supabase JS SDK -->
     <script src="./js/lib/supabase.js"></script>

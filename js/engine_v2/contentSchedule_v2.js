@@ -20,12 +20,14 @@ export const RELEASE_GROUPS = [
 
 // 1차 오픈에서 잠그는 기능 (Q-038 팀 답 2026-12-13): 특성 트리 — 탭을 숨기고 연 단의 효과도 끔(저장은 그대로 둠).
 //   true로 바꾸면 다시 열림. 시험용 전체 해제(revealAllTemp) 동안에는 열림
-export const FEATURES = { traitTree: false };
+//   나이트메어 난이도 (Q-051 팀 답 · 12-16 사용자 확인, D-168): 1차 오픈에서는 잠금 — 난이도 탭에서 숨기고, 헬 마지막 판을 깨도 열리지 않음.
+//   이미 남은 나이트메어 기록(별 · 방치 보상 값)은 지우지 않음
+export const FEATURES = { traitTree: false, nightmare: false };
 let features = FEATURES;
 
 /** 검사·QA용 기능 스위치 교체. null이면 기본 설정 */
 export function setFeatures(obj) {
-    features = obj || FEATURES;
+    features = obj ? { ...features, ...obj } : FEATURES;   // 준 것만 바꿈 (나머지는 지금 값 그대로)
 }
 
 export function isFeatureOn(name) {
@@ -84,6 +86,11 @@ function allContentOverride() {
 
 // 자동 검사용(?openGroups=1, 로컬 주소만): 숨김 그룹만 공개 — 공개 일정(RELEASE) 검사는 그대로 (tools/tests/common.py)
 if (localHost() && new URLSearchParams(location.search).get('openGroups') === '1') groups = [];
+// 자동 검사용(?features=nightmare,traitTree — 로컬 주소만): 잠근 기능을 켜고 검사. 잠금 자체는 test_decisions_1216.py가 끄고 확인
+if (localHost()) {
+    const on = (new URLSearchParams(location.search).get('features') || '').split(',').filter(k => k in FEATURES);
+    if (on.length) features = { ...FEATURES, ...Object.fromEntries(on.map(k => [k, true])) };
+}
 
 function isReleased(kind, key, now, opts) {
     if (allContentOverride() || revealAll) return true;

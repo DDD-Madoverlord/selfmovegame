@@ -12,6 +12,7 @@ import { progress, exportSave, importSave } from '../engine_v2/progress_v2.js';
 import { VERSION, BUILD } from '../version_v2.js';
 import { isApp, checkForUpdate } from './appUpdate_v2.js';
 import { openProbInfo } from './probInfo_v2.js';
+import { readErrorLog, errorLogText, clearErrorLog } from '../engine_v2/errorLog_v2.js';
 import { commerceEnvironment, initCommerceDev, isMockCommerce } from '../engine_v2/commerceDev_v2.js';
 
 const SLIDERS = [
@@ -106,6 +107,11 @@ export function openSettings() {
                 <div class="v2-settings__row">
                     <span>버전 ${VERSION} <small data-out="update">빌드 ${BUILD} · ${isApp() ? 'Android 앱' : '웹'}</small></span>
                     ${isApp() ? '<button class="v2-btn v2-btn--ghost v2-settings__reset" data-act="update">업데이트 확인</button>' : ''}
+                </div>
+                <div class="v2-settings__row" data-row="errors">
+                    <span>오류 기록 <b data-out="errors"></b><small>게임이 멈추거나 이상할 때 복사해서 알려 주세요 (이 기기에만 저장 · 개인정보 없음)</small></span>
+                    <button class="v2-btn v2-btn--ghost v2-settings__reset" data-act="errors-copy">복사</button>
+                    <button class="v2-btn v2-btn--ghost v2-settings__reset" data-act="errors-clear">지우기</button>
                 </div>
                 <div class="v2-settings__row">
                     <span>확률 정보<small>파츠 옵션·등급 · 판 클리어 드랍 확률 (11-05 상점·연구소에서 옮김)</small></span>
@@ -214,6 +220,16 @@ export function openSettings() {
     document.addEventListener('keydown', onKey, true);
     el.querySelector('[data-act="close"]').addEventListener('click', close);
     el.querySelector('[data-act="prob"]').addEventListener('click', openProbInfo);
+    // 오류 기록 (12-16, errorLog_v2.js)
+    const errorsOut = el.querySelector('[data-out="errors"]');
+    const paintErrors = note => { errorsOut.textContent = note || (readErrorLog().length ? `${readErrorLog().length}건` : '없음'); };
+    paintErrors();
+    el.querySelector('[data-act="errors-copy"]').addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(errorLogText()); paintErrors('복사했습니다'); }
+        catch (e) { window.prompt('오류 기록 (길게 눌러 복사)', errorLogText()); }
+        setTimeout(() => { if (errorsOut.isConnected) paintErrors(); }, 1800);
+    });
+    el.querySelector('[data-act="errors-clear"]').addEventListener('click', () => { clearErrorLog(); paintErrors(); });
     el.querySelector('[data-act="tutorial-replay"]').addEventListener('click', () => { progress.replayTutorial(); close(); });
     el.querySelector('[data-act="account"]').addEventListener('click', () => { close(); openAccount('settings'); });   // 계정 연동 화면 (D-119 2번)
     el.querySelector('[data-act="tutorial-resume"]').addEventListener('click', () => { progress.resumeTutorial(); close(); });
