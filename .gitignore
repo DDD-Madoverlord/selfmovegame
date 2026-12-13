@@ -27,3 +27,6 @@ tools/mockups/_out/
 
 # 외부 라이브러리(Sonniss GDC) 효과음 — 라이선스상 파일을 퍼뜨릴 수 없어 저장소에 넣지 않음 (tools/audio/build_ext.py로 다시 만듦, D-084)
 assets/audio/sfx_ext/
+
+# Codex 로컬 설정 — Trello API 키·토큰이 들어 있음 (공개 저장소라 절대 올리지 않음)
+.codex/
