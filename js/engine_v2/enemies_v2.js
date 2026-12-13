@@ -946,16 +946,7 @@ export function updateEnemy(b, e, dt, frontX) {
             b.fx.play(BATTLE_VFX.knockDust, e.x, FOOT_B);
         }
     }
-    // 아군 미니언과 맞붙으면 그쪽과 싸움 (공격력이 있는 적만)
-    if (e.dps > 0) {
-        const ally = b.allies.find(a => e.x - a.x <= 65 && e.x - a.x >= -35);
-        if (ally) {
-            setAttacking(e, true);
-            b.damageAlly(ally, e.dps * dt * b.supportEnemyDamageMul(e));
-            return;
-        }
-    }
-
+    // 아군과 맞붙기 전에 돌림 — 소환수와 붙어 있어도 기술은 멈추지 않음 (버그 점검 M9)
     // 보스 기술 (거리와 상관없이 주기마다): 고철왕 자석·고철 낙하 / 대주교·오큘러스 (구역 3·4) / 오르비안 저울·종 (구역 6)
     if (!silenced) {
         if (t.magnet || t.drop) tickBossSkills(b, e, dt, dist);
@@ -969,6 +960,16 @@ export function updateEnemy(b, e, dt, frontX) {
         if (t.incendiary || t.treadCharge) tickBehemoth(b, e, dt);
         if (t.heatSteal) tickHeatSteal(b, e, dt);
         if (t.weakWave || t.echo) tickBroadcastBoss(b, e, dt);
+    }
+
+    // 아군 미니언과 맞붙으면 그쪽과 싸움 (공격력이 있는 적만)
+    if (e.dps > 0) {
+        const ally = b.allies.find(a => e.x - a.x <= 65 && e.x - a.x >= -35);
+        if (ally) {
+            setAttacking(e, true);
+            b.damageAlly(ally, e.dps * dt * b.supportEnemyDamageMul(e));
+            return;
+        }
     }
 
     // 원거리(마취총·오물·그물·마법·포자) · 치유(의무병·수리공·신관) · 뒤에 머무는 보스(caster):

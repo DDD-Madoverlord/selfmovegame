@@ -263,6 +263,23 @@ def run(ctx):
         }
         return out;""")
     ctx.check(all(v[1] < v[0] for v in st.values()), 'M8 나이트메어: 구역 8·9·10 보스 기믹 간격도 줄어듦', str(st))
+    # ===== M9 (12-14 팀 답: 버그) : 보스가 소환수와 붙어 있어도 기술 주기는 계속 감 =====
+    gear(g, 'mech', '1-B')
+    start(g)
+    to_final(g)
+    g.open_boss_gate()
+    st = g.js("""const e = b.boss; b.maxPlayerHp = 1e9; b.playerHp = 1e9;
+        b.allies.forEach(a => a.dom && a.dom.remove()); b.allies = [];
+        const a = b.spawnAllyMinion(e.x - 20, 'mind', { hp: 1e9, dps: 0, speed: 0 }); a.x = e.x - 20;
+        e.cd.laser = 0;
+        for (let i = 0; i < 30; i++) { a.x = e.x - 20; b.tickEnemies(0.016, b.frontX()); }
+        const out = { traits: !!e.t.laser, touching: e.x - a.x <= 65 && e.x - a.x >= -35, laser: e.cd.laser, allyHurt: a.hp < 1e9 };
+        a.dom && a.dom.remove(); b.allies = [];
+        return out;""")
+    ctx.check(st['traits'] and st['touching'] and st['laser'] > 0.3 and st['allyHurt'],
+              'M9 보스가 소환수와 붙어 있어도 보스 기술 주기가 멈추지 않음 (소환수도 그대로 때림)', str(st))
+    g.js("b.stopBattle(); window.madOverlordGameV2.switchScreen('menu');")
+    g.wait(300)
     gear(g, 'mech', '9-B')
     start(g)
     to_final(g)
