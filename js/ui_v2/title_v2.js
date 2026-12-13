@@ -56,6 +56,7 @@ export function showTitle() {
             <div class="v2-title__tap">TOUCH TO START</div>
             <div class="v2-title__lineup">${faces}</div>
             <button type="button" class="v2-title__acct" data-act="account"><i></i><span></span></button>
+            <div class="v2-title__credit">Sound · Powered by Stability AI</div>
             <div class="v2-title__ver">v${VERSION}-b${BUILD}</div>
             <div class="v2-title__consent" hidden>
                 <div class="v2-title__box v2-panel" role="dialog" aria-label="이용약관 동의">

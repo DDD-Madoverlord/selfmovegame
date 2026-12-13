@@ -15,8 +15,8 @@ import { gameState } from '../engine/state.js';
 import { PARTS_DB } from '../data/parts.js';
 import { SLOTS, DEFAULT_CHARACTER, characterOfPart, partsOfCharacter } from './roster_v2.js';
 import { STAGES, CHAPTERS } from './stages_v2.js';
-import { isZoneReleased, isCharacterReleased, releaseLabelOf } from './contentSchedule_v2.js';
-import { minGradeOf, dropGroupOf, setOf, setPerkOf } from './sets_v2.js';
+import { isZoneReleased, isCharacterReleased, releaseLabelOf, isFeatureOn } from './contentSchedule_v2.js';
+import { minGradeOf, dropGroupOf, setOf, setPerkOf, setIdOf } from './sets_v2.js';
 import { DIFFICULTIES, highestDifficulty, difficultyOf } from './difficulty_v2.js';
 import { emptyPets } from './pets_v2.js';
 import { TRAITS, TRAIT_TIER_STARS, GEAR_KEYS } from './traits_v2.js';
@@ -72,6 +72,7 @@ export const GrowthMethods = {
         }
         this.charStarRefund = 1;
         this.syncCharacterUnlocks();
+        this.syncStarterSets();   // 예전 저장: 이미 구역 인트로를 봤거나 n-1을 깬 캐릭터의 커먼 기본 세트 (Q-045)
     },
     growthData() {
         return Object.fromEntries(GROWTH_KEYS.map(k => [k, this[k]]));
@@ -310,6 +311,25 @@ export const GrowthMethods = {
         this.unlockedChars.push(...joined);
         return joined;
     },
+    /** 캐릭터의 커먼 기본 세트 — 부위마다 첫 커먼 파츠 (연구소 세트 탭의 '커먼 기본 파츠' 줄과 같음) */
+    starterSetOf(character) {
+        return SLOTS.map(slot => partsOfCharacter(character, slot).find(p => p.id !== 'none' && !setIdOf(p))).filter(Boolean);
+    },
+    /** 구역 n의 인트로를 봤거나 n-1을 노말로 깼으면 그 구역 캐릭터의 커먼 기본 세트를 줌 (Q-029 · Q-045 팀 답 2026-12-13).
+        이미 가진 파츠는 그대로. 새로 받은 캐릭터 목록을 돌려줌 (판 기록 뒤 · 인트로 뒤 · 불러올 때) */
+    syncStarterSets() {
+        const got = [];
+        for (const [id, z] of Object.entries(CHARACTER_ZONE)) {
+            if (!isCharacterReleased(id) || !isZoneReleased(z)) continue;
+            if (!(this.hasTip(`intro_z${z}`) || this.stage(`${z}-1`, 'normal').cleared)) continue;
+            const fresh = this.starterSetOf(id).filter(p => !this.owned.has(p.id));
+            if (!fresh.length) continue;
+            fresh.forEach(p => { this.owned.add(p.id); this.ensureGradeOptions(p.id); });
+            got.push(id);
+        }
+        if (got.length) gameState.notify();
+        return got;
+    },
     /** 잠긴 캐릭터 안내 (별로 사는 길은 없음 — 예전 호출 자리 호환) */
     unlockCharacter(id) {
         if (!isCharacterReleased(id)) return { success: false, reason: releaseLabelOf('characters', id) };
@@ -321,6 +341,7 @@ export const GrowthMethods = {
     // ---- 특성 트리 (D-119 3번 안 B · D-125, Q-038 임시) — 캐릭터마다 3단 × 2갈래, 단을 별 4 · 8 · 12로 열고 갈래는 언제든 무료로 바꿈 ----
     /** 연 단마다 고른 갈래 [0|1] (길이 = 연 단 수) */
     traitPicks(character) {
+        if (!isFeatureOn('traitTree')) return [];   // 1차 오픈 잠금 (Q-038) — 저장된 단은 그대로 두고 효과만 끔
         return (this.traits && this.traits[character]) || [];
     },
     /** 다음 단을 여는 별 (다 열었거나 없는 캐릭터면 null) */
@@ -329,6 +350,7 @@ export const GrowthMethods = {
         return TRAITS[character] && n < TRAIT_TIER_STARS.length ? TRAIT_TIER_STARS[n] : null;
     },
     openTraitTier(character) {
+        if (!isFeatureOn('traitTree')) return { success: false, reason: '특성은 다음 업데이트에서 열립니다' };
         if (!TRAITS[character]) return { success: false, reason: '없는 캐릭터입니다' };
         if (!this.isCharacterUnlocked(character)) return { success: false, reason: '합류한 캐릭터만 특성을 열 수 있어요' };
         const cost = this.traitOpenCost(character);

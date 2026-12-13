@@ -28,11 +28,11 @@ import { kstDayKey } from './kstTime_v2.js';
 
 export const STAMINA = {
     unlockStage: '1-B',                  // 노말 이 판을 처음 깨면 켜짐
-    max: 80,
+    max: 120,                            // Q-049 팀 답(2026-12-13): 80 → 120
     passBonus: 40,                       // 주간 패스 기간 최대치 +40 (방치 상한 12시간과 같은 결)
-    regenMs: 6 * 60 * 1000,              // 6분에 1 → 하루 240, 0에서 가득까지 8시간 (방치 보상 상한과 같음)
+    regenMs: 6 * 60 * 1000,              // 6분에 1 → 하루 240, 0에서 가득까지 12시간
     cap: 999,                            // 넘침 한도
-    cost: { normal: 6, hard: 8, hell: 10, nightmare: 12 },   // 보스 판도 같음. 보상 배율(1·1.6·2.4·3.5)보다 덜 오름
+    cost: { normal: 6, hard: 6, hell: 6, nightmare: 6 },     // Q-049 팀 답(2026-12-13): 모든 난이도 6 (예전 6 · 8 · 10 · 12). 보스 판도 같음
     lossCost: 1,                         // 진 판에서 쓰는 양
     quitGraceMs: 10 * 1000,              // 이 안에 포기하면 전부 돌려줌
     ad: { amount: 30, daily: 3 },        // 하루 횟수는 AD_LIMITS.stamina_ad와 같아야 함

@@ -15,9 +15,15 @@ const entries = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(backup.
 const save = JSON.parse(entries.mo_v2_save);"""
 
 
+FEAT = "await (await import('/js/engine_v2/contentSchedule_v2.js')).setFeatures({ traitTree: true });"
+
+
 def run(ctx):
     g = ctx.game(fresh=True)
     g.enter_v2()
+    st0 = g.js("return { open: progress.openTraitTier('mech'), picks: progress.traitPicks('mech') };")
+    ctx.check(not st0['open']['success'] and st0['picks'] == [], '1차 오픈: 특성 트리 잠김 (Q-038 12-13) — 열기 막힘 · 효과 없음', str(st0))
+    g.js(FEAT)   # 아래는 기능 스위치를 켜고 검사 (1차 오픈에서는 잠금)
     st = g.js("""const T = await import('/js/engine_v2/traits_v2.js'); const G = await import('/js/engine_v2/growth_v2.js');
         const chars = Object.keys(T.TRAITS);
         const shape = chars.every(c => T.TRAITS[c].length === 3 && T.TRAITS[c].every(p => p.length === 2));
@@ -72,6 +78,7 @@ def run(ctx):
     # ===== 저장 · 불러오기 · 백업 =====
     g.js("progress.save();")
     g.reload_v2()
+    g.js(FEAT)   # 아래는 기능 스위치를 켜고 검사 (1차 오픈에서는 잠금)
     st = g.js("""const kept = progress.traitPicks('mech');
         progress.loadGrowth({ ...progress.growthData(), traits: { mech: [1, 5, 1, 1], nobody: [1], kaiju: 'x' } });
         return { kept, clean: progress.traits };""")
@@ -84,6 +91,7 @@ def run(ctx):
     # ===== 작전 지원 '특성' 탭 =====
     g = ctx.game(fresh=True)
     g.enter_v2()
+    g.js(FEAT)   # 아래는 기능 스위치를 켜고 검사 (1차 오픈에서는 잠금)
     g.js("progress.totalStars = () => 30; progress.character = 'mech'; const gu = await import('/js/ui_v2/growthUi_v2.js'); gu.openGrowthPanel('traits');")
     g.wait(400)
     st = g.js("""const p = document.querySelector('.v2-growth');

@@ -44,6 +44,9 @@ import { aimAt } from './bases_v2.js';
 import { ENEMY_ART } from './enemyArt_v2.js';
 import { hastedType } from './difficulty_v2.js';
 
+// 보스 이동 속도 배수 (Q-027 팀 답 2026-12-13: 지금의 2배). 적 종류 표의 speed에 곱함
+export const BOSS_MOVE_MULT = 2;
+
 // ---- 적 그림 미리 풀기 (성능 측정 2026-10-21: 새 적이 처음 나올 때 그림 압축 풀기로 50~100ms 멈춤) ----
 const decoded = new Map();   // 그림 주소 → Image (붙잡아 두어 풀린 그림이 남게)
 function decodeOnce(src) {
@@ -830,7 +833,7 @@ export function spawnEnemy(b, typeId, opts = {}) {
         id: `${typeId}_${Date.now()}_${Math.random()}`,
         type: typeId, t, x: opts.x, hp, maxHp: hp,
         dps: t.dps * se.dps * (elite ? ELITE.dps : 1),
-        speed: rand(t.speed), isBuilding: false, dom: el, hpBar: bar, art, artKey: artKey || typeId, attacking: false,
+        speed: rand(t.speed) * (t.boss ? BOSS_MOVE_MULT : 1), isBuilding: false, dom: el, hpBar: bar, art, artKey: artKey || typeId, attacking: false,
         // 하드: 엘리트가 받는 피해 −10% (stage.eliteArmor) — 종류 방어력과 겹쳐 곱함
         elite, affixes, boss: !!t.boss, armor: elite && b.stage.eliteArmor ? 1 - (1 - (t.armor || 0)) * (1 - b.stage.eliteArmor) : t.armor || 0,
         knockResist: !!t.knockResist || affixes.includes('iron'),

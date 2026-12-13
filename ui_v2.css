@@ -3271,6 +3271,8 @@ body.v2-mobile .v2-story__title-text { zoom: 1.2; }
 .v2-title__acct i { width: 9px; height: 9px; border-radius: 50%; background: var(--v2-dim); }
 .v2-title__acct.is-linked i { background: var(--v2-green); box-shadow: 0 0 6px var(--v2-green); }
 .v2-title__acct u { text-decoration: none; color: var(--v2-amber); }
+/* AI 소리 사용 표기 (Q-024 팀 답 2026-12-13: 시작 화면 아래) */
+.v2-title__credit { position: absolute; right: max(2vw, env(safe-area-inset-right, 0px)); bottom: calc(3vh + 1.7em); font: 500 clamp(9px, 0.95vw, 13px) var(--v2-font-num); color: var(--v2-dim); letter-spacing: 0.06em; opacity: 0.8; pointer-events: none; }
 .v2-title__ver { position: absolute; right: max(2vw, env(safe-area-inset-right, 0px)); bottom: 3vh; font: 500 clamp(10px, 1.05vw, 14px) var(--v2-font-num); color: var(--v2-dim); letter-spacing: 0.1em; }
 .v2-title__icons { position: absolute; top: max(3vh, env(safe-area-inset-top, 0px)); right: max(2vw, env(safe-area-inset-right, 0px)); display: flex; gap: 8px; }
 .v2-title__icons button { width: clamp(30px, 3.2vw, 44px); aspect-ratio: 1; display: grid; place-items: center; background: rgba(10, 12, 18, 0.7);

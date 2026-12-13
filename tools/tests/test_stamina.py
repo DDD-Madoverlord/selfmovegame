@@ -58,7 +58,7 @@ def run(ctx):
         ST.regen(s, T0 + 35 * MIN, M); const b35 = s.v;
         ST.regen(s, T0 + 36 * MIN, M); const c = s.v;
         return { a, back, seen: seen / MIN, b: b35, c };""")
-    ctx.check(st['a'] == 75 and st['back'] == 75 and st['seen'] == 30 and st['b'] == 75 and st['c'] == 76,
+    ctx.check(st['a'] == 79 and st['back'] == 79 and st['seen'] == 30 and st['b'] == 79 and st['c'] == 80,
               '시계를 되돌리면 회복 없음 · 본 가장 늦은 시각은 그대로 · 돌아오면 이어서 셈', str(st))
 
     # ===== 규칙: 맡김·정리 =====
@@ -75,11 +75,11 @@ def run(ctx):
         return { wv, wp, w: [w.v, rw.used, rw.refund, w.pending], l: [l.v, rl.used, rl.refund], q: [q.v, rq.refund], q2: [q2.v, rq2.used],
             n: [n.v, rn.refund], s: [rs.success, rs.need, rs.have, rs.waitMs / MIN, sh.v, sh.pending], t: [twice.v, twice.pending.stage],
             costs: ['normal', 'hard', 'hell', 'nightmare', 'easy'].map(ST.costOf) };""")
-    ctx.check(st['costs'] == [6, 8, 10, 12, 6], '판 비용: 노말 6 · 하드 8 · 헬 10 · 나이트메어 12 (모르는 값은 노말)', str(st['costs']))
-    ctx.check(st['wv'] == 42 and st['wp']['cost'] == 8 and st['wp']['stage'] == '2-3' and st['wp']['diff'] == 'hard' and st['w'] == [42, 8, 0, None],
-              '이김: 맡긴 8을 확정 · 맡김 기록 지움', str(st))
-    ctx.check(st['l'] == [49, 1, 7], '짐·시간 초과: 1만 쓰고 7을 돌려받음', str(st['l']))
-    ctx.check(st['q'] == [50, 12] and st['q2'] == [49, 1], '작전 포기: 10초 안이면 전부, 그 뒤면 진 것과 같음', str(st))
+    ctx.check(st['costs'] == [6, 6, 6, 6, 6], '판 비용: 모든 난이도 6 (Q-049 팀 답 12-13, 모르는 값도 6)', str(st['costs']))
+    ctx.check(st['wv'] == 44 and st['wp']['cost'] == 6 and st['wp']['stage'] == '2-3' and st['wp']['diff'] == 'hard' and st['w'] == [44, 6, 0, None],
+              '이김: 맡긴 6을 확정 · 맡김 기록 지움', str(st))
+    ctx.check(st['l'] == [49, 1, 5], '짐·시간 초과: 1만 쓰고 5를 돌려받음', str(st['l']))
+    ctx.check(st['q'] == [50, 6] and st['q2'] == [49, 1], '작전 포기: 10초 안이면 전부, 그 뒤면 진 것과 같음', str(st))
     ctx.check(st['n'] == [50, 0], '맡긴 판이 없으면 정리해도 그대로', str(st['n']))
     ctx.check(st['s'] == [False, 6, 4, 10, 4, None], '모자라면 출격 안 됨 · 6까지 기다릴 시간 10분 · 값 그대로', str(st['s']))
     ctx.check(st['t'] == [43, '1-2'], '앞 판이 정리 안 된 채 또 출격하면 앞 판은 진 것으로 정리', str(st['t']))
@@ -98,8 +98,8 @@ def run(ctx):
     ctx.check(st['add'] == 30 and st['o1'] == 108 and st['o2'] == 108, '충전은 최대치를 넘어 쌓임 · 넘은 동안 시간 회복 멈춤', str(st))
     ctx.check(st['big'] == 891 and st['o3'] == 999, '넘침 한도 999', str(st))
     ctx.check(st['mid'] == 75 and st['rr'] == [80, 5], '전투 중 찬 양 + 돌려받은 양', str(st))
-    ctx.check(st['P'] == 120 and st['p1'] == 90 and st['p2'] == 120 and st['p3'] == 120,
-              '주간 패스 기간 최대치 120 · 패스가 끝나면 넘친 채 회복만 멈춤', str(st))
+    ctx.check(st['P'] == 160 and st['p1'] == 90 and st['p2'] == 130 and st['p3'] == 130,
+              '주간 패스 기간 최대치 160 · 패스가 끝나면 넘친 채 회복만 멈춤', str(st))
 
     # ===== 규칙: DM 충전 하루 3회 · 한국 0시 =====
     st = g.js(ST + T0 + """const KST0 = Date.parse('2026-11-12T15:00:00Z');   // 한국 11-13 0시
@@ -155,8 +155,8 @@ def run(ctx):
         progress.recordStage('1-B', { stars: [true, true, true], cleared: true, time: 60 }, 'normal');
         const v = progress.staminaView();
         return { before, after10, afterHard, on: v.on, v: v.v, max: v.max, just: progress.staminaJustOn === true };""")
-    ctx.check(not st['before'] and not st['after10'] and not st['afterHard'] and st['on'] and st['v'] == 80 and st['max'] == 80 and st['just'],
-              '노말 1-B를 처음 깨면 켜지고 가득 80 (하드 1-B로는 안 켜짐) · 처음 안내 표시', str(st))
+    ctx.check(not st['before'] and not st['after10'] and not st['afterHard'] and st['on'] and st['v'] == 120 and st['max'] == 120 and st['just'],
+              '노말 1-B를 처음 깨면 켜지고 가득 120 (하드 1-B로는 안 켜짐) · 처음 안내 표시', str(st))
 
     # ===== 진행: 맡김 → 전투 중 새로 고침 → 다음 실행 때 진 것으로 정리 =====
     st = g.js(S + """const s = S.stageById('1-5');
@@ -166,14 +166,14 @@ def run(ctx):
         const sp = progress.staminaCheck({ id: 'SP-boss-1', special: 'boss' }, 'normal');
         const spr = progress.reserveStamina({ id: 'SP-tower-3', special: 'tower' }, 'hard');
         return { c, r, v: progress.stamina.v, saved: saved.pending, sp, spr, hard: progress.staminaCost('hard') };""")
-    ctx.check(st['c']['ok'] and st['c']['cost'] == 6 and st['r']['success'] and st['r']['cost'] == 6 and st['v'] == 74
+    ctx.check(st['c']['ok'] and st['c']['cost'] == 6 and st['r']['success'] and st['r']['cost'] == 6 and st['v'] == 114
               and st['saved'] and st['saved']['cost'] == 6 and st['saved']['stage'] == '1-5' and st['saved']['diff'] == 'normal',
               '보통 판 출격: 6을 맡기고 맡긴 판을 바로 저장', str(st))
-    ctx.check(st['sp'] == {'ok': True, 'cost': 0} and st['spr']['cost'] == 0 and st['hard'] == 8, '스페셜맵·탑은 피로도를 안 씀', str(st))
+    ctx.check(st['sp'] == {'ok': True, 'cost': 0} and st['spr']['cost'] == 0 and st['hard'] == 6, '스페셜맵·탑은 피로도를 안 씀', str(st))
     g.reload_v2()
     g.js(ON)
     st = g.js("return { v: progress.stamina.v, pending: progress.stamina.pending, stale: progress.staminaStale };")
-    ctx.check(st['v'] == 79 and st['pending'] is None and st['stale'] and st['stale']['refund'] == 5 and st['stale']['used'] == 1,
+    ctx.check(st['v'] == 119 and st['pending'] is None and st['stale'] and st['stale']['refund'] == 5 and st['stale']['used'] == 1,
               '전투 중 꺼지면 다음 실행 때 진 것으로 정리 (1만 쓰고 5 돌려받음)', str(st))
 
     # ===== 진행: 이김·짐 정리 =====
@@ -182,7 +182,7 @@ def run(ctx):
         progress.reserveStamina(s, 'normal'); const l = progress.settleStamina('lose'); const v2 = progress.stamina.v;
         const none = progress.settleStamina('lose');
         return { w, v1, l, v2, none, saved: JSON.parse(localStorage.getItem('mo_v2_save')).stamina.v };""")
-    ctx.check(st['v1'] == 73 and st['w']['used'] == 6 and st['v2'] == 72 and st['l']['refund'] == 5 and st['none']['refund'] == 0 and st['saved'] == 72,
+    ctx.check(st['v1'] == 113 and st['w']['used'] == 6 and st['v2'] == 112 and st['l']['refund'] == 5 and st['none']['refund'] == 0 and st['saved'] == 112,
               '이기면 6 확정 · 지면 1만 씀 · 정리 결과 바로 저장', str(st))
 
     # ===== 진행: DM 충전 =====
@@ -192,12 +192,12 @@ def run(ctx):
         const fourth = progress.buyStamina();
         return { rate, prices, adds, v: progress.stamina.v, dm: gameState.darkMatter, fourth, left: progress.staminaBuyLeft() };""")
     want = [max(100, -(-st['rate'] * h // 10) * 10) for h in (2, 4, 8)]
-    ctx.check(st['prices'] == want and st['adds'] == [40, 40, 40] and st['v'] == 192 and st['dm'] == 1000000 - sum(want),
+    ctx.check(st['prices'] == want and st['adds'] == [40, 40, 40] and st['v'] == 232 and st['dm'] == 1000000 - sum(want),
               'DM으로 +40 × 3 (방치 보상 2·4·8시간치 DM을 냄) · 최대치를 넘어 쌓임', str(st))
     ctx.check(not st['fourth']['success'] and st['left'] == 0, '네 번째 DM 충전은 안 됨', str(st['fourth']))
     st = g.js("""gameState.darkMatter = 10; progress.stamina.buy = { day: null, n: 0 };
         const r = progress.buyStamina(); return { r, dm: gameState.darkMatter, v: progress.stamina.v };""")
-    ctx.check(not st['r']['success'] and st['dm'] == 10 and st['v'] == 192, 'DM이 모자라면 충전 안 됨', str(st))
+    ctx.check(not st['r']['success'] and st['dm'] == 10 and st['v'] == 232, 'DM이 모자라면 충전 안 됨', str(st))
 
     # ===== 백업: 왕복 · 모양이 틀린 피로도 거절 =====
     st = g.js(API + PACK + """progress.stamina.v = 123; progress.save();
@@ -296,7 +296,7 @@ def run(ctx):
     g.page.click('#btn-to-battle-v2')
     g.wait(1500)
     st = g.js("return { active: b.isActive, diff: b.difficulty, v: progress.stamina.v, cost: progress.stamina.pending?.cost };")
-    ctx.check(st['active'] and st['diff'] == 'hard' and st['v'] == 12 and st['cost'] == 8, '하드 출격은 8 (하드 1-1)', str(st))
+    ctx.check(st['active'] and st['diff'] == 'hard' and st['v'] == 14 and st['cost'] == 6, '하드 출격도 6 (하드 1-1)', str(st))
     g.js(MENU + "b.stopBattle(); go('menu'); progress.selectDifficulty('normal');")
 
     # ===== 3단계 화면: ⚡ 칩 (위 재화 줄 맨 앞) · 출격 단추 비용 =====
@@ -307,7 +307,7 @@ def run(ctx):
         return { n: chips.length, top: (top?.textContent || '').replace(/\s+/g, ''), shown: !!top && !top.hidden && top.getClientRects().length > 0,
             beforeRes: !!top?.nextElementSibling?.classList.contains('v2-chip--res'),
             cost: cost && !cost.hidden ? cost.textContent.trim() : null, short: !!cost?.classList.contains('is-short') };""")
-    ctx.check(st['n'] >= 4 and st['shown'] and st['top'] == '52/80' and st['beforeRes'], '위 재화 줄 맨 앞에 ⚡ 52/80 칩 (메인·선택·연구소·휴대폰 지도 창 자리마다)', str(st))
+    ctx.check(st['n'] >= 4 and st['shown'] and st['top'] == '52/120' and st['beforeRes'], '위 재화 줄 맨 앞에 ⚡ 52/120 칩 (메인·선택·연구소·휴대폰 지도 창 자리마다)', str(st))
     ctx.check(st['cost'] == '6' and not st['short'], "출격 단추에 '⚡ 6'", str(st))
     g.shot('stamina_menu', '#screen-menu-v2')
 
@@ -316,9 +316,9 @@ def run(ctx):
     g.wait(400)
     st = g.js("""const el = document.querySelector('.v2-stamina'), t = q => (el?.querySelector(q)?.textContent || '').replace(/\s+/g, ' ');
         return { mode: el?.dataset.mode, h: t('h2'), timer: t('[data-stamina-timer]'), costs: t('.v2-stamina__costs') };""")
-    ctx.check(st['mode'] == 'info' and '52' in st['h'] and '다음 1까지 4:1' in st['timer'] and '가득까지 2:46:1' in st['timer'],
-              '칩을 누르면 피로도 창: 지금 52 · 다음 1까지 4:1x · 가득까지 2:46:1x', str(st))
-    ctx.check('하드 8' in st['costs'] and '나이트메어 12' in st['costs'] and '1만' in st['costs'], '피로도 창에 난이도별 비용 · 진 판 1', str(st))
+    ctx.check(st['mode'] == 'info' and '52' in st['h'] and '다음 1까지 4:1' in st['timer'] and '가득까지 6:46:1' in st['timer'],
+              '칩을 누르면 피로도 창: 지금 52 · 다음 1까지 4:1x · 가득까지 6:46:1x', str(st))
+    ctx.check('하드 6' in st['costs'] and '나이트메어 6' in st['costs'] and '1만' in st['costs'], '피로도 창에 난이도별 비용 · 진 판 1', str(st))
     g.wait(1100)
     t2 = g.js("return document.querySelector('[data-stamina-timer]')?.textContent || '';")
     ctx.check(t2 != st['timer'] and '다음 1까지' in t2, '피로도 창 시간은 1초마다 바뀜', f"{st['timer']} → {t2}")
@@ -335,7 +335,7 @@ def run(ctx):
     g.js("progress.stamina.v = 40; progress.stamina.at = Date.now() - 359500; progress.save(); gameState.notify();")
     g.wait(1600)
     st = g.js("return (document.querySelector('#screen-menu-v2 .v2-topbar .v2-chip--stamina')?.textContent || '').replace(/\\s+/g, '');")
-    ctx.check(st == '41/80', '시간으로 1이 차면 칩이 저절로 41/80', st)
+    ctx.check(st == '41/120', '시간으로 1이 차면 칩이 저절로 41/120', st)
 
     # ===== 결과 화면 '다음'·'다시 출격' 단추에 비용 =====
     g.js("progress.stamina.v = 80; progress.save(); gameState.notify();")
@@ -381,7 +381,7 @@ def run(ctx):
             text: (document.querySelector('#screen-menu-v2 .v2-topbar .v2-chip--stamina')?.textContent || '').replace(/\s+/g, '') };""")
     ok_chip = st['chip'] and st['res'] and st['chip'][2] <= st['res'][0] + 1 and st['chip'][0] >= 0 and st['chip'][2] <= st['vw']
     ok_cost = st['cost'] and st['sortie'] and st['sortie'][0] <= st['cost'][0] and st['cost'][2] <= st['sortie'][2] and st['sortie'][1] <= st['cost'][1] and st['cost'][3] <= st['sortie'][3]
-    ctx.check(st['mobile'] and ok_chip and st['text'] == '52/80', '휴대폰: ⚡ 칩이 화면 안 · 별·조각 칩 왼쪽에 겹치지 않게', str(st))
+    ctx.check(st['mobile'] and ok_chip and st['text'] == '52/120', '휴대폰: ⚡ 칩이 화면 안 · 별·조각 칩 왼쪽에 겹치지 않게', str(st))
     ctx.check(ok_cost, '휴대폰: 출격 단추 비용이 단추 안에', str(st))
     mg.shot('stamina_mobile_menu', 'body')
     mg.page.click('#screen-menu-v2 .v2-topbar .v2-chip--stamina')

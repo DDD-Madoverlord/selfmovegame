@@ -74,7 +74,7 @@ export const OPTION_CAPS = { reflectCut: 0.9, ccCut: 0.7, cdr: 0.35, healBlock: 
 export const DROP = {
     chance: 0.25,            // 클리어 때 파츠 1개 확률 (회의 20~30%)
     affinityBonus: 0.02,     // 그 구역 상성 캐릭터로 들어가면 (회의 1~2%)
-    bossFirstClear: true,    // 보스전(○-B) 첫 클리어는 확정 (난이도마다)
+    bossFirstClear: false,   // 보스전 첫 클리어 확정 파츠 없음 (Q-029 팀 답 2026-12-13 — 파츠는 공용 조각으로 만들기만. 예전 true = 난이도마다 확정 하나)
     grades: {                // 난이도별 등급 비율
         normal: { common: 1 },
         hard: { rare: 0.8, unique: 0.2 },

@@ -16,6 +16,20 @@ export const RELEASE_GROUPS = [
     { id: 3, zones: [9, 10], characters: ['architect', 'broadcaster'], date: null }
 ];
 
+// 1차 오픈에서 잠그는 기능 (Q-038 팀 답 2026-12-13): 특성 트리 — 탭을 숨기고 연 단의 효과도 끔(저장은 그대로 둠).
+//   true로 바꾸면 다시 열림. 시험용 전체 해제(revealAllTemp) 동안에는 열림
+export const FEATURES = { traitTree: false };
+let features = FEATURES;
+
+/** 검사·QA용 기능 스위치 교체. null이면 기본 설정 */
+export function setFeatures(obj) {
+    features = obj || FEATURES;
+}
+
+export function isFeatureOn(name) {
+    return revealAll || features[name] === true;
+}
+
 let schedule = RELEASE;
 let groups = RELEASE_GROUPS;
 let revealAll = false;

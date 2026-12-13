@@ -75,14 +75,14 @@ def run(ctx):
         gameState.darkMatter = dm0;
         const sure = progress.rollBattleDrop({ character: 'mech', zone: 1, difficulty: 'normal', boss: true, firstClear: true }, r([0.99, 0.2, 0.5]));
         const aff = [progress.isAffinity('mech', 1), progress.isAffinity('mech', 3), progress.isAffinity('chimera', 4)];
-        return { none, n: n && n.grade, h: h && h.grade, nm: nm && nm.grade, sure: sure && sure.sure, aff,
-            kinds: [n.type, h.type, nm.type, sure.type], amounts: [n.shards, nm.shards], boost: progress.researchBonus('shardBoost'),
+        return { none, n: n && n.grade, h: h && h.grade, nm: nm && nm.grade, sure, aff,
+            kinds: [n.type, h.type, nm.type], amounts: [n.shards, nm.shards], boost: progress.researchBonus('shardBoost'),
             hell: [hl.type, hl.grade, hl.dm, hl2.grade, hl2.dm], night: [nm.type, nm.stones], gain };""")
     ctx.check(st['none'] is None and st['n'] == 'common' and st['h'] in ('rare', 'unique') and st['nm'] == 'legendary',
               '드랍 판정: 25% 밖이면 없음 · 노말 커먼 · 하드 레어/유니크 · 나이트메어 레전더리', str(st))
-    ctx.check(st['sure'] and st['aff'] == [True, False, True], '보스전 첫 클리어는 확정 드랍 · 구역 상성(구역 1 거대로봇, 구역 4 합성괴인)', str(st))
-    ctx.check(st['kinds'][:2] == ['shards'] * 2 and st['kinds'][3] not in ('shards', 'dm', 'stones') and (st['boost'] > 0 or st['amounts'][0] == 2),
-              '판 클리어 드랍 = 파츠 대신 공용 파츠 조각(노말 커먼 2 · 하드), 보스전 첫 클리어만 파츠 (11-05 피드백 23)', str(st))
+    ctx.check(st['sure'] is None and st['aff'] == [True, False, True], '보스전 첫 클리어 확정 파츠 없음(Q-029 12-13 — 확률 밖이면 드랍 없음) · 구역 상성(구역 1 거대로봇, 구역 4 합성괴인)', str(st))
+    ctx.check(st['kinds'][:2] == ['shards'] * 2 and (st['boost'] > 0 or st['amounts'][0] == 2),
+              '판 클리어 드랍 = 파츠 대신 공용 파츠 조각(노말 커먼 2 · 하드) (11-05 피드백 23)', str(st))
     # 회의 ⑥ (11-21, D-154): 헬 · 나이트메어 판 드랍은 조각 대신 DM · 승급석 — 조각은 하나도 안 늘어남
     ctx.check(st['hell'] == ['dm', 'unique', 6000, 'legendary', 15000] and st['night'] == ['stones', 1]
               and st['gain'] == {'dm': 21000, 'stones': 1, 'shards': 0},
@@ -182,11 +182,11 @@ def run(ctx):
     g.js("b.loot.cores = 3;")
     clear_stage_fast(g, keep_hp=True)
     st = g.js("""return { loot: document.querySelector('.v2-result__loot')?.textContent || '', cores: progress.cores,
-        part: !!document.querySelector('.v2-loot__part') };""")
+        part: !!document.querySelector('.v2-loot__part:not(.is-shards)') };""")   # 조각 카드(.is-shards)는 보통 확률 드랍 — 파츠 카드만 봄
     import re
     got = re.search(r'스킬 코어 \+(\d+)', st['loot'])
-    ctx.check(st['part'] and '보스전 첫 클리어' in st['loot'] and got and int(got.group(1)) >= 3 and st['cores'] >= 3,
-              '결과 화면: 보스전 첫 클리어 확정 파츠 + 스킬 코어 지급 (보스를 쓰러뜨려 이기므로 보스 코어도 더해짐 — 피드백 17)', ' '.join(st['loot'].split())[:120])
+    ctx.check(not st['part'] and '보스전 첫 클리어' not in st['loot'] and got and int(got.group(1)) >= 3 and st['cores'] >= 3,
+              '결과 화면: 보스전 첫 클리어에도 확정 파츠 없음(Q-029 12-13) · 스킬 코어 지급 (보스를 쓰러뜨려 이기므로 보스 코어도 더해짐 — 피드백 17)', ' '.join(st['loot'].split())[:120])
     g.shot('growth_result', '#screen-battle-v2')
 
     # ===== 2. 스킬 레벨 · 전술 모듈 =====
@@ -382,7 +382,9 @@ def run(ctx):
     # 예전 저장(성장 필드 없음): 돈 주고 산 파츠가 있는 캐릭터는 열린 것으로 옮김
     st = g.js("""const raw = JSON.parse(localStorage.getItem('mo_v2_save'));
         ['grades','options','shards','cores','skillLevels','modules','research','spentStars','unlockedChars','dispatch'].forEach(k => delete raw[k]);
-        raw.owned = [...new Set([...(raw.owned || []), 'body_hero'])];
+        const starter = ['doll', 'frost', 'diver', 'saint', 'architect', 'broadcaster', 'kaiju', 'chimera'].flatMap(c => progress.starterSetOf(c).map(p => p.id));
+        // 커먼 기본 세트 지급(Q-045)으로 받은 파츠는 뺌 — 예전 저장에는 없던 것이라 '돈 주고 산 파츠'로 세면 안 됨
+        raw.owned = [...new Set([...(raw.owned || []).filter(id => !starter.includes(id)), 'body_hero'])];
         raw.stages = {};   // 노말 기록 없음 — 구역 도착 합류(D-119)가 아니라 예전 저장 옮기기로만 열리는지 보려고
         localStorage.setItem('mo_v2_save', JSON.stringify(raw));
         return true;""")

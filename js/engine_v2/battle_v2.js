@@ -601,6 +601,7 @@ export class BattleEngine {
             bonus: record.bonus,
             pets: record.pets,
             chars: record.chars || [],   // 이 판으로 구역 n-1이 열려 합류한 캐릭터 (D-119)
+            sets: record.sets || [],     // 이 판으로 커먼 기본 세트를 받은 캐릭터 (Q-045)
             next,
             timeUp: !victory && this.timeUp,
             livesOut: !victory && this.livesOut,

@@ -141,6 +141,7 @@ class Progress {
 
     markTip(id) {
         this.tips.add(id);
+        if (/^intro_z\d+$/.test(id)) this.syncStarterSets();   // 구역 인트로를 보면 그 구역 캐릭터의 커먼 기본 세트 (Q-045)
         this.saveSoon();
     }
 
@@ -522,8 +523,9 @@ class Progress {
         const chars = this.syncCharacterUnlocks();   // 구역 n-1이 열리면 그 구역 캐릭터 합류 (D-119 10번)
         if (this.syncStamina()) this.saveSoon();     // 노말 1-B를 처음 깨면 피로도가 켜짐 (가득, Q-049)
         chars.forEach(id => track('character_unlock', { character: id, zone: this.characterZone(id) }));
-        if (chars.length) this.saveSoon();
-        return { newStars, bonus, pets, chars };
+        const sets = this.syncStarterSets();         // 구역 n-1을 깨면 그 구역 캐릭터의 커먼 기본 세트 (Q-045)
+        if (chars.length || sets.length) this.saveSoon();
+        return { newStars, bonus, pets, chars, sets };
     }
 }
 
