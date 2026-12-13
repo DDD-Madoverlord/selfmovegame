@@ -30,3 +30,21 @@ assets/audio/sfx_ext/
 
 # Codex 로컬 설정 — Trello API 키·토큰이 들어 있음 (공개 저장소라 절대 올리지 않음)
 .codex/
+
+# 사용 조건(상업 이용 · 재배포 · 저작자 표시) 확인 전 음원 — Q-055, assets/audio/CREDITS.md
+# 파일이 없으면 게임은 예전 소리로 대신 틂. 조건이 확인되면 CREDITS.md에 출처를 적고 그 줄을 지운 뒤 커밋
+assets/audio/bgm/zone/
+assets/audio/sfx_team/
+assets/audio/sungyong_20261107/
+assets/audio/sfx_new/
+assets/audio/sound_picks_20261116/
+assets/audio/sound_picks_20261116.zip
+# 배경음 후보 원본 mp3 (게임이 안 씀, 97MB)
+assets/audio/bgm/main/
+assets/audio/bgm/stage/
+
+# 파츠 그림 시안 (Gemini 시도 그림 — 게임이 안 씀)
+assets/sprites/parts/*/src/*_try*.png
+
+# 팀 회의록 원본 (공개 저장소에 올리지 않음)
+회의록/
