@@ -258,7 +258,7 @@ export class BattleDirector {
                 <span>${sub || ''}</span>
             </div>`);
         this.frame.classList.add('v2-alert');
-        this.sfx('warning_danger');
+        this.sfx(sound.ready('boss_appear') ? 'boss_appear' : 'warning_danger');   // 팀 소리: 성용 '보스출현' (sound_v2.js — 파일 없으면 예전 경고음)
         this.shake(10, 500);
         gameTime.slowMo(0.35, 0.9);
         await wait(2600);
@@ -444,6 +444,7 @@ export class BattleDirector {
         this.shake(8, 450);
         this.stamp('OVERLOAD', `내구도 0 — 긴급 수리 중 (${sec}초 정지)`, 'is-red', 1600);
         this.sfx('shield_break');
+        this.sfx('overload_recharge');   // 새 소리 묶음에만: 성용 '사망재충전' (예전 묶음에서는 조용함)
         const canvas = document.getElementById('player-sprite-canvas-v2');
         if (canvas) {
             canvas.classList.add('v2-overload');

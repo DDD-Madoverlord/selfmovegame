@@ -11,7 +11,12 @@ Android 앱(Capacitor WebView)에 넣을 게임 파일 모으기 → app/www/ (D
 - index.html 에는 앱용 두 줄을 넣는다: 모드 고르는 첫 화면을 숨기고 v2(디커플드 엔진)로 바로 들어감.
 - 게임 코드는 상대 경로만 쓰므로(fetch·import) 고칠 것이 없다.
 - 리그 조각 PNG는 .png 이름을 쓰는 코드 때문에 이름은 유지하고 내용만 손실 WebP로 넣는다(WebView는 내용으로 읽음).
-- 변환 캐시는 app/_webp_cache/에 보관하며, --no-webp로 원본 복사를 비교할 수 있다.
+- 앱 용량 100MB 아래 (D-162, 2026-12-13): 그림 · 배경음 · 로고 영상을 빌드 때 다시 압축한다(아래 IMG_RULES · MEDIA_RULES,
+  저장소 원본은 그대로). 앱판은 구역 배경음 · 스토리 인트로 2~10(REMOTE)을 앱에 넣지 않고 app/remote/에 따로 모아
+  서버(--assets 주소, 없으면 업데이트 정보 주소의 폴더)에 올리게 한다 — 앱은 처음 쓸 때 받아 둠
+  (js/engine_v2/remoteAssets_v2.js · RemoteFilesPlugin.java). 웹판은 모두 넣는다(웹판이 곧 그 서버가 될 수 있음).
+  --bundle-remote: 앱판에도 모두 넣음(예전처럼).
+- 변환 캐시는 app/_webp_cache/에 보관하며, --no-webp로 원본 복사를 비교할 수 있다(이때는 다시 압축도 안 함).
 - 버전: js/version_v2.js의 VERSION·BUILD로 android/app/build.gradle의 versionName·versionCode를 맞춘다 (D-074).
 - 업데이트 정보 주소 (D-081): app/update.local.json(저장소에 올리지 않음)의 "feed"(NAS의 latest.json)를 앱에 넣는다.
   없으면 넣지 않음 → 앱은 GitHub 최신 릴리스를 읽음. --feed <주소> 또는 --config <설정 파일>로 바꿀 수 있음(시험용).
@@ -20,10 +25,12 @@ from concurrent.futures import ProcessPoolExecutor
 from html import escape
 from io import BytesIO
 from itertools import repeat
+import hashlib
 import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -31,8 +38,30 @@ ROOT = os.path.dirname(HERE)
 OUT = os.path.join(HERE, 'www')
 WEB_OUT = os.path.join(HERE, 'web')
 WEBP_CACHE = os.path.join(HERE, '_webp_cache')
-WEBP_SETTINGS = {'quality': 90, 'alpha_quality': 100, 'method': 6}
+REMOTE_OUT = os.path.join(HERE, 'remote')   # 앱 밖에 둘 파일 (서버에 경로 그대로 올림)
 WEBP_WORKERS = min(8, os.cpu_count() or 1)
+
+# ---- 빌드 때 다시 압축 (D-162) — 위에서 처음 맞는 규칙 하나. 결과가 원본보다 크면 원본 그대로 ----
+# 휴대폰 가로 화면(높이 1080 화소)에서 전투 화면은 논리 크기의 약 1.5배 화소로 그려짐(세로 약 730 논리 px를 화면 높이에 맞춤)
+#   → 적 시트는 그 밀도(density)까지만: enemyArt_v2.js의 frameWidth × frames보다 2배로 저장된 것을 1.5배로
+#   (CSS background-size: auto 100%라 해상도가 바뀌어도 코드는 그대로). 이펙트도 코드가 naturalWidth / frames로 칸을 재서 줄여도 됨
+IMG_RULES = [
+    ('assets/sprites/rig/', '.webp', {'quality': 72, 'alpha_quality': 75, 'density': 1.5}),   # 적 · 보스 시트
+    ('assets/sprites/rig/', '.png', {'quality': 72, 'alpha_quality': 75}),                    # 리그 조각 (이름 .png, 내용 WebP — 10-26 D-089)
+    ('assets/sprites/vfx/', '.webp', {'quality': 78, 'alpha_quality': 80, 'scale': 0.75}),     # 이펙트 시트
+    ('assets/sprites/stage/', '.webp', {'quality': 70, 'alpha_quality': 80}),                  # 배경 · 거점
+    ('assets/sprites/dispatch/', '.webp', {'quality': 70, 'alpha_quality': 80}),
+    ('assets/sprites/intro/', '.webp', {'quality': 70, 'alpha_quality': 80}),                  # 스토리 인트로 컷 · 얼굴
+    ('assets/sprites/player/', '.png', {'quality': 78, 'alpha_quality': 80}),                  # 예전 주인공 프레임 (이름 .png, 내용 WebP)
+]
+# ffmpeg가 PATH에 있어야 함 (없으면 원본 그대로)
+MEDIA_RULES = [
+    ('assets/audio/bgm/', '.ogg', ['-vn', '-c:a', 'libvorbis', '-q:a', '1']),               # 배경음 (구역 곡 포함) q3 → q1
+    ('assets/video/', '.mp4', ['-an', '-vf', "scale='if(gt(iw,ih),1280,720)':-2", '-c:v', 'libx264', '-crf', '26',
+                               '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart']),   # 로고 영상 4.5초 1080p → 720p
+]
+# 앱판에서 앱 밖에 두는 파일 (처음 쓸 때 서버에서 받음) — 구역 배경음 · 스토리 인트로 컷(구역 2~10; 구역 1은 첫 출격 · 타이틀 그림이라 앱에)
+REMOTE = ('assets/audio/bgm/zone/',) + tuple(f'assets/sprites/intro/st{n}/' for n in range(2, 11))
 
 FILES = ['index.html', 'index.css', 'ui_v2.css', 'ui_v2_mobile.css',
          'rig_test.html']   # 연구소 스킬 미리보기가 iframe으로 씀 (11-05 피드백 11번, lab_v2.js previewSkill)
@@ -40,7 +69,8 @@ DIRS = ['js', 'assets']
 SKIP_DIRS = {'src', 'png', '_sets_tmp', '__pycache__'}
 SKIP_SUFFIX = ('_raw.png', '_gemini.png', '.psd', '.md', '.zip')
 # 게임이 읽지 않는 폴더 (앱 묶음에서 뺌) — 배경음 후보 곡(11-06 추가, 약 97MB): 게임은 bgm/menu·battle·boss.ogg만 씀 (sound_v2.js BGM, 2026-11-10 빌드 24)
-SKIP_PATHS = {'assets/audio/bgm/main', 'assets/audio/bgm/stage', 'assets/audio/sound_picks_20261116'}   # 선정 묶음 원본(wav) — 게임은 sfx_new/의 ogg만 씀
+SKIP_PATHS = {'assets/audio/bgm/main', 'assets/audio/bgm/stage', 'assets/audio/sound_picks_20261116', 'assets/audio/sungyong_20261107',   # 선정 묶음 · 성용 효과음 원본 — 게임은 sfx_new/ · sfx_team/ · bgm/zone/의 ogg만 씀
+              'assets/sprites/parts/doll/concepts'}   # 인형사 레전더리 콘셉트 원본 (게임이 안 읽음, 3.2MB — D-162)
 
 MODE_STYLE = '<style>#screen-mode-selector{display:none!important}</style>'
 APP_HEAD = MODE_STYLE + '<script>window.madOverlordApp = true;</script>'
@@ -127,16 +157,78 @@ def keep(name):
     return not name.endswith(SKIP_SUFFIX)
 
 
-def copy_rig_png(rel, out=OUT):
-    from PIL import Image, __version__
+def remote_base():
+    """앱 밖 파일을 받을 주소(끝에 /) — --assets > (--feed를 주면) 그 주소의 폴더 > 설정 파일의 "assets" > 설정의 feed 폴더 > 없음(None)
+    플레이판(release.py --play)은 --feed ""라 --assets를 따로 주지 않으면 모두 앱에 넣음"""
+    if '--assets' in sys.argv:
+        base = sys.argv[sys.argv.index('--assets') + 1]
+    else:
+        cfg = sys.argv[sys.argv.index('--config') + 1] if '--config' in sys.argv else os.path.join(HERE, 'update.local.json')
+        conf = json.load(open(cfg, encoding='utf-8')) if os.path.exists(cfg) and '--feed' not in sys.argv else {}
+        feed = update_feed()
+        base = conf.get('assets') or (feed.rsplit('/', 1)[0] if feed else '')
+    if not base:
+        return None
+    if not re.match(r'^(https://[^/]+|http://(localhost|127\.0\.0\.1)(:\d+)?)(/|$)', base):
+        sys.exit(f'앱 밖 파일 주소는 HTTPS(시험용은 http://localhost)만: {base}')
+    return base if base.endswith('/') else base + '/'
 
+
+def enemy_spans():
+    """적 시트 경로 → frameWidth × frames (논리 px) — 시트 가로 ÷ 이 값 = 저장 밀도 (enemyArt_v2.js)"""
+    src = open(os.path.join(ROOT, 'js', 'engine_v2', 'enemyArt_v2.js'), encoding='utf-8').read()
+    spans = {}
+    for line in src.splitlines():
+        m = re.match(r'\s+[a-z_0-9]+: \{ frameWidth: (\d+)', line)
+        if m:
+            for path, frames in re.findall(r"src: '([^']+)', frames: (\d+)", line):
+                spans[path] = int(m.group(1)) * int(frames)
+    return spans
+
+
+def rule_for(rel):
+    """다시 압축 규칙 → ('img', 설정) | ('media', ffmpeg 인자) | (None, None)"""
+    for prefix, ext, conf in IMG_RULES:
+        if rel.startswith(prefix) and rel.endswith(ext):
+            return 'img', conf
+    for prefix, ext, args in MEDIA_RULES:
+        if rel.startswith(prefix) and rel.endswith(ext):
+            return 'media', args
+    return None, None
+
+
+def encode_img(src, dst, conf):
+    from PIL import Image
+
+    with Image.open(src) as image:
+        alpha = image.mode in ('RGBA', 'LA', 'PA') or (image.mode == 'P' and 'transparency' in image.info)
+        im = image.convert('RGBA' if alpha else 'RGB')
+    factor = conf.get('scale', 1)
+    if conf.get('density') and conf.get('span'):
+        dens = im.width / conf['span']
+        if dens > conf['density'] * 1.15:   # 2배로 저장된 것만 (1.5배 근처는 그대로)
+            factor = conf['density'] / dens
+    if factor != 1:
+        im = im.resize((max(1, round(im.width * factor)), max(1, round(im.height * factor))), Image.LANCZOS)
+    im.save(dst, 'WEBP', quality=conf['quality'], alpha_quality=conf.get('alpha_quality', 100), method=6)
+
+
+def encode_media(src, dst, args):
+    fmt = 'ogg' if src.endswith('.ogg') else 'mp4'
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', src, *args, '-f', fmt, dst], check=True, capture_output=True)
+
+
+def convert(job):
+    """빌드 때 다시 압축 (app/_webp_cache/에 캐시) → (원본 크기, 결과 크기, 줄었나, 캐시 적중)"""
+    rel, kind, conf, dst = job
     src = os.path.join(ROOT, rel)
-    dst = os.path.join(out, rel)
     cached = os.path.join(WEBP_CACHE, rel)
     key_path = cached + '.json'
     stat = os.stat(src)
-    key = {'size': stat.st_size, 'mtime_ns': stat.st_mtime_ns,
-           'settings': WEBP_SETTINGS, 'mode': 'RGBA', 'format': 'WEBP', 'pillow': __version__}
+    key = {'size': stat.st_size, 'mtime_ns': stat.st_mtime_ns, 'kind': kind, 'conf': conf, 'rules': 2}
+    if kind == 'img':
+        from PIL import __version__
+        key['pillow'] = __version__
     hit = False
     try:
         with open(key_path, encoding='utf-8') as f:
@@ -144,72 +236,93 @@ def copy_rig_png(rel, out=OUT):
     except (OSError, ValueError):
         pass
     if not hit:
-        with Image.open(src) as image:
-            with image.convert('RGBA') as rgba:
-                buffer = BytesIO()
-                rgba.save(buffer, 'WEBP', **WEBP_SETTINGS)
         os.makedirs(os.path.dirname(cached), exist_ok=True)
-        if buffer.tell() < stat.st_size:
-            with open(cached + '.tmp', 'wb') as f:
-                f.write(buffer.getvalue())
-        else:
-            shutil.copy2(src, cached + '.tmp')
-        os.replace(cached + '.tmp', cached)
+        tmp = cached + '.tmp'
+        try:
+            (encode_img if kind == 'img' else encode_media)(src, tmp, conf)
+            smaller = os.path.getsize(tmp) < stat.st_size
+        except Exception as e:   # ffmpeg 없음 · 못 읽는 그림 → 원본 그대로
+            print(f'다시 압축 못 함 → 원본: {rel} ({e.__class__.__name__})', file=sys.stderr)
+            smaller = False
+        if not smaller:
+            shutil.copy2(src, tmp)
+        os.replace(tmp, cached)
         with open(key_path + '.tmp', 'w', encoding='utf-8') as f:
             json.dump(key, f, sort_keys=True)
         os.replace(key_path + '.tmp', key_path)
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
     shutil.copy2(cached, dst)
     size = os.path.getsize(dst)
     return stat.st_size, size, size < stat.st_size, hit
 
 
-def copy_files(out, webp):
-    if os.path.exists(out):
-        shutil.rmtree(out)
-    os.makedirs(out)
-    total = count = 0
-    rig_before = rig_after = converted = cache_hits = 0
-    rig_files = []
+def sha256_of(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for b in iter(lambda: f.read(1 << 20), b''):
+            h.update(b)
+    return h.hexdigest()
+
+
+def copy_files(out, webp, remote=None):
+    """게임 파일 복사 (+ 다시 압축). remote: 앱 밖에 둘 파일을 모을 폴더(앱판) 또는 None(모두 넣음)
+    → 통계 dict (total · count · conv_before · conv_after · converted · hits · remote {경로: [sha256, 크기]})"""
+    for d in (out, remote):
+        if d and os.path.exists(d):
+            shutil.rmtree(d)
+        if d:
+            os.makedirs(d)
+    st = {'total': 0, 'count': 0, 'conv_before': 0, 'conv_after': 0, 'converted': 0, 'hits': 0, 'remote': {}}
+    jobs = []
+    spans = enemy_spans() if webp else {}
     for f in FILES:
         shutil.copy2(os.path.join(ROOT, f), os.path.join(out, f))
     for d in DIRS:
         for dirpath, dirnames, filenames in os.walk(os.path.join(ROOT, d)):
-            rel = os.path.relpath(dirpath, ROOT)
-            dirnames[:] = [x for x in dirnames if x not in SKIP_DIRS and os.path.join(rel, x).replace(os.sep, '/') not in SKIP_PATHS]
-            is_rig = (rel.replace(os.sep, '/') + '/').startswith('assets/sprites/rig/')
+            rel = os.path.relpath(dirpath, ROOT).replace(os.sep, '/')
+            dirnames[:] = [x for x in dirnames if x not in SKIP_DIRS and f'{rel}/{x}' not in SKIP_PATHS]
             for name in filenames:
                 if not keep(name):
                     continue
-                if name.endswith('.png') and name[:-4] + '.webp' in filenames and rel.replace(os.sep, '/').startswith('assets/sprites/stage'):
+                if name.endswith('.png') and name[:-4] + '.webp' in filenames and rel.startswith('assets/sprites/stage'):
                     continue   # 거점·배경은 게임이 .webp를 읽음 — 무손실 원본 PNG는 앱에 넣지 않음 (2026-10-24)
-                dst = os.path.join(out, rel, name)
+                path = f'{rel}/{name}'
+                far = remote is not None and path.startswith(REMOTE)
+                dst = os.path.join(remote if far else out, rel, name)
+                kind, conf = rule_for(path) if webp else (None, None)
+                if kind:
+                    if kind == 'img' and conf.get('density'):
+                        conf = dict(conf, span=spans.get(path))
+                    jobs.append(((path, kind, conf, dst), far))
+                    continue
                 os.makedirs(os.path.dirname(dst), exist_ok=True)
-                if is_rig and name.endswith('.png'):
-                    if webp:
-                        rig_files.append(os.path.join(rel, name))
-                        continue
-                    rig_before += os.path.getsize(os.path.join(dirpath, name))
-                    rig_after = rig_before
                 shutil.copy2(os.path.join(dirpath, name), dst)
-                total += os.path.getsize(dst)
-                count += 1
-    if rig_files:
+                done(st, path, dst, far)
+    if jobs:
         with ProcessPoolExecutor(max_workers=WEBP_WORKERS) as pool:
-            for before, after, changed, hit in pool.map(copy_rig_png, sorted(rig_files), repeat(out)):
-                rig_before += before
-                rig_after += after
-                converted += changed
-                cache_hits += hit
-                total += after
-                count += 1
-    return total, count, rig_before, rig_after, converted, cache_hits
+            for (job, far), (before, after, changed, hit) in zip(jobs, pool.map(convert, [j for j, _ in jobs], chunksize=4)):
+                st['conv_before'] += before
+                st['conv_after'] += after
+                st['converted'] += changed
+                st['hits'] += hit
+                done(st, job[0], job[3], far)
+    return st
+
+
+def done(st, path, dst, far):
+    if far:
+        st['remote'][path] = [sha256_of(dst), os.path.getsize(dst)]
+    else:
+        st['total'] += os.path.getsize(dst)
+        st['count'] += 1
 
 
 def main():
     web = '--web' in sys.argv
     out = WEB_OUT if web else OUT
     webp = '--no-webp' not in sys.argv
-    total, count, rig_before, rig_after, converted, cache_hits = copy_files(out, webp)
+    base = None if web or '--bundle-remote' in sys.argv else remote_base()
+    st = copy_files(out, webp, REMOTE_OUT if base else None)
     index = os.path.join(out, 'index.html')
     html = open(index, encoding='utf-8').read()
     if '</head>' not in html or '</body>' not in html:
@@ -218,11 +331,15 @@ def main():
     feed = None if web else update_feed()
     if feed:   # 업데이트 정보 주소 (appUpdate_v2.js가 GitHub 대신 읽음)
         head += f'<script>window.madOverlordUpdateFeed = {json.dumps(feed)};</script>'
+    if st['remote']:   # 앱 밖에 둔 파일 목록 (remoteAssets_v2.js) — 경로 → [SHA-256, 크기]
+        manifest = json.dumps({'base': base, 'files': st['remote']}, separators=(',', ':'), sort_keys=True)
+        head += f'<script>window.madOverlordRemote = {manifest};</script>'
     html = html.replace('</head>', head + '\n</head>', 1)
     i = html.rindex('</body>')
     html = html[:i] + APP_BOOT + '\n' + html[i:]
     open(index, 'w', encoding='utf-8').write(html)
     version, build = read_version()
+    total, count = st['total'], st['count']
     if web:
         with open(os.path.join(out, '_headers'), 'w', encoding='utf-8') as f:
             f.write(WEB_HEADERS)
@@ -232,8 +349,13 @@ def main():
         sync_gradle(version, build)
         print(f'www: 파일 {count}개, {total / 1048576:.1f} MB → {OUT} · 버전 {version} (빌드 {build})'
               f' · 업데이트 정보: {"설정한 주소" if feed else "GitHub 릴리스"}')
-    print(f'리그 PNG: 변환 {converted}개, {rig_before / 1048576:.1f} → {rig_after / 1048576:.1f} MB'
-          f' · 캐시 적중 {cache_hits}개' + (' · --no-webp' if not webp else ''))
+        if st['remote']:
+            size = sum(v[1] for v in st['remote'].values())
+            print(f'앱 밖: 파일 {len(st["remote"])}개, {size / 1048576:.1f} MB → {REMOTE_OUT} (서버 {base} 에 경로 그대로 올릴 것)')
+        else:
+            print('앱 밖에 둔 파일 없음 — 모두 앱에 넣음' + ('' if '--bundle-remote' in sys.argv else ' (앱 밖 파일 주소 없음: --assets 또는 설정의 assets / feed)'))
+    print(f'다시 압축: {st["converted"]}개 줄임, {st["conv_before"] / 1048576:.1f} → {st["conv_after"] / 1048576:.1f} MB'
+          f' · 캐시 적중 {st["hits"]}개' + (' · --no-webp (다시 압축 안 함)' if not webp else ''))
     if web:
         print('배포 명령(저장소 루트에서): npx wrangler pages deploy app/web --project-name <이름>')
 

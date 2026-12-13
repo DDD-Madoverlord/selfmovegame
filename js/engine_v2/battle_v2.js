@@ -32,7 +32,7 @@ import { fmtK } from '../ui_v2/fmt_v2.js';
 import { BattleHud } from '../ui_v2/battleHud_v2.js';
 import { BattleDirector } from '../ui_v2/battleDirector_v2.js';
 import { coach } from '../ui_v2/coach_v2.js';
-import { sound } from './audio/sound_v2.js';
+import { sound, battleBgmOf } from './audio/sound_v2.js';
 import { progress } from './progress_v2.js';
 import { stageById, defaultStage, nextStageOf, isUnlocked } from './stages_v2.js';
 import { stageFor, assistStage, difficultyOf, difficultyUnlocked, nextDifficultyOf, FINAL_STAGE_ID, DEFAULT_DIFFICULTY } from './difficulty_v2.js';
@@ -150,8 +150,9 @@ export class BattleEngine {
             if (!this.isActive) return;
             if (name === 'land' && !this.kitFlag?.('ownLanding')) this.fx.play(MECH_VFX.landing, this.monsterX + 35, FOOT_B);   // ownLanding: 스킬이 착지 그림을 따로 그림 (상어 급강하 물기둥, D-146)
             // 동작 효과음: 발걸음(거대 캐릭터 걷기 = stomp, 사람 크기 히어로 = step 가볍게), 점프 분사, 기 모으기
-            if (name === 'stomp') sound.play('giant_step');
-            else if (name === 'step') sound.play('giant_step', { vol: 0.45, rate: 1.5 });
+            // 새 소리 묶음: 성용 '발걸음' 큰 캐릭 / 작은 캐릭 (sound_v2.js step_big · step_small)
+            if (name === 'stomp') sound.play(sound.ready('step_big') ? 'step_big' : 'giant_step');   // 팀 소리 발걸음 (파일 없으면 예전 소리)
+            else if (name === 'step') { if (sound.ready('step_small')) sound.play('step_small'); else sound.play('giant_step', { vol: 0.45, rate: 1.5 }); }
             if (name === 'stomp' || name === 'step') { this.onFootstep(); this.kitOnStep(); }   // 다리 패시브 '짓밟기' (battle/sets.js) · 2차 걸음 패시브 (battle/kit.js)
             else if (name === 'thrust') sound.play('mech_thrust');
             else if (name === 'charge') sound.play('charge_up');
@@ -327,7 +328,7 @@ export class BattleEngine {
         this.director.intro(this.stage).then(() => {   // 처음 한 번: 스킬 안내 (coach_v2.js)
             if (this.isActive && this.runId === run) coach('battle_skills', '.v2-mobile #battle-hud-v2 .v2-skill-wrap, #battle-hud-v2 .v2-skills');
         });
-        sound.playBgm('battle');
+        sound.playBgm(battleBgmOf(this.stage));   // 구역마다 다른 전투곡 (sound_v2.js ZONE_BGM, 2026-12-05)
 
         this.lastTime = performance.now();
         this.loopId = requestAnimationFrame((t) => this.loop(t));

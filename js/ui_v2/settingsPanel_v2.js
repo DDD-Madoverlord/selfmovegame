@@ -48,7 +48,7 @@ export function openSettings() {
                         <output data-out="${s.key}"></output>
                     </label>`).join('')}
                 <div class="v2-settings__row">
-                    <span>소리 묶음<small>11-16에 고른 새 효과음 17개 — 적용 전(지금 소리) / 적용 후, 누르면 바로 바뀜</small></span>
+                    <span>소리 묶음<small>팀이 고른 새 효과음(11-16 홍도도 17개) — 적용 전(지금 소리) / 적용 후, 누르면 바로 바뀜 · 성용 님 효과음은 둘 다 기본</small></span>
                     <div class="v2-settings__actions" role="group" aria-label="소리 묶음">
                         ${SFX_PACK_LABELS.map(([v, label]) => `<button class="v2-btn v2-btn--ghost" data-sfx-pack="${v}">${label}</button>`).join('')}
                     </div>

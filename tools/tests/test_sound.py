@@ -25,7 +25,9 @@ def called_names():
 def run(ctx):
     g = ctx.game(fresh=True)
     g.enter_v2()
-    st = g.js("return { state: sound.ctx && sound.ctx.state, loaded: sound.buffers.size, total: Object.keys(SFX).filter(n => sound.has(n)).length, bgm: sound.bgm && sound.bgm.name };")
+    # 팀 소리(sfx_team/, 저장소에 없음)만 있는 새 이름은 파일이 없으면 빠짐 — 그때는 셈에서 뺌
+    st = g.js("""const team = n => SFX[n].team != null && sound.missing.has(n);
+        return { state: sound.ctx && sound.ctx.state, loaded: sound.buffers.size, total: Object.keys(SFX).filter(n => sound.has(n) && !team(n)).length, bgm: sound.bgm && sound.bgm.name };""")
     ctx.check(st['state'] == 'running', '소리 켜짐 (AudioContext running)', str(st['state']))
     ctx.check(st['loaded'] == st['total'], '효과음 전부 로드', f"{st['loaded']}/{st['total']}")
     ctx.check(st['bgm'] == 'menu', '메인 화면 배경음 = menu', str(st['bgm']))
@@ -46,14 +48,47 @@ def run(ctx):
     has_ext = os.path.exists(os.path.join(ROOT, 'assets', 'audio', 'sfx_ext', 'warning.ogg'))
     st = g.js("""const ext = Object.keys(SFX).filter(n => SFX[n].ext);
         return { n: ext.length, loaded: ext.filter(n => sound.buffers.has(n)).length, fromExt: ext.filter(n => sound.extLoaded.has(n)).length,
+                 team: ext.filter(n => sound.teamLoaded.has(n)).length,   // 팀 소리가 먼저 읽힌 이름 (result_win)
                  vol: sound.volOf('warning'), want: sound.extLoaded.has('warning') ? SFX.warning.ext : SFX.warning.vol };""")
-    ctx.check(st['n'] >= 16 and st['loaded'] == st['n'] and st['fromExt'] == (st['n'] if has_ext else 0) and st['vol'] == st['want'],
+    ctx.check(st['n'] >= 16 and st['loaded'] == st['n'] and st['fromExt'] == (st['n'] - st['team'] if has_ext else 0) and st['vol'] == st['want'],
               '외부 소리: ' + ('sfx_ext/에서 읽고 ext 음량' if has_ext else 'sfx_ext/가 없어 sfx/ CC0 소리 + vol로 대신'), str(st))
+    # 팀 소리(성용 님 16종, D-161): sfx_team/ 파일이 있으면 두 묶음 모두 그걸 team 음량으로
+    has_team = os.path.exists(os.path.join(ROOT, 'assets', 'audio', 'sfx_team', 'boss_appear.ogg'))
+    st = g.js("""const team = Object.keys(SFX).filter(n => SFX[n].team != null);
+        return { n: team.length, fromTeam: team.filter(n => sound.teamLoaded.has(n) && sound.buffers.has(n)).length,
+                 vol: sound.volOf('ui_click'), want: sound.teamLoaded.has('ui_click') ? SFX.ui_click.team : SFX.ui_click.vol };""")
+    ctx.check(st['n'] == 16 and st['fromTeam'] == (16 if has_team else 0) and st['vol'] == st['want'],
+              '팀 소리: ' + ('16종 모두 sfx_team/에서 읽고 team 음량' if has_team else 'sfx_team/가 없어 예전 소리로 대신'), str(st))
     st = g.js("return { roar: sound.buffers.has('rampage_roar'), breath: sound.buffers.has('kaiju_breath') };")
     ctx.check(st['roar'] and st['breath'], '빌린 소리: 변신 포효(rampage_roar) · 괴수 숨결(kaiju_breath)이 남', str(st))
 
+    # 구역별 전투 배경음 (2026-12-05): 표 · 판 번호로 번갈아 · 곡 없는 구역은 battle · 파일이 모두 있음
+    st = g.js("""const sm = await import('/js/engine_v2/audio/sound_v2.js');
+        const of = (zone, id) => sm.battleBgmOf({ zone, id });
+        const files = Object.entries(sm.BGM).filter(([k]) => k.startsWith('zone_'));
+        const ok = await Promise.all(files.map(([, p]) => fetch('/assets/audio/' + p, { method: 'HEAD' }).then(r => r.ok)));
+        return { z1: of(1, '1-1'), z2odd: of(2, '2-3'), z2even: of(2, '2-4'), z2boss: of(2, '2-B'), z6: of(6, '6-2'), z8: of(8, '8-1'),
+                 none: sm.battleBgmOf(null), rush: of(3, 'SP-boss-5'), zones: Object.keys(sm.ZONE_BGM).length,
+                 files: files.length, missing: files.filter((f, i) => !ok[i]).map(f => f[1]) };""")
+    has_zone = os.path.exists(os.path.join(ROOT, 'assets', 'audio', 'bgm', 'zone', 'in_dark_down.ogg'))
+    ctx.check(st['z1'] == 'zone_in_dark_down' and st['z2odd'] == 'zone_battle_maniacs' and st['z2even'] == 'zone_igyou'
+              and st['z2boss'] == 'zone_battle_maniacs' and st['z6'] == 'zone_tsuioku_private_eye' and st['z8'] == 'battle'
+              and st['none'] == 'battle' and st['rush'] == 'zone_ikari_no_tettsui' and st['zones'] == 10 and st['files'] == 10,
+              '구역별 전투곡: 구역 1~10 표, 곡 둘이면 홀수 판 / 짝수 판 번갈아, 구역 8 · 구역 없음 = battle', str(st))
+    if has_zone:
+        ctx.check(not st['missing'], '구역 전투곡 파일 10개가 모두 있음 (bgm/zone/)', str(st['missing']))
+
     g.battle('mech', wait_ms=1500)
-    ctx.check(g.js('return sound.bgm && sound.bgm.name;') == 'battle', '전투 배경음 = battle')
+    want = 'zone_in_dark_down' if has_zone else 'battle'
+    st = g.js('return { name: sound.bgm && sound.bgm.name, src: sound.bgm && sound.bgm.el.src, paused: sound.bgm && sound.bgm.el.paused };')
+    ctx.check(st['name'] == want and st['paused'] is False, f'전투 배경음 = 구역 1 곡 ({want})', str(st))
+
+    # 곡 파일을 못 읽으면 battle 곡으로 대신 (공개 저장소에는 구역 곡을 안 올림)
+    st = g.js("""const sm = await import('/js/engine_v2/audio/sound_v2.js');
+        sm.BGM.zone__missing = 'bgm/zone/__missing.ogg'; sound.playBgm('zone__missing', 0.1);
+        await new Promise(r => setTimeout(r, 1500)); const name = sound.bgm && sound.bgm.name; delete sm.BGM.zone__missing;
+        return name;""")
+    ctx.check(st == 'battle', '구역 곡 파일이 없으면 battle 곡으로 대신', str(st))
 
     # 좌우 · 느린 화면 (재생된 소스·패너를 가로채서 확인)
     st = g.js("""const c = sound.ctx, made = { pans: [], srcs: [] };

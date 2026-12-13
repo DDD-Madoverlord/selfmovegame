@@ -3,6 +3,8 @@
    - 효과음: assets/audio/sfx/<이름>.ogg (tools/audio/build_audio.py로 만듦). 이름은 이펙트 정의의 sfx,
      전투 연출(director.sfx), 전투 엔진/HUD에서 부르는 이름과 같다.
    - 배경음: assets/audio/bgm/<menu|battle|boss>.ogg — 곡이 바뀔 때 서로 교차해 페이드
+     전투는 구역마다 다른 곡(bgm/zone/, ZONE_BGM · battleBgmOf — 2026-12-05)
+     앱판은 구역 곡을 앱에 넣지 않고 처음 쓸 때 서버에서 받음(remoteAssets_v2.js, D-162) — 받는 동안은 battle 곡, 다 받으면 바꿈
    - 음량은 settings_v2.js(전체/효과음/배경음/음소거)를 따른다.
 
    재생 규칙 (SFX 표)
@@ -18,10 +20,15 @@
      src   : 다른 소리 파일을 빌려 씀 (전용 소리가 생기기 전 임시), rate: 기본 음높이 배율
      pick  : '새 소리' 묶음(sfx_new/<이름>.ogg, tools/audio/build_picks.py — 11-16 선정 17개)을 읽었을 때의 음량
      pack  : 그 묶음에서만 나는 소리 ('new' = 새 소리 묶음에만 있는 새 이름 — 예전 묶음에서는 부르는 자리가 조용함)
+     team  : 팀 소리(sfx_team/<이름>.ogg, tools/audio/build_sungyong.py — 성용 님 16종)를 읽었을 때의 음량.
+             묶음과 상관없이 늘 먼저 읽음(기본 소리, 2026-12-05 D-161). 파일이 없으면(공개 저장소) 예전 순서 —
+             sfx/에 파일이 없는 새 이름은 조용함, 부르는 쪽은 ready()로 보고 예전 소리로 대신
+     teamVars: 팀 소리 파일의 변형 수 (sfx_team/<이름>_2.ogg …) — vars와 같지만 sfx_team/에서 읽을 때만
 
    소리 묶음 (적용 전 / 후 견주기, 2026-11-21): settings.sfxPack 'old'(지금 소리) | 'new'(새 소리) — 설정 창에서 고름.
      주소 ?sfxPack=new|old 는 켤 때의 묶음만 정함 (저장 안 함 — 설정 창에서 바꾸면 그쪽을 따름).
      'new'면 pick이 있는 이름은 sfx_new/를 먼저 읽고(없으면 예전 순서), pack: 'new' 이름이 켜짐. 바꾸면 그 이름들만 다시 읽음 (setPack)
+     읽는 순서: ('new' && pick) sfx_new/ → team sfx_team/ → ext sfx_ext/ → sfx/
 
    묶음(catOf): 전투 소리(skill·enemy·player)와 연출·UI(cue·ui)를 따로 모아 CAT_VOL로 묶음 음량을 맞춘다.
    전투 소리만 받는 일:
@@ -34,9 +41,11 @@
 
 import { settings } from '../settings_v2.js';
 import { gameTime } from '../gameTime.js';
+import { isRemote, cachedUrl, remoteUrl } from '../remoteAssets_v2.js';
 
 const BASE = 'assets/audio/';
 const PACK_DIR = 'sfx_new/';
+const TEAM_DIR = 'sfx_team/';   // 팀 소리 (성용 님) — 두 묶음 모두
 export const SFX_PACKS = ['old', 'new'];
 /** 지금 쓸 소리 묶음: 주소 ?sfxPack= 이 설정보다 먼저 (저장은 안 함) */
 function packNow() {
@@ -47,13 +56,14 @@ function packNow() {
 }
 const PAN = 0.55;          // 화면 끝에서 좌우로 이만큼 (1 = 한쪽 귀만)
 const MAX_VOICES = 28;     // 전투 소리 동시 재생 상한
+const MISS_RETRY = 30000;  // 파일이 없던 이름을 다시 받으러 가기까지 (ms)
 export const CAT_VOL = { skill: 1, enemy: 0.85, player: 1, cue: 1, ui: 0.9 };
 const WORLD = new Set(['skill', 'enemy', 'player']);
 
 /** 소리 이름 → 묶음 */
 export function catOf(name) {
     if (name.startsWith('ui_') || name === 'reward_done') return 'ui';
-    if (/^(warning|ult_|skill_|intro_|mission_|result_|star_get|low_hp)/.test(name)) return 'cue';
+    if (/^(warning|ult_|skill_|intro_|mission_|result_|star_get|low_hp|boss_appear|overload_)/.test(name)) return 'cue';
     if (name.startsWith('zone_') || name.startsWith('en_') || name === 'enemy_die' || name === 'kill_small') return 'enemy';
     if (name === 'player_hit' || name === 'player_down' || name.startsWith('shield_')) return 'player';
     return 'skill';
@@ -71,11 +81,11 @@ export const SFX = {
     mech_fist_hit: { vol: 0.55, gap: 0.05, pitch: 0.06 },
     mech_land: { vol: 0.7 },
     mech_thrust: { vol: 0.45 },
-    giant_step: { vol: 0.22, gap: 0.12, pitch: 0.08 },
+    giant_step: { vol: 0.22, gap: 0.12, pitch: 0.08 },                          // 팀 소리 step_big · step_small이 있으면 그쪽이 대신 (battle_v2.js)
     charge_up: { vol: 0.32, ext: 0.63, pick: 0.52 },
     // 거대괴수
     kaiju_bite: { vol: 0.5, gap: 0.08, pitch: 0.06 },
-    kaiju_roar: { vol: 0.8, duck: 0.45 },
+    kaiju_roar: { vol: 0.8, team: 0.8, duck: 0.45 },                            // 팀 소리: 성용 '거대괴수필살기'
     kaiju_spore: { vol: 0.16, gap: 0.25, pitch: 0.1 },
     kaiju_egg_lay: { vol: 0.45, gap: 0.1 },
     kaiju_egg_hatch: { vol: 0.5, gap: 0.08, pitch: 0.08 },
@@ -144,8 +154,20 @@ export const SFX = {
     en_melee: { vol: 0.35, pick: 0.35, pack: 'new', gap: 0.18, voices: 3, pitch: 0.1 },           // 적 근접 한 번 휘두름
     en_fire: { vol: 0.26, pick: 0.26, pack: 'new', gap: 0.1, voices: 3, pitch: 0.1 },             // 적 화염 (화염방사병 · 끓는 기름)
     en_holy: { vol: 0.24, pick: 0.7, pack: 'new', gap: 0.3, voices: 2, pitch: 0.08 },             // 적 성스러운 빛 (빛의 마법사)
-    base_blast: { vol: 0.5, gap: 0.08, voices: 4, pitch: 0.12 },
-    base_destroyed: { vol: 0.9, duck: 0.35 },
+    // 팀 소리 — 성용 님 효과음 (#참고자료방 11-06 ~ 07, tools/audio/build_sungyong.py → sfx_team/, 2026-12-05). 두 묶음 모두 기본 소리
+    //   vol은 sfx_team/ 파일이 없을 때 sfx/ 소리의 음량 — sfx/에 파일이 없는 새 이름은 그때 조용함
+    boss_appear: { vol: 0.98, team: 0.98, duck: 0.5 },                                     // 보스 등장 카드 (warning_danger 대신, '4회 반복'대로 이어 붙임)
+    overload_recharge: { vol: 0.85, team: 0.85 },                                          // 과부하 → 긴급 수리 ('사망재충전' 2회 반복, shield_break와 같이)
+    hit_melee: { vol: 0.33, team: 0.33, teamVars: 2, gap: 0.05, voices: 3, pitch: 0.06 },  // 근거리 기본 공격이 맞을 때 겹치는 공용 타격 ('근접 1 · 2')
+    step_big: { vol: 0.22, team: 0.22, teamVars: 4, gap: 0.12, pitch: 0.06 },             // 큰 캐릭터 발걸음 (거대로봇 · 거대괴수 · 합성괴인 — 리그 stomp)
+    step_small: { vol: 0.14, team: 0.14, teamVars: 4, gap: 0.12, pitch: 0.06 },           // 사람 크기 캐릭터 발걸음 (리그 step)
+    en_die_male: { vol: 0.29, team: 0.29, gap: 0.2, voices: 2, pitch: 0.08 },             // 적 쓰러짐 목소리 — 사람 (DIE_VOICE · dieVoiceOf)
+    en_die_female: { vol: 0.28, team: 0.28, gap: 0.2, voices: 2, pitch: 0.06 },           //   〃 여자
+    en_die_robot: { vol: 0.36, team: 0.36, teamVars: 2, gap: 0.2, voices: 2, pitch: 0.08 },   //   〃 기계
+    en_die_monster: { vol: 0.34, team: 0.34, teamVars: 2, gap: 0.2, voices: 2, pitch: 0.08 }, //   〃 괴물
+    base_blast: { vol: 0.5, team: 0.52, teamVars: 2, gap: 0.08, voices: 4, pitch: 0.12 },  // 팀 소리: 성용 '터지는소리 2 · 4' 번갈아
+    base_destroyed: { vol: 0.9, team: 0.9, duck: 0.35 },                                   // 팀 소리: 성용 '거점파괴 1 + 2' 이어 붙임
+    base_crack: { vol: 0.44, team: 0.44, gap: 0.3 },                                       // 팀 소리: 거점이 반쯤 부서질 때 바위 갈라짐 (enemyField.js updateBaseArt)
     player_down: { vol: 0.8, duck: 0.35 },
     // 연출
     intro_whoosh: { vol: 0.45, ext: 0.59 },
@@ -159,7 +181,7 @@ export const SFX = {
     star_get: { vol: 0.55, ext: 2.06 },
     mission_complete: { vol: 0.7, ext: 1.79, pick: 1.41 },
     mission_failed: { vol: 0.7, ext: 1.76, pick: 1.44 },
-    result_win: { vol: 0.4, ext: 1.14 },
+    result_win: { vol: 0.4, ext: 1.14, team: 0.53 },                            // 팀 소리: 성용 '점수화면'
     result_lose: { vol: 0.52 },
     result_star: { vol: 0.5, ext: 1.07, gap: 0.1 },
     low_hp: { vol: 0.55, ext: 0.81 },
@@ -181,17 +203,62 @@ export const SFX = {
     zone_charge: { vol: 0.5, gap: 0.2, pitch: 0.06 },
     zone_split: { vol: 0.32, gap: 0.12, pitch: 0.1 },
     // UI
-    ui_click: { vol: 0.45, gap: 0.04 },
+    ui_click: { vol: 0.45, team: 0.45, gap: 0.04 },                             // 팀 소리: 성용 '결정버튼1'
     ui_toggle: { vol: 0.4, pick: 1.51, gap: 0.04 },
     ui_pause: { vol: 0.45, gap: 0.05 },
     ui_tab: { vol: 0.32, gap: 0.04 },
     ui_tick: { vol: 0.12, gap: 0.05, pitch: 0.04 },
-    ui_equip: { vol: 0.55 },
+    ui_equip: { vol: 0.55, team: 0.57 },                                        // 팀 소리: 성용 '결정버튼2' (장착 · 강화 성공)
     ui_error: { vol: 0.45, gap: 0.1 },
     reward_done: { vol: 0.5 }
 };
 
 export const BGM = { menu: 'bgm/menu.ogg', battle: 'bgm/battle.ogg', boss: 'bgm/boss.ogg' };
+
+/* 구역별 전투 배경음 (2026-12-05) — 디스코드 #참고자료방 10-31 홍도도 "각 스테이지에 어울릴 듯 한 배경음악" 10곡.
+   팀이 붙인 (s1)~(s10) = 구역 번호. 한 구역에 곡이 둘이면 판 번호로 번갈아(홀수 판 = 첫 곡, 짝수 판 = 둘째 곡, 보스 판 = 첫 곡).
+   구역 8은 고른 곡이 없어 지금 전투곡(battle). 최종 기지가 나타나면 어느 구역이든 지금처럼 boss 곡으로 바뀜.
+   파일: bgm/zone/<이름>.ogg (원본 mp3 bgm/stage/ → tools/audio/build_zone_bgm.py). 파일을 못 읽으면 battle 곡으로 대신 틂(playBgm). */
+export const ZONE_BGM = {
+    1: ['in_dark_down'],
+    2: ['battle_maniacs', 'igyou'],
+    3: ['ikari_no_tettsui'],
+    4: ['dark_stagnation', 'battle_maniacs'],
+    5: ['all_or_nothing'],
+    6: ['fukumaden', 'tsuioku_private_eye'],
+    7: ['igyou'],
+    8: [],
+    9: ['scarlet_chamber'],
+    10: ['sound_wave']
+};
+for (const names of Object.values(ZONE_BGM)) names.forEach(n => { BGM[`zone_${n}`] = `bgm/zone/${n}.ogg`; });
+
+/* 적 쓰러짐 목소리 (새 소리 묶음에만 — 성용 님 '적사망' 4종, 2026-12-05). 적 종류 → 목소리.
+   여기 없는 적은 사람(남자). 성별 · 종류는 적 이름과 그림으로 Claude가 나눈 임시 분류 — 틀리면 이 표만 고치면 됨.
+   보스는 따로 연출이 있어 목소리 없음 (enemyField.js onEnemyDeath). */
+export const DIE_VOICE = {
+    robot: ['empdrone', 'exo', 'wmdalpha', 'dozer', 'harpoon', 'sawdrone', 'acidmech', 'sonictower', 'spiderwalker', 'excavator', 'terraformer',
+        'sonardrone', 'deckgun', 'subwalker', 'ironclad', 'bloodbagdrone', 'ambulance', 'mgnest', 'steamtank', 'behemoth', 'heatturret',
+        'concretedrone', 'welderwalker', 'wreckingcrane', 'panopticon', 'speakerdrone', 'jammer', 'woofermech', 'mothervoice', 'scrapking'],
+    monster: ['demon', 'demonknight', 'tentacle', 'carapace', 'slime', 'slimelet', 'sporer', 'oculus', 'mutant', 'boneshield', 'leechfiend',
+        'chimeraslime', 'chimeraslimelet', 'sporecaster', 'parasite', 'eyetower', 'fusionbeast', 'hound', 'grailheart'],
+    female: ['priest'],
+    none: ['flare', 'frozenstatue']      // 물건 — 목소리 없음
+};
+const VOICE_OF = new Map(Object.entries(DIE_VOICE).flatMap(([v, ids]) => ids.map(id => [id, v])));
+/** 적 종류 → 쓰러짐 목소리 소리 이름 (없으면 null) */
+export function dieVoiceOf(type) {
+    const v = VOICE_OF.get(type) || 'male';
+    return v === 'none' ? null : `en_die_${v}`;
+}
+
+/** 전투 배경음 이름: 그 판의 구역 곡 (구역이 없거나 곡이 없으면 battle). 판 번호는 id '2-4' → 4, 보스 판 'B' → 첫 곡 */
+export function battleBgmOf(stage) {
+    const list = ZONE_BGM[stage?.zone] || [];
+    if (!list.length) return 'battle';
+    const n = parseInt(String(stage.id || '').split('-')[1], 10);
+    return `zone_${list[(n > 0 ? n - 1 : 0) % list.length]}`;
+}
 
 class SoundManager {
     constructor() {
@@ -209,6 +276,8 @@ class SoundManager {
         this.lastVar = new Map();   // 이름 → 바로 앞에 낸 변형 번호
         this.extLoaded = new Set();  // sfx_ext/에서 읽은 이름 (음량은 ext)
         this.pickLoaded = new Set(); // sfx_new/에서 읽은 이름 (음량은 pick)
+        this.teamLoaded = new Set(); // sfx_team/에서 읽은 이름 (음량은 team)
+        this.missing = new Map();    // 어디에도 파일이 없던 이름 → 그때 시각(ms) — 낼 때마다 다시 받으러 가지 않게 (MISS_RETRY 뒤 · 묶음을 바꾸면 다시 봄)
         this.pack = packNow();       // 소리 묶음 'old' | 'new'
         this.packGen = 0;            // 묶음을 바꾸면 +1 — 그 전에 읽기 시작한 파일은 버림
         settings.subscribe((key, value) => (key === 'sfxPack' ? this.setPack(value) : this.applyVolumes()));
@@ -287,6 +356,11 @@ class SoundManager {
         return !!def && (!def.pack || def.pack === this.pack);
     }
 
+    /** 이 소리 파일을 다 읽어 지금 낼 수 있는가 — 팀 소리처럼 파일이 없을 수 있는 이름을 예전 소리로 대신할 때 (켤 때 모두 미리 읽음) */
+    ready(name) {
+        return this.has(name) && this.buffers.has(name);
+    }
+
     /** 소리 묶음 바꾸기: 묶음에 따라 달라지는 이름(pick · pack)만 비우고 다시 읽음. 나고 있는 소리는 끝까지 남.
         다 읽으면 끝나는 Promise (설정 창이 바꾼 뒤 한 번 들려줄 때 씀) */
     setPack(pack) {
@@ -299,16 +373,19 @@ class SoundManager {
             this.buffers.delete(name);
             this.loading.delete(name);
             this.pickLoaded.delete(name);
+            this.teamLoaded.delete(name);
             this.extLoaded.delete(name);
+            this.missing.delete(name);
             if (this.unlocked) jobs.push(this.load(name));
         }
         return Promise.all(jobs);
     }
 
     /** 소리 파일 읽기: 변형까지 모두 (buffers: 이름 → AudioBuffer 목록, 첫 파일이 없으면 무음).
-        새 소리 묶음이면 pick이 있는 이름은 sfx_new/를 먼저 → ext가 있으면 sfx_ext/ → sfx/ */
+        새 소리 묶음이면 pick이 있는 이름은 sfx_new/를 먼저 → team이 있으면 sfx_team/ → ext가 있으면 sfx_ext/ → sfx/ */
     load(name) {
         if (this.buffers.has(name) || this.loading.has(name) || !this.ctx) return this.loading.get(name);
+        if (performance.now() - (this.missing.get(name) ?? -1e9) < MISS_RETRY) return undefined;   // 방금 못 찾음 (잠깐 끊긴 것일 수도 있어 조금 뒤 다시)
         if (!this.has(name)) return undefined;   // 다른 묶음에만 있는 이름
         const def = SFX[name] || {};
         const gen = this.packGen;
@@ -317,21 +394,23 @@ class SoundManager {
             .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
             .then(buf => this.ctx.decodeAudioData(buf))
             .catch(() => null);   // 파일 없음/해석 실패: 그 변형만 빠짐
-        const fromDir = dir => Promise.all([file, ...Array.from({ length: Math.max(0, (def.vars || 1) - 1) }, (_, i) => `${file}_${i + 2}`)]
+        const varsIn = dir => (dir === TEAM_DIR && def.teamVars) || def.vars || 1;
+        const fromDir = dir => Promise.all([file, ...Array.from({ length: Math.max(0, varsIn(dir) - 1) }, (_, i) => `${file}_${i + 2}`)]
             .map(f => one(dir + f))).then(list => (list[0] ? list.filter(Boolean) : null));
         const fresh = () => gen === this.packGen;   // 읽는 사이 묶음이 바뀌면 이 결과는 버림
         const usual = () => (def.ext ? fromDir('sfx_ext/').then(l => (l ? (fresh() && this.extLoaded.add(name), l) : fromDir('sfx/'))) : fromDir('sfx/'));
-        const p = (this.pack === 'new' && def.pick != null ? fromDir(PACK_DIR).then(l => (l ? (fresh() && this.pickLoaded.add(name), l) : usual())) : usual())
-            .then(list => { if (list && fresh()) this.buffers.set(name, list); })
+        const team = () => (def.team != null ? fromDir(TEAM_DIR).then(l => (l ? (fresh() && this.teamLoaded.add(name), l) : usual())) : usual());
+        const p = (this.pack === 'new' && def.pick != null ? fromDir(PACK_DIR).then(l => (l ? (fresh() && this.pickLoaded.add(name), l) : team())) : team())
+            .then(list => { if (fresh()) { if (list) this.buffers.set(name, list); else this.missing.set(name, performance.now()); } })
             .finally(() => { if (this.loading.get(name) === p) this.loading.delete(name); });
         this.loading.set(name, p);
         return p;
     }
 
-    /** 표의 기본 음량 (새 소리 묶음 파일을 읽었으면 pick, 외부 소리 파일을 읽었으면 ext) */
+    /** 표의 기본 음량 (새 소리 묶음 파일을 읽었으면 pick, 팀 소리 파일이면 team, 외부 소리 파일이면 ext) */
     volOf(name) {
         const def = SFX[name] || {};
-        return (this.pickLoaded.has(name) ? def.pick : this.extLoaded.has(name) ? def.ext : def.vol) ?? 0.5;
+        return (this.pickLoaded.has(name) ? def.pick : this.teamLoaded.has(name) ? def.team : this.extLoaded.has(name) ? def.ext : def.vol) ?? 0.5;
     }
 
     /** 변형 고르기: 바로 앞과 다른 것 */
@@ -438,10 +517,30 @@ class SoundManager {
         this.wantBgm = name;
         if (!this.unlocked) return;
         if (this.bgm && this.bgm.name === name) return;
+        let src = `${BASE}${BGM[name] || BGM.battle}`;
+        if (isRemote(src)) {   // 앱 밖에 둔 구역 곡 (D-162): 받아 둔 것이 있으면 그것, 없으면 받는 동안 battle 곡 → 다 받으면 이 곡으로 바꿈
+            const url = cachedUrl(src);
+            if (url) src = url;
+            else {
+                const want = name;   // 아래에서 name을 battle로 바꾸므로 따로 잡아 둠
+                remoteUrl(src).then(u => { if (u && this.wantBgm === want) this.playBgm(want); });
+                if (this.bgm && this.bgm.name === 'battle') return;
+                name = 'battle';   // wantBgm은 구역 곡 그대로
+                src = `${BASE}${BGM.battle}`;
+            }
+        }
         this.stopBgm(fade);
-        const el = new Audio(`${BASE}${BGM[name]}`);
+        const el = new Audio(src);
         el.loop = true;
         el.preload = 'auto';
+        // 구역 곡 파일이 없으면(공개 저장소에는 안 올림 — 사용 조건 확인 전) 지금 전투곡으로 대신
+        if (name.startsWith('zone_')) {
+            el.addEventListener('error', () => {
+                if (this.bgm?.el !== el) return;
+                this.stopBgm(0.1);
+                this.playBgm('battle', 0.5);
+            }, { once: true });
+        }
         const node = this.ctx.createMediaElementSource(el);
         const gain = this.ctx.createGain();
         gain.gain.value = 0;
@@ -456,7 +555,7 @@ class SoundManager {
         const { el, gain } = this.bgm;
         this.bgm = null;
         if (this.ctx) gain.gain.setTargetAtTime(0, this.ctx.currentTime, fade / 3);
-        setTimeout(() => { el.pause(); el.src = ''; }, fade * 1000 + 200);
+        setTimeout(() => { el.pause(); el.removeAttribute('src'); el.load(); }, fade * 1000 + 200);   // 파일 연결을 확실히 끊음 (src = '' 는 페이지 주소를 다시 읽으려 함 — 구역 곡처럼 큰 파일을 자주 바꿀 때)
     }
 
     /** 잠깐 배경음 낮춤 (큰 효과음/연출 동안) */

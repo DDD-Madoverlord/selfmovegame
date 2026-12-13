@@ -20,12 +20,15 @@ NAS 폴더:
   releases.json   올린 기록 (새것이 위)
   releases/<버전>-b<빌드>/MadOverlord-<버전>-b<빌드>.apk
   index.html      내려받기 페이지 (최신 APK 단추 · 설치 방법 · 올린 버전) — 처음 설치할 사람에게 이 폴더 주소를 알려 줌
+  assets/…        앱 밖에 둔 게임 파일 (D-162 — 구역 배경음 · 스토리 인트로 2~10, build_www.py가 app/remote/에 모음).
+                  APK보다 먼저 올림(같은 경로에 내용이 다르면 덮어씀 — 앱은 SHA-256으로 확인하므로 예전 APK는 새로 받기만 실패하고 battle 곡 · 인트로 건너뜀으로 대신)
 
 순서: js/version_v2.js의 VERSION·BUILD 읽기 → NAS 최신보다 빌드가 높은지 확인 (같거나 낮으면 멈춤 — BUILD를 1 올릴 것)
 → build_www.py → npx cap sync android → gradlew assembleDevRelease (서명 키 <사용자 폴더>/.android/madoverlord-release.properties)
 → app/dist/MadOverlord-<VERSION>-b<BUILD>.apk → NAS에 복사 → releases.json·latest.json.
 플레이판(--play): build_www.py --feed "" → 업데이트 주소 없음 확인 → npx cap sync android → bundlePlayRelease
 → app/dist/MadOverlord-<VERSION>-b<BUILD>-play.aab (구글 플레이에 제출).
+  --assets <HTTPS 주소/>: 플레이판도 구역 배경음 · 인트로를 앱 밖에 둠(그 주소에 app/remote/를 경로 그대로 먼저 올릴 것). 없으면 모두 AAB에.
 """
 import datetime
 import hashlib
@@ -97,6 +100,34 @@ def check_newer(version, build, latest):
         sys.exit(f'js/version_v2.js의 BUILD({build})가 NAS 최신({tag_of(latest["version"], latest["build"])})보다 커야 합니다. BUILD를 1 올리세요.')
     if ver_tuple(version) < ver_tuple(latest['version']):
         sys.exit(f'VERSION({version})이 NAS 최신({latest["version"]})보다 낮습니다.')
+
+
+def publish_remote(nas_dir, src=None):
+    """app/remote/(앱 밖에 둔 파일, D-162)를 NAS 폴더에 경로 그대로 복사 — 같은 내용은 건너뜀 → (올린 개수, 건너뛴 개수)"""
+    src = src or os.path.join(HERE, 'remote')
+    sent = same = 0
+    for dirpath, _, names in os.walk(src):
+        for name in names:
+            a = os.path.join(dirpath, name)
+            b = os.path.join(nas_dir, os.path.relpath(a, src))
+            if os.path.isfile(b) and os.path.getsize(b) == os.path.getsize(a) and file_sha(a) == file_sha(b):
+                same += 1
+                continue
+            os.makedirs(os.path.dirname(b), exist_ok=True)
+            shutil.copyfile(a, b + '.part')
+            os.replace(b + '.part', b)
+            if file_sha(a) != file_sha(b):
+                sys.exit(f'NAS에 옮긴 파일이 원본과 다릅니다: {b}')
+            sent += 1
+    return sent, same
+
+
+def file_sha(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for chunk in iter(lambda: f.read(1 << 20), b''):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def publish(apk, nas_dir, version, build, notes='', required=False, today=None):
@@ -217,7 +248,8 @@ def check_play_index(path):
 def build_apk(version, build, config_arg, play=False):
     if not os.path.exists(PROPS):
         sys.exit(f'서명 설정이 없습니다: {PROPS}')
-    run([sys.executable, 'build_www.py'] + (['--feed', ''] if play else config_arg), cwd=HERE)
+    assets = ['--assets', opt_all('--assets')[-1]] if '--assets' in sys.argv else []
+    run([sys.executable, 'build_www.py'] + (['--feed', ''] if play else config_arg) + assets, cwd=HERE)
     if play:
         check_play_index(os.path.join(HERE, 'www', 'index.html'))
     run('npx cap sync android', cwd=HERE, shell=True)
@@ -243,7 +275,7 @@ def main():
     if '--help' in sys.argv or '-h' in sys.argv:
         print(__doc__)
         return
-    args = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith('--') and sys.argv[i - 1] not in ('--notes', '--config')]
+    args = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith('--') and sys.argv[i - 1] not in ('--notes', '--config', '--assets')]
     cmd = args[0] if args else 'build'
     if '--play' in sys.argv:
         if cmd != 'build':
@@ -290,6 +322,9 @@ def main():
         print(f'\nAPK: {apk} ({os.path.getsize(apk) / 1048576:.1f} MB)')
 
     if cfg and '--no-upload' not in sys.argv:
+        if os.path.isdir(os.path.join(HERE, 'remote')):   # 앱 밖 파일을 APK보다 먼저 (D-162)
+            sent, same = publish_remote(cfg['nas_dir'])
+            print(f'앱 밖 파일: {sent}개 올림 · {same}개 같아서 건너뜀')
         e = publish(apk, cfg['nas_dir'], version, build, notes, required)
         print(f"NAS에 올림: {e['file']} · SHA-256 {e['sha256'][:16]}… · 앱을 켠 사람에게 UPDATE 창이 뜸{' (필수)' if required else ''}")
         print(f"내려받기 페이지: {cfg['feed'].rsplit('/', 1)[0]}/")

@@ -80,6 +80,7 @@ export const AttackMethods = {
         }
         else {
             // 캐릭터별 타격 이펙트 (로봇 주먹 / 괴수 물기 / 히어로 베기 / 합성괴인 주먹·클로 / 페이퍼돌 기본 베기)
+            sound.play('hit_melee', { x: this.fx.panX(aimOf(targetEnemy).x) });   // 새 소리 묶음에만: 공용 근접 타격 층 (성용 '근접')
             this.meleeStrike(targetEnemy, finalDmg, isCrit, hitScale, meleeHitVfx(monsterControllerV2.getCharacterId(), this.equippedArmId));
         }
     },

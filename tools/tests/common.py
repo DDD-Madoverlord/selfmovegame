@@ -42,6 +42,9 @@ BUILDS = {
 class _Handler(http.server.SimpleHTTPRequestHandler):
     # Windows에서 .js가 text/plain으로 나가 ES 모듈이 막히는 문제 방지
     extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, '.js': 'text/javascript', '.webp': 'image/webp'}
+    # 연결 다시 쓰기(keep-alive): HTTP/1.0이면 파일마다 새 연결 → 닫힌 연결(TIME_WAIT)이 수천 개 쌓여
+    # 여러 모듈을 이어 돌릴 때 net::ERR_NO_BUFFER_SPACE로 그림·소리를 못 받던 것 (2026-12-05)
+    protocol_version = 'HTTP/1.1'
 
     def log_message(self, *args):
         pass

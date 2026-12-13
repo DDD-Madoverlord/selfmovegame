@@ -12,7 +12,7 @@
 import { gameState } from '../../engine/state.js';
 import { monsterControllerV2 } from '../monster_v2.js';
 import { gameTime } from '../gameTime.js';
-import { sound } from '../audio/sound_v2.js';
+import { sound, dieVoiceOf } from '../audio/sound_v2.js';
 import { KAIJU_VFX, BATTLE_VFX, ZONE_VFX, ELITE_VFX } from '../vfx/vfxDefs.js';
 import { spawnEnemy, updateEnemy, pickType, killReward, ENEMY_TYPES, ELITE_AFFIXES, eliteAffix } from '../enemies_v2.js';
 import { coach } from '../../ui_v2/coach_v2.js';
@@ -492,6 +492,9 @@ export const EnemyMethods = {
         // 새 소리 묶음: 보병 같은 작은 적(엘리트·보스·방패·중장갑 아님)은 '처치 · 소형' — 예전 묶음에서는 모두 enemy_die
         const small = !enemy.boss && !enemy.elite && !enemy.armor && !enemy.knockResist;
         sound.play(small && sound.has('kill_small') ? 'kill_small' : 'enemy_die', { x: this.fx.panX(aimOf(enemy).x) });
+        // 새 소리 묶음: 쓰러지는 목소리를 겹침 — 사람(남 · 여) · 기계 · 괴물 (성용, sound_v2.js DIE_VOICE). 예전 묶음에서는 안 남
+        const voice = !enemy.boss && dieVoiceOf(enemy.type);
+        if (voice) sound.play(voice, { x: this.fx.panX(aimOf(enemy).x) });
         this.dropStatues(enemy);    // 열기 주술사: 못 깨운 조각상은 함께 부서짐
         this.onGrowthKill(enemy);   // 스킬 코어 · 핏빛 달 변이 (growth.js)
         this.onSetKill(enemy);      // 레어 세트 4부위 효과 (sets.js — 독안개 산성 옮기기)
@@ -783,6 +786,7 @@ export const EnemyMethods = {
             this.fx.play(BATTLE_VFX.baseBlast, a.x, a.b + 20, { scale: 1.1 });
             this.director.shake(5, 300);
             sound.play('base_blast', { x: this.fx.panX(a.x) });
+            sound.play('base_crack', { x: this.fx.panX(a.x) });   // 새 소리 묶음에만: 바위 갈라짐 (성용)
         });
     },
 

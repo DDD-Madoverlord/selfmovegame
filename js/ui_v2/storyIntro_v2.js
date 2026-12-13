@@ -6,17 +6,20 @@
    - 탭 / Space / Enter: 글자가 나오는 중이면 바로 다 보여 주고, 다 나왔으면 다음 장면.
      가만히 두면 읽을 시간 뒤 저절로 넘어감 · SKIP / Esc: 바로 끝
    - 처음 출격할 때 한 번만 (progress.tips 'intro_z<구역>') · 메인 화면 '스토리' 단추로 다시 보기
+   - 앱판은 구역 2~10 컷 그림을 앱 밖(서버)에 둠 (D-162, remoteAssets_v2.js) — 틀기 전에 받아 두고, 못 받으면 이번엔 건너뜀(본 것으로 기록 안 함)
    ========================================================================== */
 
 import { sound } from '../engine_v2/audio/sound_v2.js';
 import { progress } from '../engine_v2/progress_v2.js';
 import { displayRes } from '../engine_v2/displayRes.js';
 import { STORY_INTROS } from '../engine_v2/storyIntros_v2.js';
+import { isRemote, cachedUrl, remoteUrls } from '../engine_v2/remoteAssets_v2.js';
 
 const TYPE_CPS = 38;                                       // 글자 나오는 속도 (초당 글자)
 const READ = { base: 0.8, perChar: 0.045, max: 4.2 };       // 다 나온 뒤 읽을 시간 (초)
 const TEXT_AT = 0.35;                                      // 글자 상자 기본 등장 시각 (칸이 들어온 뒤)
 const tipId = zone => `intro_z${zone}`;
+const ART_WAIT_MS = 20000;                                 // 앱 밖 컷 그림을 기다리는 최대 시간
 
 /** 스테이지 id → 인트로가 있는 구역 번호 (N-1만) */
 export function introZoneOf(stageId) {
@@ -41,12 +44,45 @@ export function currentIntro() {
     return current;
 }
 
-/** 인트로 재생 → 끝나거나 건너뛰면 true로 풀림 (본 것으로 기록) */
-export function playStoryIntro(zone) {
+/** 인트로 재생 → 끝나거나 건너뛰면 true로 풀림 (본 것으로 기록). 앱판에서 컷 그림을 못 받으면 false (기록 안 함 → 다음 출격에 다시) */
+export async function playStoryIntro(zone) {
     const script = STORY_INTROS[zone];
-    if (!script) return Promise.resolve(false);
+    if (!script) return false;
     if (current) current.finish();
-    return new Promise(resolve => { current = new StoryIntro(script, zone, resolve); });
+    const urls = await introArt(script);
+    if (!urls) return false;
+    if (current) current.finish();
+    return new Promise(resolve => { current = new StoryIntro(script, zone, resolve, urls); });
+}
+
+/** 대본의 컷 그림 경로들 */
+function artOf(script) {
+    return script.pages.flatMap(page => Object.values(page.panels).flatMap(p => (p.layers || []).filter(l => l.img).map(l => l.img)));
+}
+
+/** 앱 밖에 둔 컷 그림(D-162)을 받아 둠 → 경로 → 받은 주소 Map (앱 밖 그림이 없으면 빈 Map). 하나라도 못 받으면 null.
+    처음 받을 때만 '불러오는 중' 가림막 */
+async function introArt(script) {
+    const far = [...new Set(artOf(script))].filter(isRemote);
+    const urls = new Map();
+    if (!far.length) return urls;
+    const note = far.some(p => !cachedUrl(p)) ? loadingNote() : null;
+    const got = await Promise.race([remoteUrls(far, 4, true), new Promise(r => setTimeout(() => r(null), ART_WAIT_MS))]);
+    note?.remove();
+    if (!got) return null;
+    for (const [p, u] of got) {
+        if (!u) return null;
+        urls.set(p, u);
+    }
+    return urls;
+}
+
+function loadingNote() {
+    const note = el('div', 'v2-story-loading', document.getElementById('app') || document.body);
+    Object.assign(note.style, { position: 'fixed', inset: '0', zIndex: '9000', display: 'flex', alignItems: 'center', justifyContent: 'center',
+        background: 'rgba(0,0,0,0.72)', color: '#ffd36b', font: '600 18px/1.4 sans-serif', letterSpacing: '0.04em' });
+    note.textContent = '이야기를 불러오는 중…';
+    return note;
 }
 
 // ---- 작은 도구 ----
@@ -181,10 +217,11 @@ const PROPS = {
 
 // ---- 재생기 ----
 class StoryIntro {
-    constructor(script, zone, resolve) {
+    constructor(script, zone, resolve, urls = new Map()) {
         this.script = script;
         this.zone = zone;
         this.resolve = resolve;
+        this.urls = urls;   // 앱 밖 컷 그림 → 받아 둔 주소 (D-162)
         this.beats = script.pages.flatMap((page, p) => page.beats.map(beat => ({ page: p, beat })));
         this.beats.push({ page: -1, beat: { title: true } });   // 마지막: 스테이지 제목 카드
         this.i = -1;
@@ -207,7 +244,7 @@ class StoryIntro {
         const srcsOf = page => Object.values(page.panels).flatMap(p => (p.layers || []).filter(l => l.img).map(l => l.img));
         const load = src => {
             const img = new Image();
-            img.src = src;
+            img.src = this.art(src);
             this.imgCache.push(img);   // 받는 동안 사라지지 않게 붙잡아 둠
             return img.decode().catch(() => { /* 없으면 칸만 빈 채로 진행 */ });
         };
@@ -215,6 +252,11 @@ class StoryIntro {
         const first = [...srcsOf(this.script.pages[0]), this.script.title.face].map(load);
         this.script.pages.slice(1).forEach(page => srcsOf(page).forEach(load));
         return Promise.race([Promise.all(first), new Promise(r => setTimeout(r, 3000))]);
+    }
+
+    /** 컷 그림 주소 (앱 밖에 둔 그림은 받아 둔 주소) */
+    art(src) {
+        return this.urls.get(src) || src;
     }
 
     build() {
@@ -392,7 +434,7 @@ class StoryIntro {
         let content = null;
         if (l.img) {
             content = el('img', `v2-story__img is-${l.anchor || (l.w && l.h ? 'tl' : 'b')}`, flip);
-            content.src = l.img;
+            content.src = this.art(l.img);
             content.alt = '';
             content.draggable = false;
             if (l.w) content.style.width = `${l.w}px`;

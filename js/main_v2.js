@@ -7,7 +7,7 @@ import { battleEngineV2 } from './engine_v2/battle_v2.js';
 import { MenuController } from './ui_v2/menu_v2.js';
 import { LabController } from './ui_v2/lab_v2.js';
 import { SelectController } from './ui_v2/select_v2.js';
-import { sound } from './engine_v2/audio/sound_v2.js';
+import { sound, ZONE_BGM } from './engine_v2/audio/sound_v2.js';
 import { progress } from './engine_v2/progress_v2.js';
 import { setSkinResolver } from './engine_v2/rig/rigAvatar.js';
 import { coach } from './ui_v2/coach_v2.js';
@@ -29,6 +29,7 @@ import { initCommerceDev } from './engine_v2/commerceDev_v2.js';
 import { TutorialUi } from './ui_v2/tutorialUi_v2.js';
 import { staminaGate, staminaReady } from './ui_v2/staminaUi_v2.js';
 import { getSupabaseClient, checkSupabaseHealth } from './engine_v2/supabase_v2.js';
+import { prefetchRemote } from './engine_v2/remoteAssets_v2.js';
 
 class GameRouterV2 {
     constructor() {
@@ -266,7 +267,12 @@ export function initGameRouterV2() {
         const title = showTitle();
         if (dismissLogo) dismissLogo();
         return title;
-    }).then(() => { if (isApp()) checkForUpdate({ silent: true }); });
+    }).then(() => {
+        if (isApp()) checkForUpdate({ silent: true });
+        // 앱 밖에 둔 파일(구역 곡 · 인트로 컷, D-162)을 뒤에서 하나씩 받아 둠 — 고른 판의 구역 곡부터
+        const zone = Number(String(progress.selectedStage || '').split('-')[0]) || 1;
+        setTimeout(() => prefetchRemote((ZONE_BGM[zone] || []).map(n => `assets/audio/bgm/zone/${n}.ogg`)), 4000);
+    });
     window.madOverlordGameV2 = new GameRouterV2();
     mountTuneTab();   // 밸런스 조절 탭 (시험용, D-127 — 시험 모드·?tune=1·값이 바뀌어 있을 때만 보임)
 }

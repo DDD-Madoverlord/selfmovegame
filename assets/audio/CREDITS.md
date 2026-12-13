@@ -26,6 +26,18 @@
 - **사용 조건(상업 이용 · 재배포) 확인 전** — 확인될 때까지 견주기용으로만 쓰고 공개 저장소·출시판에는 넣지 않는다.
 - 설정 › 사운드 › 소리 묶음 '적용 후'에서만 남. 다시 만들기: `python tools/audio/build_picks.py`
 
+## 구역별 전투 배경음 (assets/audio/bgm/zone — 2026-12-05, D-159)
+- 팀(홍도도)이 2026-10-31 디스코드 #참고자료방에 올린 "각 스테이지에 어울릴 듯 한 배경음악" 10곡. 원본 mp3는 `assets/audio/bgm/stage/`(앱에 안 넣음).
+- **출처 · 사용 조건(상업 이용 · 재배포 · 저작자 표시) 확인 전** — 확인될 때까지 공개 저장소에 커밋하지 않는다. 파일이 없으면 게임은 `bgm/battle.ogg`로 대신 튼다.
+- 곡: In Dark Down · Battle Maniacs · 異形 · 怒りの鉄槌 · Dark Stagnation · All Or Nothing～乾坤一擲～ · 伏魔殿 · 追憶のプライベートアイ · Scarlet Chamber · Sound Wave (작곡가 · 사이트는 확인 뒤 여기에)
+- 다시 만들기: `python tools/audio/build_zone_bgm.py` (앞뒤 무음 자르기 · battle.ogg 크기에 맞춤 · Vorbis q3)
+
+## 성용 님 효과음 (assets/audio/sfx_team — 2026-12-05, D-160 · D-161)
+- 팀(성용)이 2026-11-06 ~ 07 디스코드 #참고자료방에 올린 효과음 20개. 원본은 `assets/audio/sungyong_20261107/원본/`(받을 때 영어 이름으로, 원래 이름은 `tools/audio/build_sungyong.py` ORIGINAL).
+- 12-05 기본 소리로 바꿈(D-161): 소리 묶음(적용 전 / 후)과 상관없이 남. 파일이 없으면 예전 소리로 대신.
+- **출처 · 사용 조건 확인 전** — 개발 · 시험판(NAS)에만 쓰고 공개 저장소 · 출시판에는 넣지 않는다.
+- 다시 만들기: `python tools/audio/build_sungyong.py`
+
 ## AI로 만든 소리 — Powered by Stability AI (D-109, 2026-11-04)
 - Stability AI **Stable Audio 3** (`stable-audio-3-small-sfx` · `stable-audio-3-small-music`)로 만들어 팀이 고른 소리. 만든 소리의 권리는 우리에게 있음(라이선스 4.c.iii), 상업 이용은 Stability AI Community License(연 매출 100만 달러 미만, 2026-11-04 등록).
 - This Stability AI Model is licensed under the Stability AI Community License, Copyright © Stability AI Ltd. All Rights Reserved. (게임 설정 › 정보에 "Powered by Stability AI" 표시)
