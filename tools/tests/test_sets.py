@@ -21,7 +21,7 @@ SETS = {f'{c}_{v}': tuple(f'{s}_{c}_{v}' for s in ('head', 'body', 'arm', 'leg')
 # 세트마다 스킬을 쓴 뒤 남아 있어야 하는 효과 (JS 식, b = 전투 엔진, m = 캐릭터 화면)
 EFFECT = {
     'mech_a': ('자동 포탑 연사 중', 'b.turretT > 0'),
-    'mech_b': ('오버드라이브 (공격 동작 1.5배)', "!!b.buffs.overdrive && Math.abs(m.rigBattle.timeScale - 1.5) < 0.01"),
+    'mech_b': ('오버드라이브 (공격 동작 1.5배 × 팔 등급 공격 속도, D-158)', "!!b.buffs.overdrive && Math.abs(m.rigBattle.timeScale - 1.5 * (b.gradeTr?.atkSpd || 1)) < 0.01"),
     'kaiju_a': ('가시 갑옷 + 가시 독', '!!b.buffs.thornArmor && b.enemies.some(e => e.bleedT > 0)'),
     'kaiju_b': ('독안개 구역', 'b.zones.length > 0'),
     'hero_a': ('어둠의 서약', '!!b.buffs.bloodOath'),
@@ -133,7 +133,8 @@ def run(ctx):
     g.battle(SETS['kaiju_a'], wait_ms=500)
     st = g.js(clear + """b.addBuff('thornArmor', 6); const e = b.spawnMinion('guard', { x: b.frontX() + 30 }); e.hp = e.maxHp = 5000;
         b.setIncoming(100, 0, e); return { move: b.moveBuffMul(), lost: 5000 - e.hp };""")
-    ctx.check(abs(st['move'] - 1.3) < 1e-6 and abs(st['lost'] - 80) < 1, '가시 갑각 4부위: 가시 갑옷 동안 진격 +30%, 되돌림 80%', str(st))
+    # 되돌림 80 × 근거리 몬스터형 +15%(거대괴수, D-158) = 92
+    ctx.check(abs(st['move'] - 1.3) < 1e-6 and abs(st['lost'] - 92) < 1, '가시 갑각 4부위: 가시 갑옷 동안 진격 +30%, 되돌림 80% (× 근거리 몬스터형 +15%)', str(st))
 
     g.battle(SETS['kaiju_b'], wait_ms=500)
     st = g.js(SK + clear + """const e1 = b.spawnMinion('guard', { x: b.frontX() + 200 }); const e2 = b.spawnMinion('guard', { x: b.frontX() + 260 });

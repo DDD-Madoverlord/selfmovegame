@@ -103,8 +103,8 @@ def run(ctx):
         return { on: !!b.blizzard, taken: Math.round(taken), e: b.enemies.map(e => ({ hp: Math.round(e.hp), chill: (e.chill || 0) + (e.frozenT > 0 ? 9 : 0) })) };""")
     g.shot('frost_blizzard', '#screen-battle-v2')
     inside, outside = st['e'][:2], st['e'][2]
-    ctx.check(ok and st['on'] and st['taken'] == 84 and all(s['hp'] < h and s['chill'] >= 1 for s, h in zip(inside, hp0[:2]))
-              and outside['hp'] == round(hp0[2]), '눈보라 춤: 둘레 적 피해 + 냉기, 받는 피해 30% 감소 (원거리 +20%와 곱해 84, 먼 적은 그대로)', f'{hp0} → {st}')
+    ctx.check(ok and st['on'] and st['taken'] == 77 and all(s['hp'] < h and s['chill'] >= 1 for s, h in zip(inside, hp0[:2]))
+              and outside['hp'] == round(hp0[2]), '눈보라 춤: 둘레 적 피해 + 냉기, 받는 피해 30% 감소 (원거리 +10%와 곱해 77 — D-158, 먼 적은 그대로)', f'{hp0} → {st}')
     g.wait(3000)
     ctx.check(g.js("return !b.blizzard;"), '눈보라 춤: 4초 뒤 끝남')
 
