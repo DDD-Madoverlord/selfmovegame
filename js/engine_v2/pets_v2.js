@@ -1,5 +1,6 @@
 /* 펫 정의·성장 수치 (v2). art를 경로로 바꾸면 카드와 전투 그림에 함께 반영된다. */
 import { isZoneReleased } from './contentSchedule_v2.js';
+import { gameNow } from './clock_v2.js';
 
 export const PET_MAX_LEVEL = 10;
 export const PET_DM_CAP = 0.25;
@@ -20,7 +21,7 @@ export const PETS = {
 
 export const petOf = id => Object.hasOwn(PETS, id) ? PETS[id] : null;
 // 숨김 그룹(D-119)은 보지 않음 — 구역 7 펫 '태엽 묘지기'는 상점·주간 패스 상품이라 구역이 숨겨져도 팔고 지급 (7-B 첫 클리어 길만 그룹 공개 뒤)
-export const isPetReleased = (id, now = Date.now()) => !!petOf(id) && isZoneReleased(PETS[id].zone, now, { ignoreGroups: true });
+export const isPetReleased = (id, now = gameNow()) => !!petOf(id) && isZoneReleased(PETS[id].zone, now, { ignoreGroups: true });
 export const emptyPets = () => ({ owned: [], levels: {}, equipped: null, earned: [] });
 export function petValue(id, level = 1) {
     const p = petOf(id);

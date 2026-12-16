@@ -14,10 +14,11 @@ import { bestOfflineStage, offlineRate } from './offlineReward_v2.js';
 import { saveIsolated } from './saveStore_v2.js';
 import { devToolsAllowed } from './devGate_v2.js';
 import { track } from './analytics_v2.js';
+import { gameNow } from './clock_v2.js';
 
 export const StaminaMethods = {
     /** 불러오기: 손상된 필드만 버림 · 맡긴 판이 남아 있으면(전투 중 꺼짐) 진 것으로 정리 · 켜질 조건이면 켬 */
-    loadStamina(data, now = Date.now()) {
+    loadStamina(data, now = gameNow()) {
         this.stamina = emptyStamina();
         if (data?.stamina !== undefined) {
             try { validateStamina(data.stamina); this.stamina = JSON.parse(JSON.stringify(data.stamina)); }
@@ -35,11 +36,11 @@ export const StaminaMethods = {
         return this.stage(STAMINA.unlockStage, 'normal').cleared;
     },
     /** 최대치 — 주간 패스 기간 +40 */
-    staminaMax(now = Date.now()) {
+    staminaMax(now = gameNow()) {
         return maxOf(!!this.activePass?.(now));
     },
     /** 켜질 조건(노말 1-B 깸)이면 켬 — 가득 채움. 켰으면 true (불러오기 · 스테이지 기록 뒤) */
-    syncStamina(now = Date.now()) {
+    syncStamina(now = gameNow()) {
         if (this.stamina.on || !this.staminaUnlocked()) return false;
         turnOn(this.stamina, now, this.staminaMax(now));
         this.staminaJustOn = true;   // 처음 켜질 때 안내 말풍선 (3단계 화면에서 읽고 지움)
@@ -58,25 +59,25 @@ export const StaminaMethods = {
         return costOf(diff);
     },
     /** 지금 값 { on, v, max, full, over, nextMs, fullMs, pending } */
-    staminaView(now = Date.now()) {
+    staminaView(now = gameNow()) {
         return view(this.stamina, now, this.staminaMax(now));
     },
     /** 출격 전 확인 — { ok, cost, have, need, waitMs }. 쓰지 않는 판이면 { ok: true, cost: 0 } */
-    staminaCheck(stage, diff = this.difficulty, now = Date.now()) {
+    staminaCheck(stage, diff = this.difficulty, now = gameNow()) {
         if (!this.staminaApplies(stage)) return { ok: true, cost: 0 };
         const max = this.staminaMax(now), cost = costOf(diff);
         regen(this.stamina, now, max);
         return { ok: this.stamina.v >= cost, cost, have: this.stamina.v, need: cost, waitMs: waitFor(this.stamina, cost, now, max) };
     },
     /** 전투 시작: 보통 판이면 비용을 빼고 맡김 — { success, cost } / 모자라면 { success: false, need, have, waitMs } */
-    reserveStamina(stage, diff = this.difficulty, now = Date.now()) {
+    reserveStamina(stage, diff = this.difficulty, now = gameNow()) {
         if (!this.staminaApplies(stage)) return { success: true, cost: 0 };
         const r = reserve(this.stamina, { stage: stage.id, diff, cost: costOf(diff) }, now, this.staminaMax(now));
         if (r.success) { this.save(); gameState.notify(); }
         return r;
     },
     /** 전투 끝: result 'win' | 'lose' | 'quit' — { used, refund } (맡긴 판이 없으면 0) */
-    settleStamina(result, now = Date.now()) {
+    settleStamina(result, now = gameNow()) {
         if (!this.stamina.pending) return { result, used: 0, refund: 0 };
         const r = settle(this.stamina, result, now, this.staminaMax(now));
         this.save();
@@ -85,7 +86,7 @@ export const StaminaMethods = {
         return r;
     },
     /** 넘침까지 더함 (충전·선물) — 실제로 더한 양 */
-    grantStamina(n, now = Date.now()) {
+    grantStamina(n, now = gameNow()) {
         if (!this.stamina.on) return 0;
         const added = addOver(this.stamina, n, now, this.staminaMax(now));
         if (added) { this.save(); gameState.notify(); }
@@ -95,19 +96,19 @@ export const StaminaMethods = {
     staminaRatePerHour() {
         return bestOfflineStage(this)?.ratePerHour || offlineRate('1-1', 'normal');
     },
-    staminaBuyLeft(now = Date.now()) {
+    staminaBuyLeft(now = gameNow()) {
         return buyLeft(this.stamina, now);
     },
     /** 오늘 다음 DM 충전 값 (다 썼으면 null) */
-    staminaBuyPrice(now = Date.now()) {
+    staminaBuyPrice(now = gameNow()) {
         return buyPrice(this.stamina, now, this.staminaRatePerHour());
     },
     /** 광고 충전 오늘 남은 횟수 (다른 보상형 광고와 같은 하루 한도 — AD_LIMITS.stamina_ad) */
-    staminaAdLeft(now = Date.now()) {
+    staminaAdLeft(now = gameNow()) {
         return this.adQuotaRemaining('stamina_ad', now);
     },
     /** 광고 보고 +30 — 광고 제거·주간 패스면 광고 없이 (requestAdReward) — { success, added } */
-    async adStamina(now = Date.now()) {
+    async adStamina(now = gameNow()) {
         if (!this.stamina.on) return { success: false, reason: '아직 피로도가 없습니다' };
         if (this._staminaAdBusy) return { success: false, reason: '광고를 보는 중입니다' };
         if (this.staminaAdLeft(now) <= 0) return { success: false, reason: '오늘 광고 충전을 다 썼어요 (한국 시간 0시에 다시 채워짐)' };
@@ -116,7 +117,7 @@ export const StaminaMethods = {
             const claimId = globalThis.crypto?.randomUUID?.() || `${now}-${Math.random().toString(36).slice(2)}`;
             const ad = await this.requestAdReward('stamina_ad', claimId, now);
             if (!ad.success) return { success: false, reason: ad.reason || (ad.status === 'cancelled' ? '광고를 취소했습니다' : '광고를 완료하지 못했습니다') };
-            const t = Math.max(now, Date.now());
+            const t = Math.max(now, gameNow());
             const added = addOver(this.stamina, STAMINA.ad.amount, t, this.staminaMax(t));
             this.save();
             gameState.notify();
@@ -128,7 +129,7 @@ export const StaminaMethods = {
         }
     },
     /** DM으로 +40 — { success, price, added } */
-    buyStamina(now = Date.now()) {
+    buyStamina(now = gameNow()) {
         if (!this.stamina.on) return { success: false, reason: '아직 피로도가 없습니다' };
         const price = this.staminaBuyPrice(now);
         if (price === null) return { success: false, reason: '오늘 DM 충전을 다 썼어요 (한국 시간 0시에 다시 채워짐)' };

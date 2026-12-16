@@ -20,6 +20,7 @@
 import { STAGES, GROUP_FINAL } from './stages_v2.js';
 import { MUTATORS, weeklyMutator } from './growth_v2.js';
 import { isFeatureOn } from './contentSchedule_v2.js';
+import { gameNow } from './clock_v2.js';
 
 export const DIFFICULTIES = [
     // 엘리트 (회의 ⑩ · D-154 ⑦, 2026-11-21): affixes = 속성 개수 [최소, 최대] (엘리트마다 그 사이에서 무작위) —
@@ -108,7 +109,7 @@ const stageCache = new Map();
  * 난이도 배율을 곱한 스테이지. 노말은 원래 객체 그대로 (stage.difficulty 없음 = 노말).
  * 같은 난이도·스테이지는 같은 객체를 돌려줌.
  */
-export function stageFor(stage, id = DEFAULT_DIFFICULTY, now = Date.now()) {
+export function stageFor(stage, id = DEFAULT_DIFFICULTY, now = gameNow()) {
     const d = difficultyOf(id);
     if (d.id === DEFAULT_DIFFICULTY || !stage) return stage;
     const mutator = d.mutators ? weeklyMutator(now) : null;   // 나이트메어: 이번 주 전장 변이

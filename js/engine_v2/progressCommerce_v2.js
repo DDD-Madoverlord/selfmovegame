@@ -7,6 +7,7 @@ import { isMockCommerce, commerceEnvironment } from './commerceDev_v2.js';
 import { validateCommerce } from './saveStore_v2.js';
 import { kstDayKey, kstWeekKey } from './kstTime_v2.js';
 import { isPetReleased } from './pets_v2.js';
+import { gameNow } from './clock_v2.js';
 
 export function emptyCommerce() {
     return { schema: 1, permanents: {}, weeklyPass: null, orders: [],
@@ -31,7 +32,7 @@ export const CommerceMethods = {
         this.commerce.mockSession = isMockCommerce();
         if (!this._commerceUnsubscribe) this._commerceUnsubscribe = payment.onPurchaseUpdated(order => this.applyCommerceOrder(order));
     },
-    activePass(now = Date.now()) {
+    activePass(now = gameNow()) {
         const p = this.commerce.weeklyPass;
         const t = timeOf(this, now);
         return !!p && this.commerce.orders.some(o => trusted(o) && o.orderId === p.orderId && o.productId === 'weekly_pass_7d'
@@ -47,17 +48,17 @@ export const CommerceMethods = {
             || this.commerce.orders.some(o => trusted(o) && o.productId === 'weekly_pass_7d' && o.status === 'success'
                 && o.appliedAt !== null && this.commerce.rewardClaims[`pass:${o.orderId}:7`]));
     },
-    hasAdRemoval(now = Date.now()) {
+    hasAdRemoval(now = gameNow()) {
         return this.hasPermanentProduct('remove_ads_forever') || this.activePass(now);
     },
-    canSkipAd(placement = 'idle_double', now = Date.now()) { return !!AD_LIMITS[placement] && this.hasAdRemoval(now); },
-    offlineCapHours(now = Date.now()) { return this.activePass(now) ? 12 : 8; },
-    canClaimPass(now = Date.now()) {
+    canSkipAd(placement = 'idle_double', now = gameNow()) { return !!AD_LIMITS[placement] && this.hasAdRemoval(now); },
+    offlineCapHours(now = gameNow()) { return this.activePass(now) ? 12 : 8; },
+    canClaimPass(now = gameNow()) {
         const p = this.commerce.weeklyPass;
         return now >= this.commerce.lastSeenAt && this.activePass(now) && p.claimCount < 7
             && (!p.lastClaimDay || kstDayKey(now) > p.lastClaimDay);
     },
-    commerceProductState(productId, now = Date.now()) {
+    commerceProductState(productId, now = gameNow()) {
         const product = productOf(productId);
         if (!product) return '알 수 없는 상품';
         if (product.grant.petId && typeof this.grantPet !== 'function') return '준비 중';
@@ -71,7 +72,7 @@ export const CommerceMethods = {
             && kstWeekKey(o.appliedAt) === kstWeekKey(timeOf(this, now)))) return '이번 주 구매 완료';
         return null;
     },
-    async purchaseProduct(productId, now = Date.now()) {
+    async purchaseProduct(productId, now = gameNow()) {
         const reason = this.commerceProductState(productId, now);
         if (reason) return { success: false, status: 'failed', reason };
         this._commerceBusy ||= new Set();
@@ -88,7 +89,7 @@ export const CommerceMethods = {
             return { success: false, status: 'failed', reason: '결제 요청 실패' };
         } finally { this._commerceBusy.delete(productId); }
     },
-    applyCommerceOrder(result, now = Date.now()) {
+    applyCommerceOrder(result, now = gameNow()) {
         const product = productOf(result.productId);
         if (!product || !trusted(result) || !result.orderId || !result.requestId || !Number.isSafeInteger(result.purchasedAt)
             || result.purchasedAt < 0 || !['success', 'pending', 'cancelled', 'failed'].includes(result.status)) return { success: false, reason: '결제 준비 중' };
@@ -166,7 +167,7 @@ export const CommerceMethods = {
         this.commerce.pendingPets = this.commerce.pendingPets.filter(p => !this.grantCommercePet(p.id, p.source, p.duplicateShards));
         commit(this);
     },
-    claimPass(now = Date.now()) {
+    claimPass(now = gameNow()) {
         if (!this.canClaimPass(now)) return { success: false, reason: '오늘 받을 패스 보상이 없습니다' };
         const c = this.commerce, p = c.weeklyPass;
         const key = `pass:${p.orderId}:${kstDayKey(now)}`;
@@ -200,12 +201,12 @@ export const CommerceMethods = {
         commit(this);
         return { success: true };
     },
-    adQuotaRemaining(placement = 'idle_double', now = Date.now()) {
+    adQuotaRemaining(placement = 'idle_double', now = gameNow()) {
         if (!AD_LIMITS[placement]) return 0;
         const daily = this.commerce.dailyAds;
         return AD_LIMITS[placement] - (daily.dayKey === kstDayKey(timeOf(this, now)) ? daily.counts[placement] || 0 : 0);
     },
-    consumeAdQuota(placement, claimId, now = Date.now()) {
+    consumeAdQuota(placement, claimId, now = gameNow()) {
         if (typeof claimId !== 'string' || !claimId || claimId.length > 150 || !this.adQuotaRemaining(placement, now)) return false;
         const c = this.commerce, key = `ad:${placement}:${claimId}`;
         if (c.rewardClaims[key]) return false;
@@ -218,7 +219,7 @@ export const CommerceMethods = {
         return true;
     },
     /** ⑧은 이 자격 결과를 받고 같은 저장에 추가 DM과 수령 기록을 반영한다. */
-    async requestAdReward(placement, claimId, now = Date.now()) {
+    async requestAdReward(placement, claimId, now = gameNow()) {
         if (!this.adQuotaRemaining(placement, now)) return { success: false, reason: '오늘 광고 한도에 도달했습니다' };
         const skip = this.canSkipAd(placement, now);
         const result = skip ? { status: 'success' } : await ads.showRewarded(placement);

@@ -12,6 +12,7 @@
 import { STAGES } from './stages_v2.js';
 import { MUTATORS, MUTATOR_ORDER, weeklyMutator } from './growth_v2.js';
 import { isZoneReleased } from './contentSchedule_v2.js';
+import { gameNow } from './clock_v2.js';
 
 export const TOWER = {
     unlockStage: '1-B',
@@ -26,7 +27,7 @@ const roundTo = (v, step) => Math.round(v / step) * step;
 const stageById = id => STAGES.find(s => s.id === id);
 
 /** 탑에 나오는 구역 (공개된 구역만) */
-export function towerZones(now = Date.now()) {
+export function towerZones(now = gameNow()) {
     return [...new Set(STAGES.map(s => s.zone))].filter(z => isZoneReleased(z, now));
 }
 
@@ -40,7 +41,7 @@ export function towerMul(floor) {
 export const isBossFloor = floor => floor % TOWER.bossEvery === 0;
 
 /** 그 층에 쌓인 전장 변이 (5층마다 하나, 이번 주 변이부터 차례로) */
-export function towerMutators(floor, now = Date.now()) {
+export function towerMutators(floor, now = gameNow()) {
     const n = Math.min(MUTATOR_ORDER.length, Math.floor(floor / TOWER.mutatorEvery));
     const start = MUTATOR_ORDER.indexOf(weeklyMutator(now));
     return Array.from({ length: n }, (_, i) => MUTATOR_ORDER[(start + i) % MUTATOR_ORDER.length]);
@@ -57,7 +58,7 @@ export function towerReward(floor) {
 }
 
 /** 층의 전투 스테이지 (보통 스테이지 모양) */
-export function towerStage(floor, now = Date.now()) {
+export function towerStage(floor, now = gameNow()) {
     const zones = towerZones(now);
     const zone = zones[(floor - 1) % zones.length];
     const boss = isBossFloor(floor);

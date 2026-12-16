@@ -13,6 +13,7 @@ import { STAGES } from './stages_v2.js';
 import { stageFor } from './difficulty_v2.js';
 import { isZoneReleased } from './contentSchedule_v2.js';
 import { kstWeekKey } from './kstTime_v2.js';
+import { gameNow } from './clock_v2.js';
 
 export const SPECIAL = {
     unlockStage: '1-B',
@@ -46,7 +47,7 @@ export const SPECIAL = {
 };
 
 /** 보스 러시에 나오는 구역 (공개된 구역만 — 숨김 그룹 구역은 빠짐) */
-export function bossZones(now = Date.now()) {
+export function bossZones(now = gameNow()) {
     return [...new Set(STAGES.map(s => s.zone))].filter(z => isZoneReleased(z, now));
 }
 
@@ -63,7 +64,7 @@ export function bossReward(step) {
 const r2 = v => Math.round(v * 100) / 100;
 
 /** 보스 러시 단계의 전투 스테이지 (보통 스테이지 모양) */
-export function bossStage(step, now = Date.now()) {
+export function bossStage(step, now = gameNow()) {
     const zones = bossZones(now);
     const zone = zones[(step - 1) % zones.length];
     const base = STAGES.find(s => s.id === `${zone}-B`);
@@ -85,7 +86,7 @@ export function bossStage(step, now = Date.now()) {
 }
 
 /** 이번 주 파괴 작전 배치 */
-export function smashLayout(now = Date.now()) {
+export function smashLayout(now = gameNow()) {
     const L = SPECIAL.smash.layouts;
     const week = Number(kstWeekKey(now).replace(/\D/g, '')) || 0;
     return L[week % L.length];
@@ -97,7 +98,7 @@ export function smashGrade(score) {
 }
 
 /** 파괴 작전 전투 스테이지 — 구역 1 배경, 노말 1-10 세기의 적 조금, 거점 없음 */
-export function smashStage(now = Date.now()) {
+export function smashStage(now = gameNow()) {
     const base = STAGES.find(s => s.id === '1-10');
     const lay = smashLayout(now);
     const S = SPECIAL.smash;

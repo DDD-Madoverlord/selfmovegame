@@ -1,12 +1,13 @@
 /* 콘텐츠 공개 일정 (v2): 빈 설정은 전부 공개. 한국 시간 0시부터 공개한다.
    예: zones: { 2: '2027-01-15' }, characters: { frost: '2027-02-01' }
-   기기 시계를 사용한다. 서버 시간 도입 시 now 인자로 전달할 수 있다.
+   기본은 게임 시계(gameNow)를 쓰고, 호출자가 now 인자로 시각을 전달할 수 있다.
 
    숨김 캐릭터 그룹 (D-119 8번, Q-042 임시): 숨김 캐릭터 4명을 2명씩 두 번, 그 캐릭터의 구역과 **같은 날** 공개한다.
    그룹에 든 구역·캐릭터는 그룹 date가 없으면 숨김(공개 전) — 위 '빈 설정 = 공개'와 뜻이 반대라 그룹에 든 것만 이렇게.
    구역·캐릭터에 따로 날짜(RELEASE)를 적으면 그 날짜가 그룹보다 먼저다. */
 
 import { devToolsAllowed } from './devGate_v2.js';
+import { gameNow } from './clock_v2.js';
 export const RELEASE = { zones: {}, characters: {} };
 // 출시 범위 (회의 ① · D-154 ⑥, 2026-11-21): 출시 때는 캐릭터 4명(거대로봇 · 거대괴수 · 타락 히어로 · 합성괴인) + 구역 1~4만.
 //   구역 5 · 6과 심연의 길잡이 · 봉합 성녀도 숨김 묶음으로 (id 'launch2' — 날짜를 넣으면 그날 공개, 구역 7~10과 같은 '???' 실루엣).
@@ -105,11 +106,11 @@ function isReleased(kind, key, now, opts) {
 }
 
 /** opts.ignoreGroups: 숨김 그룹은 보지 않고 날짜만 (상점·패스로 파는 펫 — 구역 7의 태엽 묘지기, pets_v2.js) */
-export function isZoneReleased(zone, now = Date.now(), opts = null) {
+export function isZoneReleased(zone, now = gameNow(), opts = null) {
     return isReleased('zones', zone, now, opts);
 }
 
-export function isCharacterReleased(id, now = Date.now()) {
+export function isCharacterReleased(id, now = gameNow()) {
     return isReleased('characters', id, now);
 }
 

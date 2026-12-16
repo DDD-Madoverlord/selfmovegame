@@ -25,6 +25,7 @@ import {
     MODULES, MODULE_SLOTS, MODULE_MAX_LEVEL, MODULE_LEVEL_COST, DISPATCH, CHARACTER_ZONE, LEGACY_CHARACTER_STARS, RESEARCH, pickWeighted,
     SKINS, SKIN_STARS, skinById, skinCharacterOf, PROMO, stageDropOf
 } from './growth_v2.js';
+import { gameNow } from './clock_v2.js';
 
 const partById = id => SLOTS.map(s => (PARTS_DB[s] || []).find(p => p.id === id)).find(Boolean) || null;
 
@@ -512,7 +513,7 @@ export const GrowthMethods = {
         return '';
     },
     /** 파견 보내기: 보유 캐릭터, 지금 고른 캐릭터가 아님, 이미 파견 중이 아님, 깬 구역, 빈 칸 */
-    startDispatch(character, zone, now = Date.now()) {
+    startDispatch(character, zone, now = gameNow()) {
         if (!isZoneReleased(zone)) return { success: false, reason: `구역 ${zone} · ${releaseLabelOf('zones', zone)}` };
         if (this.dispatch.length >= this.dispatchSlots()) return { success: false, reason: '파견 칸이 모두 찼습니다' };
         const reason = this.dispatchReason(character);
@@ -526,7 +527,7 @@ export const GrowthMethods = {
         return { success: true, supportCleared };
     },
     /** 다 끝난 파견 받기: DM·조각·코어 + 30% 확률로 그 캐릭터 파츠(레어 이하) */
-    collectDispatch(index, now = Date.now(), rnd = Math.random) {
+    collectDispatch(index, now = gameNow(), rnd = Math.random) {
         const d = this.dispatch[index];
         if (!d) return { success: false, reason: '없는 파견입니다' };
         if (now < d.end) return { success: false, reason: '아직 진행 중입니다' };

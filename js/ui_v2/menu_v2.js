@@ -34,6 +34,7 @@ import { createOfflineRewardButton, updateOfflineRewardButton } from './offlineR
 import { updateSupportMenu } from './supportUi_v2.js';
 import { shouldPlayIntro, playStoryIntro, introZoneOf, hasIntro } from './storyIntro_v2.js';
 import { staminaGate, sortieTarget } from './staminaUi_v2.js';
+import { gameNow } from '../engine_v2/clock_v2.js';
 
 const $ = id => document.getElementById(id);
 const SLOTS = [
@@ -422,7 +423,7 @@ export class MenuController {
         refreshCurrency();   // 별·조각·코어 · DM — 모든 화면 같은 표시줄 (currencyBar_v2.js)
         this.updateSortieCost();   // 출격 단추 ⚡ 비용 (피로도 Q-049)
         const badge = $('menu-support-badge-v2');   // 받을 파견이 있으면 빨간 점
-        const dispatchDone = progress.dispatch.some(d => d.end <= Date.now());
+        const dispatchDone = progress.dispatch.some(d => d.end <= gameNow());
         if (badge) badge.textContent = dispatchDone ? ' ' : '';
         if ($('rail-support-dot-v2')) $('rail-support-dot-v2').hidden = !dispatchDone;
         if ($('rail-shop-dot-v2')) $('rail-shop-dot-v2').hidden = !progress.canClaimPass();

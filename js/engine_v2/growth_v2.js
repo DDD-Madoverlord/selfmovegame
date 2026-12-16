@@ -6,6 +6,8 @@
    저장·지급은 progressGrowth_v2.js, 전투 연결은 battle/growth.js.
    ========================================================================== */
 
+import { gameNow } from './clock_v2.js';
+
 // ---- 2-1 파츠 등급 ----
 // upCost: 강화(Lv) 비용 배율 — 높은 등급일수록 단계마다 더 비쌈 (2026-11-03 Trello '등급별 강화 비용 차등', 임시 값 Q-018)
 // maxLevel: 그 등급의 강화 한도 (D-124 파츠 성장 안 C, Q-041 임시) — 계정 한도(열린 난이도 + 숨김 그룹, progress.maxLevel)와 작은 쪽
@@ -227,7 +229,7 @@ export function combineMutators(ids) {
 }
 
 /** 이번 주 전장 변이 (서버 없이: 1970-01-05 월요일부터 센 주 번호) */
-export function weeklyMutator(now = Date.now()) {
+export function weeklyMutator(now = gameNow()) {
     const week = Math.floor((now - Date.UTC(1970, 0, 5)) / (7 * 24 * 3600 * 1000));
     return MUTATOR_ORDER[((week % MUTATOR_ORDER.length) + MUTATOR_ORDER.length) % MUTATOR_ORDER.length];
 }

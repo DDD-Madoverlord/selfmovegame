@@ -41,6 +41,7 @@ import { SupportProgressMethods } from './support_v2.js';
 import { SpecialMethods, emptySpecial } from './progressSpecial_v2.js';
 import { StaminaMethods } from './progressStamina_v2.js';
 import { emptyStamina } from './stamina_v2.js';
+import { gameNow } from './clock_v2.js';
 
 const KEY = 'mo_v2_save';
 export const MAX_LEVEL = 5;           // 노말 강화 한도 — 높은 난이도를 열면 올라감 (progress.maxLevel(), D-063)
@@ -160,7 +161,7 @@ class Progress {
         this.rememberLoadout();
         const data = {
             v: 3,   // 3: 강화 외 성장 필드 추가 (Q-006)
-            savedAt: Date.now(),
+            savedAt: gameNow(),
             saveId: this.saveId,
             dm: gameState.darkMatter,
             equipped: { ...gameState.equippedParts },

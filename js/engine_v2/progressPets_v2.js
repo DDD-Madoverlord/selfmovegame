@@ -4,6 +4,7 @@ import { track } from './analytics_v2.js';
 import { STAGES } from './stages_v2.js';
 import { isZoneReleased } from './contentSchedule_v2.js';
 import { PETS, petOf, petValue, petUpgradeCost, emptyPets, validatePets, isPetReleased } from './pets_v2.js';
+import { gameNow } from './clock_v2.js';
 
 export const PetMethods = {
     loadPets(data) {
@@ -20,14 +21,14 @@ export const PetMethods = {
         for (const id of this.pets.owned) if (!Object.hasOwn(this.pets.levels, id)) this.pets.levels[id] = 1;
         if (!this.canUsePet(this.pets.equipped)) this.pets.equipped = null;
     },
-    normalPetStars(now = Date.now()) {
+    normalPetStars(now = gameNow()) {
         return STAGES.filter(s => isZoneReleased(s.zone, now)).reduce((n, s) => n + this.starCount(s.id, 'normal'), 0);
     },
-    petConditionMet(id, now = Date.now()) {
+    petConditionMet(id, now = gameNow()) {
         const p = petOf(id);
         return isPetReleased(id, now) && (p.stars ? this.normalPetStars(now) >= p.stars : this.stage(p.stage, 'normal').cleared);
     },
-    checkPetRewards(source = 'progress', now = Date.now()) {
+    checkPetRewards(source = 'progress', now = gameNow()) {
         const added = [];
         for (const id of Object.keys(PETS)) {
             if (!this.petConditionMet(id, now) || this.pets.earned.includes(id)) continue;
@@ -37,7 +38,7 @@ export const PetMethods = {
         return added;
     },
     ownsPet(id) { return this.pets.owned.includes(id); },
-    canUsePet(id, now = Date.now()) {
+    canUsePet(id, now = gameNow()) {
         return isPetReleased(id, now) && this.ownsPet(id)
             && (this.pets.earned.includes(id) || !!this.hasPetEntitlement?.(id));
     },
@@ -54,7 +55,7 @@ export const PetMethods = {
     petBattleDmBonus() { return this.petBonus('battleDm'); },
     petCooldownBonus() { return this.petBonus('cdr'); },
     petOfflineDmBonus() { return this.petBonus('offlineDm'); },
-    grantPet(id, { source = 'progress', sourceId = '', providerMode = 'none', now = Date.now() } = {}) {
+    grantPet(id, { source = 'progress', sourceId = '', providerMode = 'none', now = gameNow() } = {}) {
         const earned = ['progress', 'migration'].includes(source);
         if (!isPetReleased(id, now) || (earned ? !this.petConditionMet(id, now) : !this.hasPetEntitlement?.(id))) {
             return { success: false, reason: '아직 획득할 수 없는 펫입니다' };
@@ -66,7 +67,7 @@ export const PetMethods = {
         if (isNew) track('pet_get', { petId: id, source, sourceId, providerMode });
         return { success: true, isNew, petId: id };
     },
-    equipPet(id = null, now = Date.now()) {
+    equipPet(id = null, now = gameNow()) {
         if (id !== null && !this.canUsePet(id, now)) return { success: false, reason: '사용할 수 없는 펫입니다' };
         const previousPetId = this.pets.equipped;
         if (previousPetId === id) return { success: true, changed: false };
@@ -77,8 +78,8 @@ export const PetMethods = {
         track('pet_equip', { petId: id, previousPetId, level: id ? this.petLevel(id) : null });
         return { success: true, changed: true };
     },
-    petUpgradeCost(id, now = Date.now()) { return this.canUsePet(id, now) ? petUpgradeCost(this.petLevel(id)) : null; },
-    upgradePet(id, now = Date.now()) {
+    petUpgradeCost(id, now = gameNow()) { return this.canUsePet(id, now) ? petUpgradeCost(this.petLevel(id)) : null; },
+    upgradePet(id, now = gameNow()) {
         if (!this.canUsePet(id, now)) return { success: false, reason: '먼저 펫을 획득해야 합니다' };
         const cost = this.petUpgradeCost(id, now);
         if (!cost) return { success: false, reason: '이미 최대 레벨입니다' };

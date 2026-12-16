@@ -2,6 +2,7 @@
 import { gameState } from '../engine/state.js';
 import { STAGES } from './stages_v2.js';
 import { track } from './analytics_v2.js';
+import { gameNow } from './clock_v2.js';
 
 export const OFFLINE_MIN_MS = 10 * 60 * 1000;
 export const OFFLINE_HOUR_MS = 3600000;
@@ -63,7 +64,7 @@ const eventData = p => ({ reward_id: p.id, stage_id: p.stageId, difficulty: p.di
 
 export const OfflineMethods = {
     offlineUnlocked() { return this.stage('1-1', 'normal').cleared; },
-    loadOffline(data, now = Date.now()) {
+    loadOffline(data, now = gameNow()) {
         this.offline = emptyOffline();
         let valid = false;
         if (data?.offline !== undefined) {
@@ -81,7 +82,7 @@ export const OfflineMethods = {
         o.awayAt = null;
         o.adPending = false;
     },
-    ensureOfflinePool(now = Date.now()) {
+    ensureOfflinePool(now = gameNow()) {
         if (!this.offlineUnlocked() || this.offline.pool) return;
         const best = bestOfflineStage(this);
         if (!best) return;
@@ -95,13 +96,13 @@ export const OfflineMethods = {
         const p = this.offline.pool;
         if (p) p.elapsedMs = Math.min(p.capMs, p.elapsedMs + now - start);
     },
-    offlineActivity(now = Date.now()) {
+    offlineActivity(now = gameNow()) {
         if (!uint(now) || !this.offlineUnlocked() || this.offlineStorageCurrent?.() === false
             || this.offline.awayAt !== null || this._offlineBusy) return;
         this.offline.lastSeenAt = Math.max(this.offline.lastSeenAt, now);
         this.save();
     },
-    offlineAway(now = Date.now()) {
+    offlineAway(now = gameNow()) {
         if (!uint(now) || !this.offlineUnlocked() || this.offlineStorageCurrent?.() === false
             || this._offlineBusy || this.offline.awayAt !== null) return;
         const o = this.offline;
@@ -110,7 +111,7 @@ export const OfflineMethods = {
         o.awayAt = o.lastSeenAt;
         this.save();
     },
-    offlineReturn(now = Date.now()) {
+    offlineReturn(now = gameNow()) {
         if (!uint(now) || !this.offlineUnlocked() || this.offlineStorageCurrent?.() === false || this._offlineBusy) return;
         const o = this.offline;
         if (o.awayAt !== null) this.addOfflineTime(Math.max(o.awayAt, o.lastSeenAt), now);
@@ -118,8 +119,8 @@ export const OfflineMethods = {
         o.awayAt = null;
         this.save();
     },
-    settleOfflineBeforePass(now = Date.now()) { this.offlineReturn(now); },
-    settleOfflineBeforePet(now = Date.now()) { this.offlineReturn(now); },
+    settleOfflineBeforePass(now = gameNow()) { this.offlineReturn(now); },
+    settleOfflineBeforePet(now = gameNow()) { this.offlineReturn(now); },
     offlineReward(reportReady = false) {
         const p = this.offline.pool;
         const ready = this.offlineUnlocked() && !!p && p.elapsedMs >= OFFLINE_MIN_MS;
@@ -130,7 +131,7 @@ export const OfflineMethods = {
         }
         return { unlocked: this.offlineUnlocked(), ready, pool: p, dm: offlineDm(p) };
     },
-    async claimOfflineReward(double = false, now = Date.now()) {
+    async claimOfflineReward(double = false, now = gameNow()) {
         if (this._offlineBusy || !this.offlineReward().ready) return { success: false, reason: '받을 방치 보상이 없습니다' };
         if (this.offlineStorageCurrent?.() === false) return { success: false, reason: '저장 내용이 바뀌었습니다. 새로고침해 주세요' };
         const p = this.offline.pool;

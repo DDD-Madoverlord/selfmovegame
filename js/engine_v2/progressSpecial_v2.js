@@ -12,6 +12,7 @@ import { TOWER, towerReward, towerStage } from './tower_v2.js';
 import { kstDayKey, kstWeekKey } from './kstTime_v2.js';
 import { track } from './analytics_v2.js';
 import { isCharacterReleased } from './contentSchedule_v2.js';
+import { gameNow } from './clock_v2.js';
 
 // tower: 오버로드의 탑 (D-126) { best 깬 가장 높은 층, week 주 키, weekBest 이번 주 깬 가장 높은 층 } — 횟수 제한 없음
 export const emptySpecial = () => ({ dayKey: null, used: { boss: 0, smash: 0 }, bossBest: 0, smashBest: { week: null, score: 0 }, lastSeenAt: 0,
@@ -36,7 +37,7 @@ export const SpecialMethods = {
         return this.special;
     },
     /** 시계 되돌림 막기: 본 적 있는 가장 늦은 시각 */
-    specialTime(now = Date.now()) {
+    specialTime(now = gameNow()) {
         this.special.lastSeenAt = Math.max(this.special.lastSeenAt || 0, now);
         return this.special.lastSeenAt;
     },
@@ -44,7 +45,7 @@ export const SpecialMethods = {
         return this.stage(SPECIAL.unlockStage, 'normal').cleared;
     },
     /** 오늘 남은 횟수 */
-    specialLeft(mode, now = Date.now()) {
+    specialLeft(mode, now = gameNow()) {
         const key = kstDayKey(this.specialTime(now));
         const used = this.special.dayKey === key ? this.special.used[mode] || 0 : 0;
         return Math.max(0, SPECIAL.daily[mode] - used);
@@ -54,7 +55,7 @@ export const SpecialMethods = {
         return Math.min(SPECIAL.boss.steps, (this.special.bossBest || 0) + 1);
     },
     /** 들어가기: 횟수 1 쓰고 전투 스테이지를 돌려줌 */
-    startSpecial(mode, now = Date.now()) {
+    startSpecial(mode, now = gameNow()) {
         if (!this.specialUnlocked()) return { success: false, reason: `노말 ${SPECIAL.unlockStage}를 깨면 열립니다` };
         // 공개 전 캐릭터(예전 저장의 주인공이 숨김 묶음에 들어간 경우)로는 스토리 출격처럼 못 나감 (회의 ①)
         if (!isCharacterReleased(this.character)) return { success: false, reason: '공개 전 캐릭터입니다 — 캐릭터 선택에서 다른 캐릭터를 고르세요' };
@@ -89,12 +90,12 @@ export const SpecialMethods = {
         return (this.special.tower?.best || 0) + 1;
     },
     /** 이번 주 깬 가장 높은 층 (새 주면 0) */
-    towerWeekBest(now = Date.now()) {
+    towerWeekBest(now = gameNow()) {
         const t = this.special.tower;
         return t && t.week === kstWeekKey(this.specialTime(now)) ? t.weekBest : 0;
     },
     /** 들어가기 (횟수 없음): 다음 층 스테이지 */
-    startTower(now = Date.now()) {
+    startTower(now = gameNow()) {
         if (!this.stage(TOWER.unlockStage, 'normal').cleared) return { success: false, reason: `노말 ${TOWER.unlockStage}를 깨면 열립니다` };
         if (!isCharacterReleased(this.character)) return { success: false, reason: '공개 전 캐릭터입니다 — 캐릭터 선택에서 다른 캐릭터를 고르세요' };
         if (!this.isReady()) return { success: false, reason: '몸통 파츠가 없어 출격할 수 없습니다 — 연구소에서 몸통을 끼우세요' };
@@ -103,7 +104,7 @@ export const SpecialMethods = {
         return { success: true, stage };
     },
     /** 탑 층 끝: 처음 깬 층이면 보상 · 최고 층 · 주간 최고 */
-    finishTower(floor, victory, now = Date.now()) {
+    finishTower(floor, victory, now = gameNow()) {
         track('special_end', { mode: 'tower', step: floor, result: victory ? 'victory' : 'defeat' });
         if (!victory) return { victory: false, floor, best: this.special.tower.best };
         const t = this.special.tower;
@@ -122,7 +123,7 @@ export const SpecialMethods = {
     },
 
     /** 파괴 작전 끝: 점수 → 등급 보상, 주간 최고 기록 */
-    finishSpecialSmash(score, now = Date.now()) {
+    finishSpecialSmash(score, now = gameNow()) {
         const grade = smashGrade(score);
         const r = SPECIAL.smash.reward[grade];
         const week = kstWeekKey(this.specialTime(now));

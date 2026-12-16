@@ -18,6 +18,7 @@ import { VFX_SHEETS } from '../engine_v2/vfx/vfxPlayer.js';
 import { RigAvatar, rigConfigFor, loadRigAssets } from '../engine_v2/rig/rigAvatar.js';
 import { RIG_CHARACTERS } from '../engine_v2/rig/characters.js';
 import { sound } from '../engine_v2/audio/sound_v2.js';
+import { gameNow } from '../engine_v2/clock_v2.js';
 
 const ART = 'assets/sprites/dispatch/';
 const BG = 'assets/sprites/stage/';
@@ -250,7 +251,7 @@ class Scene {
         this.wait = 1.5 + Math.random() * 3;   // 첫 적까지
         this.fighting = false;
         this.done = null;
-        this.update(Date.now(), true);
+        this.update(gameNow(), true);
     }
 
     // 배경: 파견 일러스트(띠)가 있으면 그 한 장이 걷는 빠르기로 흐름 (그림 속 바닥을 밟고 감 — 중간 층·바닥 띠는 숨김),
@@ -527,7 +528,7 @@ export function mountDispatch(body) {
         const key = `${d.character}:${d.start}`;
         let s = scenes.get(key);
         if (!s) scenes.set(key, (s = new Scene(d)));
-        else { s.d = d; s.done = null; s.update(Date.now(), true); }
+        else { s.d = d; s.done = null; s.update(gameNow(), true); }
         list.appendChild(s.el);
     });
     const free = progress.dispatchSlots() - progress.dispatch.length;
@@ -538,7 +539,7 @@ export function mountDispatch(body) {
 }
 
 /** 1초마다 (작전 지원 창 타이머): 끝난 파견이 생기면 true → 탭을 다시 그림 */
-export function tickDispatch(now = Date.now()) {
+export function tickDispatch(now = gameNow()) {
     let changed = false;
     for (const s of scenes.values()) if (s.update(now)) changed = true;
     return changed;
