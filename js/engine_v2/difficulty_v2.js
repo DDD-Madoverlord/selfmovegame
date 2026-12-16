@@ -17,7 +17,8 @@
    배율은 tools/tests/balance_sim.py --diff=<id>로 재서 맞춘다 (MD/밸런스_기록.md "난이도").
    ========================================================================== */
 
-import { STAGES, GROUP_FINAL } from './stages_v2.js';
+import { STAGES, GROUP_FINAL, allStagesUnlocked } from './stages_v2.js';
+import { reviewBuild } from './devGate_v2.js';
 import { MUTATORS, weeklyMutator } from './growth_v2.js';
 import { isFeatureOn } from './contentSchedule_v2.js';
 import { gameNow } from './clock_v2.js';
@@ -60,6 +61,7 @@ export function difficultyUnlocked(id, progress) {
     if (i === 0) return true;
     if (i < 0) return false;
     if (id === 'nightmare' && !isFeatureOn('nightmare')) return false;   // 1차 오픈 잠금 (contentSchedule_v2.js FEATURES, D-168)
+    if (reviewBuild() && allStagesUnlocked()) return true;   // 심사용 묶음: 잠금 해제 뒤에는 난이도도 모두 (나이트메어는 위 기능 잠금이 풀리는 2단계부터, D-175)
     const played = progress.diffStages && progress.diffStages[id] && Object.keys(progress.diffStages[id]).length > 0;
     return progress.stage(FINAL_STAGE_ID, DIFFICULTIES[i - 1].id).cleared || !!played;
 }

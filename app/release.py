@@ -5,6 +5,7 @@
   python release.py --notes "바뀐 점" [--notes "또 하나" …] [--required]   빌드 → app/dist → NAS에 올림
   python release.py --no-upload                 빌드만 (app/dist)
   python release.py --play                      플레이판 AAB만 (app/dist, 업데이트 주소·NAS·GitHub 확인/올리기 없음)
+  python release.py --review                    등급 심사용 APK (플레이판과 같은 내용 + 메뉴 아이콘 5번 잠금 해제, app/dist/…-review.apk, 올리기 없음)
   python release.py upload [--notes …]          이미 만든 app/dist의 지금 버전 APK를 NAS에 올림 (빌드 없이)
   python release.py list                        NAS에 올린 버전과 지금 최신
   python release.py latest 0.2.1-b3             최신을 그 버전으로 되돌림 (잘못 올린 버전 내리기 — 이미 받은 사람은 그대로)
@@ -238,32 +239,36 @@ def run(cmd, **kw):
     subprocess.run(cmd, check=True, **kw)
 
 
-def check_play_index(path):
+def check_play_index(path, review=False):
     """플레이판에 개발판 업데이트 주소가 섞이면 동기화·빌드 전에 멈춤"""
     page = open(path, encoding='utf-8').read()
     if 'madOverlordUpdateFeed' in page:
         sys.exit('플레이판 index.html에 업데이트 주소 설정이 남아 있습니다. 빌드를 중단합니다.')
     if 'madOverlordDevTools' in page:   # 시험 모드 표시 (js/engine_v2/devGate_v2.js)
         sys.exit('플레이판 index.html에 시험 모드 표시가 남아 있습니다. 빌드를 중단합니다.')
+    if ('window.madOverlordReview = true' in page) != review:   # 심사용 표시는 심사용 묶음에만 (D-175)
+        sys.exit('심사용 표시가 묶음 종류와 맞지 않습니다 (플레이판에는 없어야 하고, 심사용에는 있어야 함). 빌드를 중단합니다.')
 
 
-def build_apk(version, build, config_arg, play=False):
+def build_apk(version, build, config_arg, play=False, review=False):
     if not os.path.exists(PROPS):
         sys.exit(f'서명 설정이 없습니다: {PROPS}')
     assets = ['--assets', opt_all('--assets')[-1]] if '--assets' in sys.argv else []
-    run([sys.executable, 'build_www.py'] + (['--feed', ''] if play else config_arg) + assets, cwd=HERE)
+    run([sys.executable, 'build_www.py'] + (['--feed', ''] if play else config_arg) + (['--review'] if review else []) + assets, cwd=HERE)
     if play:
-        check_play_index(os.path.join(HERE, 'www', 'index.html'))
+        check_play_index(os.path.join(HERE, 'www', 'index.html'), review)
     run('npx cap sync android', cwd=HERE, shell=True)
     if play:
-        check_play_index(os.path.join(HERE, 'android', 'app', 'src', 'main', 'assets', 'public', 'index.html'))
+        check_play_index(os.path.join(HERE, 'android', 'app', 'src', 'main', 'assets', 'public', 'index.html'), review)
     env = dict(os.environ, JAVA_HOME=JBR)
-    task = 'bundlePlayRelease' if play else 'assembleDevRelease'
+    task = 'assemblePlayRelease' if review else 'bundlePlayRelease' if play else 'assembleDevRelease'   # 심사용은 바로 설치할 수 있는 APK로
     run([os.path.join(HERE, 'android', 'gradlew.bat'), task, '--console=plain'], cwd=os.path.join(HERE, 'android'), env=env)
     outputs = os.path.join(HERE, 'android', 'app', 'build', 'outputs')
-    src = os.path.join(outputs, 'bundle', 'playRelease', 'app-play-release.aab') if play else os.path.join(outputs, 'apk', 'dev', 'release', 'app-dev-release.apk')
+    src = (os.path.join(outputs, 'apk', 'play', 'release', 'app-play-release.apk') if review
+           else os.path.join(outputs, 'bundle', 'playRelease', 'app-play-release.aab') if play else os.path.join(outputs, 'apk', 'dev', 'release', 'app-dev-release.apk'))
     os.makedirs(DIST, exist_ok=True)
-    name = f'MadOverlord-{tag_of(version, build)}-play.aab' if play else apk_name(version, build)
+    name = (f'MadOverlord-{tag_of(version, build)}-review.apk' if review
+            else f'MadOverlord-{tag_of(version, build)}-play.aab' if play else apk_name(version, build))
     dst = os.path.join(DIST, name)
     shutil.copy2(src, dst)
     return dst
@@ -279,6 +284,13 @@ def main():
         return
     args = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith('--') and sys.argv[i - 1] not in ('--notes', '--config', '--assets')]
     cmd = args[0] if args else 'build'
+    if '--review' in sys.argv:   # 등급 심사용 APK: 플레이판과 같은 내용 + 잠금 해제(메뉴 아이콘 5번). NAS · 스토어에 올리지 않음 (D-175)
+        if cmd != 'build' or '--play' in sys.argv:
+            sys.exit('--review는 빌드에만, --play 없이 사용합니다.')
+        version, build = read_version()
+        apk = build_apk(version, build, [], play=True, review=True)
+        print(f'\n심사용 APK: {apk} ({os.path.getsize(apk) / 1048576:.1f} MB)')
+        return
     if '--play' in sys.argv:
         if cmd != 'build':
             sys.exit('--play는 빌드에만 사용할 수 있습니다 (NAS 명령과 함께 사용 불가).')

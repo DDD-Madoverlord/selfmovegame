@@ -23,7 +23,7 @@ import { sound } from '../engine_v2/audio/sound_v2.js';
 import { icon, fillIcons } from './icons.js';
 import { openSettings } from './settingsPanel_v2.js';
 import { liveTune } from '../engine_v2/liveTune_v2.js';
-import { devToolsAllowed } from '../engine_v2/devGate_v2.js';
+import { unlockCheatAllowed, reviewBuild } from '../engine_v2/devGate_v2.js';
 import { TacticalRadar } from './radar_v2.js';
 import { StageMap, stageNpcs, plainName } from './stageMap_v2.js';
 import { openGrowthPanel, specialHtml } from './growthUi_v2.js';
@@ -96,7 +96,7 @@ export class MenuController {
      *  한 번 더 5번 누르면 캐릭터·파츠도 전부 해제 — 그때부터는 저장을 메모리에만 함 (progress_v2.js unlockEverythingTemp) */
     initUnlockTaps() {
         const emblem = this.root && this.root.querySelector('.v2-brand__emblem');
-        if (!emblem || !devToolsAllowed()) return;   // 플레이 묶음 · 공개 웹판에서는 시험 모드 없음 (devGate_v2.js)
+        if (!emblem || !unlockCheatAllowed()) return;   // 플레이 묶음 · 공개 웹판에서는 시험 모드 없음 (devGate_v2.js)
         let taps = 0;
         let last = 0;
         emblem.addEventListener('click', () => {
@@ -111,14 +111,16 @@ export class MenuController {
                 emblem.classList.add('is-dev-unlocked');
                 sound.play('ui_equip');
                 this.renderStages();
-                this.say('<b>시험 모드</b> — 모든 스테이지 잠금 해제 (게임을 다시 켜면 원래대로 · 원래 잠긴 판은 기록 안 됨) · 왼쪽 가장자리 ⚖ 탭 = 밸런스 조절 · 5번 더 누르면 캐릭터·파츠도 해제');
+                this.say(reviewBuild()
+                    ? '<b>심사 모드 1단계</b> — 공개 범위의 모든 스테이지 · 난이도(하드 · 헬) 잠금 해제 (게임을 다시 켜면 원래대로) · 5번 더 누르면 공개 예정 구역 · 캐릭터 · 파츠까지 해제'
+                    : '<b>시험 모드</b> — 모든 스테이지 잠금 해제 (게임을 다시 켜면 원래대로 · 원래 잠긴 판은 기록 안 됨) · 왼쪽 가장자리 ⚖ 탭 = 밸런스 조절 · 5번 더 누르면 캐릭터·파츠도 해제');
                 return;
             }
             if (!progress.unlockEverythingTemp()) return;
             emblem.classList.add('is-dev-all');
             sound.play('ui_equip');
             this.updateDisplay();
-            this.say('<b>시험 모드</b> — 모든 스테이지·캐릭터·파츠 잠금 해제 · 지금부터 진행은 저장 안 됨 (게임을 다시 켜면 원래대로)');
+            this.say(`<b>${reviewBuild() ? '심사 모드 2단계' : '시험 모드'}</b> — 모든 스테이지·캐릭터·파츠 잠금 해제 · 지금부터 진행은 저장 안 됨 (게임을 다시 켜면 원래대로)`);
         });
     }
 

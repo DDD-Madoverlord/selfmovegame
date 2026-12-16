@@ -36,7 +36,7 @@
    ========================================================================== */
 
 import { isZoneReleased, groupOfZone } from './contentSchedule_v2.js';
-import { devToolsAllowed } from './devGate_v2.js';
+import { unlockCheatAllowed, reviewBuild } from './devGate_v2.js';
 
 // 구역 1: 새 기획 스테이지 1 "거대로봇 : 심연의 출격" (D-085, MD/기획_스테이지설계.md) — 11판(1-1 ~ 1-10 + 보스).
 // 지하 1,000m 제14 비밀 군사 벙커, 막는 세력 = 정부 직속 비밀 토벌군 '블랙 하운드' (적 능력은 enemies_v2.js).
@@ -958,12 +958,14 @@ export function chapterOf(stageOrId) {
 
 /** 시험용 전체 잠금 해제 (메뉴 왼쪽 위 아이콘 5번 — menu_v2.js). 메모리에만 있어 게임을 다시 켜면 원래대로 */
 let allStagesOpen = false;
-export function unlockAllStagesTemp() { if (devToolsAllowed()) allStagesOpen = true; }   // 플레이 묶음 · 공개 웹판에서는 안 열림 (devGate_v2.js)
+export function unlockAllStagesTemp() { if (unlockCheatAllowed()) allStagesOpen = true; }   // 플레이 묶음 · 공개 웹판에서는 안 열림 (devGate_v2.js)
+/** 해제 중인 구역인가 — 심사용 묶음의 1단계는 공개된 구역만(공개 예정 구역은 2단계 revealAllTemp 뒤에 isZoneReleased가 참이 됨, D-175) */
+const openZone = zone => allStagesOpen && (!reviewBuild() || isZoneReleased(zone));
 export function allStagesUnlocked() { return allStagesOpen; }
 
 /** 챕터가 열렸는지: 첫 스테이지가 열렸으면 */
 export function chapterUnlocked(ch, progress) {
-    return allStagesOpen || (isZoneReleased(ch.zone) && isUnlocked(ch.stages[0].id, progress));
+    return openZone(ch.zone) || (isZoneReleased(ch.zone) && isUnlocked(ch.stages[0].id, progress));
 }
 
 /** 챕터 안에서 기본으로 고를 스테이지: 아직 못 깬 첫 스테이지 (전부 깼으면 마지막) */
@@ -982,7 +984,7 @@ export function nextStageOf(id) {
 
 /** 열린 스테이지: 첫 스테이지 + 바로 앞 스테이지를 클리어한 스테이지 (시험용 전체 해제 중이면 모두) */
 export function isUnlocked(id, progress) {
-    return (allStagesOpen && STAGES.some(s => s.id === id)) || isUnlockedNormally(id, progress);
+    return STAGES.some(s => s.id === id && openZone(s.zone)) || isUnlockedNormally(id, progress);
 }
 
 /** 시험용 전체 해제와 상관없이 진행으로 열린 스테이지 */

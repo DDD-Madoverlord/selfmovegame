@@ -320,6 +320,10 @@ def done(st, path, dst, far):
 def main():
     web = '--web' in sys.argv
     out = WEB_OUT if web else OUT
+    # 소리 묶음 견주기(sfx_new/)는 시험 기능이 열리는 빌드에서만 고를 수 있음 (D-174, js/engine_v2/devGate_v2.js) — 플레이판 · 공개 웹판에는 넣지 않음
+    play = not web and '--feed' in sys.argv and sys.argv[sys.argv.index('--feed') + 1] == ''
+    if play or (web and '--dev-tools' not in sys.argv):
+        SKIP_PATHS.add('assets/audio/sfx_new')
     webp = '--no-webp' not in sys.argv
     base = None if web or '--bundle-remote' in sys.argv else remote_base()
     st = copy_files(out, webp, REMOTE_OUT if base else None)
@@ -330,6 +334,8 @@ def main():
     head = web_head() if web else APP_HEAD
     if web and '--dev-tools' in sys.argv:   # 팀만 보는 웹판: 시험 모드 · 밸런스 패널을 엶 (js/engine_v2/devGate_v2.js). 공개 웹판 · 플레이판에는 넣지 않음
         head += '<script>window.madOverlordDevTools = true;</script>'
+    if not web and '--review' in sys.argv:   # 등급 심사용 묶음: 잠금 해제(메뉴 아이콘 5번)만 엶 (js/engine_v2/devGate_v2.js reviewBuild, D-175). 플레이판에는 넣지 않음
+        head += '<script>window.madOverlordReview = true;</script>'
     feed = None if web else update_feed()
     if feed:   # 업데이트 정보 주소 (appUpdate_v2.js가 GitHub 대신 읽음)
         head += f'<script>window.madOverlordUpdateFeed = {json.dumps(feed)};</script>'

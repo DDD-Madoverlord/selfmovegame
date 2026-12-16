@@ -9,11 +9,12 @@ import { openAccount } from './account_v2.js';
 import { settings } from '../engine_v2/settings_v2.js';
 import { sound } from '../engine_v2/audio/sound_v2.js';
 import { progress, exportSave, importSave } from '../engine_v2/progress_v2.js';
-import { VERSION, BUILD } from '../version_v2.js';
+import { VERSION, BUILD, legalUrl, openLegal } from '../version_v2.js';
 import { isApp, checkForUpdate } from './appUpdate_v2.js';
 import { openProbInfo } from './probInfo_v2.js';
 import { readErrorLog, errorLogText, clearErrorLog } from '../engine_v2/errorLog_v2.js';
 import { commerceEnvironment, initCommerceDev, isMockCommerce } from '../engine_v2/commerceDev_v2.js';
+import { devToolsAllowed } from '../engine_v2/devGate_v2.js';
 
 const SLIDERS = [
     { key: 'master', label: '전체 음량', preview: 'ui_click' },
@@ -48,12 +49,12 @@ export function openSettings() {
                         <input type="range" min="0" max="100" step="5" data-key="${s.key}">
                         <output data-out="${s.key}"></output>
                     </label>`).join('')}
-                <div class="v2-settings__row">
+                ${devToolsAllowed() ? `<div class="v2-settings__row" data-row="sfx-pack">
                     <span>소리 묶음<small>팀이 고른 새 효과음(11-16 홍도도 17개) — 적용 전(지금 소리) / 적용 후, 누르면 바로 바뀜 · 성용 님 효과음은 둘 다 기본</small></span>
                     <div class="v2-settings__actions" role="group" aria-label="소리 묶음">
                         ${SFX_PACK_LABELS.map(([v, label]) => `<button class="v2-btn v2-btn--ghost" data-sfx-pack="${v}">${label}</button>`).join('')}
                     </div>
-                </div>
+                </div>` : ''}
             </section>
             <section>
                 <h3>화면 / 조작</h3>
@@ -114,9 +115,14 @@ export function openSettings() {
                     <button class="v2-btn v2-btn--ghost v2-settings__reset" data-act="errors-clear">지우기</button>
                 </div>
                 <div class="v2-settings__row">
-                    <span>확률 정보<small>파츠 옵션·등급 · 판 클리어 드랍 확률 (11-05 상점·연구소에서 옮김)</small></span>
+                    <span>확률 정보<small>파츠 옵션·등급 · 판 클리어 드랍 확률</small></span>
                     <button class="v2-btn v2-btn--ghost v2-settings__reset" data-act="prob">보기</button>
                 </div>
+                ${legalUrl('terms') || legalUrl('privacy') ? `<div class="v2-settings__row" data-row="legal">
+                    <span>약관 · 개인정보<small>이용약관과 개인정보 처리방침을 브라우저로 엽니다</small></span>
+                    ${legalUrl('terms') ? '<button class="v2-btn v2-btn--ghost v2-settings__reset" data-doc="terms">이용약관</button>' : ''}
+                    ${legalUrl('privacy') ? '<button class="v2-btn v2-btn--ghost v2-settings__reset" data-doc="privacy">처리방침</button>' : ''}
+                </div>` : ''}
                 <div class="v2-settings__row">
                     <span>사운드<small>일부 효과음·배경음 Powered by Stability AI (Stable Audio 3) · 그 밖은 CC0 (Kenney 등)</small></span>
                 </div>
@@ -231,6 +237,7 @@ export function openSettings() {
     });
     el.querySelector('[data-act="errors-clear"]').addEventListener('click', () => { clearErrorLog(); paintErrors(); });
     el.querySelector('[data-act="tutorial-replay"]').addEventListener('click', () => { progress.replayTutorial(); close(); });
+    el.querySelectorAll('[data-doc]').forEach(btn => btn.addEventListener('click', () => openLegal(btn.dataset.doc)));   // 약관 · 처리방침 (주소가 있을 때만)
     el.querySelector('[data-act="account"]').addEventListener('click', () => { close(); openAccount('settings'); });   // 계정 연동 화면 (D-119 2번)
     el.querySelector('[data-act="tutorial-resume"]').addEventListener('click', () => { progress.resumeTutorial(); close(); });
     el.querySelector('[data-act="copy-save"]').addEventListener('click', async () => {

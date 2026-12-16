@@ -8,5 +8,20 @@
    ========================================================================== */
 
 export const VERSION = '0.2.4';
-export const BUILD = 31;
+export const BUILD = 32;
 export const RELEASE_REPO = 'DDD-Madoverlord/selfmovegame';   // 2026-11-03 조직 저장소로 옮김 (예전 catseye4/selfmovegame은 GitHub가 넘겨 줌)
+
+// 이용약관 · 개인정보 처리방침을 올린 주소 (로그인 없이 열리는 https 주소). 채우면 첫 실행 동의 창과 설정 창 '정보'에 '보기'가 생긴다.
+// 아직 올릴 곳이 정해지지 않아 비워 둠 — 초안은 MD/이용약관_초안_20261216.md · MD/개인정보처리방침_초안_20261216.md (D-174)
+export const LEGAL_URLS = { terms: '', privacy: '' };
+/** 올린 주소가 있으면 그 주소, 없거나 https가 아니면 '' */
+export function legalUrl(kind) {
+    const url = String(LEGAL_URLS[kind] || '');
+    return /^https:\/\//.test(url) ? url : '';
+}
+/** 약관 · 처리방침을 바깥 브라우저로 연다 (앱에서는 기기 브라우저) */
+export function openLegal(kind) {
+    const url = legalUrl(kind);
+    if (url) window.open(url, '_blank', 'noopener');
+    return !!url;
+}

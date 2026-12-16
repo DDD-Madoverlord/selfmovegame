@@ -18,5 +18,7 @@
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
+        <!-- 앱을 켤 때 잠깐 보이는 시스템 시작 화면 바탕: 기기 밝은 테마에서 흰 화면이 번쩍이던 것 → 게임 바탕색 (D-174) -->
+        <item name="windowSplashScreenBackground">#05060A</item>
     </style>
 </resources>

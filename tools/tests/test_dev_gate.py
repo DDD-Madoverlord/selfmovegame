@@ -25,6 +25,8 @@ def run(ctx):
 
     # ---- 닫힌 환경: 조절 값이 이 기기에 남아 있는 채로 플레이 묶음을 켠 것처럼 ----
     g.page.add_init_script('window.madOverlordDevTools = false;')
+    outside = []   # 닫힌 환경에서 게임이 바깥(검사 서버가 아닌 곳)으로 보내는 요청 (D-174: 동의 창보다 먼저 나가던 Supabase 연결 확인)
+    g.page.on('request', lambda r: outside.append(r.url) if r.url.startswith('http') and not r.url.startswith(g.base) else None)
     g.page.goto(g.page.url.replace('index.html?', 'index.html?tune=1&'))
     g.enter_v2()
     st = g.js("""const D = await import('/js/engine_v2/devGate_v2.js'); const LT = (await import('/js/engine_v2/liveTune_v2.js')).liveTune;
@@ -32,6 +34,8 @@ def run(ctx):
             on: LT.isEnabled(), tab: document.querySelector('.v2-tunetab')?.hidden !== false, set: LT.set('playerAtk', 2), after: LT.valueOf('playerAtk') };""")
     ctx.check(not st['allowed'] and st['kept'] and st['atk'] == 1 and not st['mod'] and not st['on'] and st['tab'] and st['set'] is False and st['after'] == 1,
               '닫힌 환경: 남아 있는 조절 값 · ?tune=1 무시, 밸런스 탭 숨김, 값 조절 거부', str(st))
+    g.wait(1500)
+    ctx.check(not outside, '닫힌 환경: 시작할 때 바깥으로 나가는 요청 없음', str(outside)[:200])
     g.js(TAP5)
     g.wait(200)
     g.js(TAP5)
@@ -44,3 +48,38 @@ def run(ctx):
         return { open: S.allStagesUnlocked(), all, isolated: saveIsolated(), feature: C.isFeatureOn('traitTree'), panel: !!document.querySelector('.v2-tune'),
             mark: document.querySelector('.v2-brand__emblem').className.includes('is-dev'), exempt: progress.staminaExempt() };""")
     ctx.check(not any(st.values()), '닫힌 환경: 아이콘 5번 · 전체 해제 · 숨김 공개 · 조절 패널 · 피로도 끄기 모두 안 됨', str(st))
+
+    # ---- 닫힌 환경의 소리 묶음 (D-174): 견주기 줄이 안 보이고, 저장된 값이 '새 소리'여도 지금 소리 ----
+    st = g.js("""const { openSettings } = await import('/js/ui_v2/settingsPanel_v2.js');
+        settings.set('sfxPack', 'new'); await sound.setPack('new');
+        openSettings();
+        const r = { row: !!document.querySelector('.v2-settings [data-sfx-pack]'), pack: sound.pack, picked: sound.pickLoaded.size,
+            note: document.querySelector('.v2-settings').textContent.includes('홍도도') };
+        settings.set('sfxPack', 'old'); document.querySelector('.v2-settings [data-act="close"]').click();
+        return r;""")
+    ctx.check(not st['row'] and st['pack'] == 'old' and st['picked'] == 0 and not st['note'],
+              "닫힌 환경: 설정 창에 소리 묶음 줄 없음 · 저장 값이 '새 소리'여도 지금 소리", str(st))
+
+    # ---- 등급 심사용 묶음 (D-175): 시험 기능은 닫힌 채로, 잠금 해제(아이콘 5번)만 열림 ----
+    g.page.add_init_script('window.madOverlordReview = true;')
+    g.page.goto(f'{g.base}/index.html?skipTitle=1')   # 검사용 공개 옵션(openGroups · features)을 뺀 주소 — 출시 범위 그대로
+    g.enter_v2()
+    LOOK = """const D = await import('/js/engine_v2/devGate_v2.js'); const S = await import('/js/engine_v2/stages_v2.js');
+        const F = await import('/js/engine_v2/difficulty_v2.js'); const C = await import('/js/engine_v2/contentSchedule_v2.js');
+        const LT = (await import('/js/engine_v2/liveTune_v2.js')).liveTune; const { saveIsolated } = await import('/js/engine_v2/saveStore_v2.js');
+        return { dev: D.devToolsAllowed(), review: D.reviewBuild(), s4: S.isUnlocked('4-B', progress), s5: S.isUnlocked('5-1', progress), s10: S.isUnlocked('10-B', progress),
+            hard: F.difficultyUnlocked('hard', progress), hell: F.difficultyUnlocked('hell', progress), nm: F.difficultyUnlocked('nightmare', progress),
+            chars: progress.unlockedChars.length, isolated: saveIsolated(), exempt: progress.staminaExempt(), tune: LT.isEnabled(), tab: document.querySelector('.v2-tunetab')?.hidden === false,
+            say: document.querySelector('.v2-brand__emblem').className, ver: '' };"""
+    st = g.js(LOOK)
+    ctx.check(st['review'] and not st['dev'] and not st['s4'] and not st['hard'] and not st['isolated'], '심사용 묶음: 누르기 전에는 플레이 묶음과 같음 (잠김 · 시험 기능 닫힘)', str(st))
+    g.js(TAP5)
+    g.wait(200)
+    st = g.js(LOOK)
+    ctx.check(st['s4'] and not st['s5'] and not st['s10'] and st['hard'] and st['hell'] and not st['nm'] and not st['isolated'] and st['exempt'] and not st['tune'] and not st['tab'],
+              '심사용 1단계(아이콘 5번): 공개 구역 1~4의 모든 판 · 하드 · 헬만 열림 · 피로도 안 씀 — 공개 예정 구역 · 나이트메어 · 밸런스 탭은 그대로', str(st))
+    g.js(TAP5)
+    g.wait(200)
+    st = g.js(LOOK)
+    ctx.check(st['s5'] and st['s10'] and st['nm'] and st['chars'] >= 10 and st['isolated'] and st['exempt'] and not st['tune'] and not st['tab'] and not st['dev'],
+              '심사용 2단계(다시 5번): 공개 예정 구역 · 캐릭터 10명 · 나이트메어까지 열림 · 저장은 메모리에만 · 피로도 안 씀 · 밸런스 탭은 여전히 없음', str(st))

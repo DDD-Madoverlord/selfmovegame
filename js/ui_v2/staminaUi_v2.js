@@ -11,6 +11,7 @@ import { gameState } from '../engine/state.js';
 import { progress } from '../engine_v2/progress_v2.js';
 import { STAMINA } from '../engine_v2/stamina_v2.js';
 import { AD_LIMITS } from '../engine_v2/shopCatalog_v2.js';
+import { ads } from '../engine_v2/commerceProviders_v2.js';
 import { stageById, defaultStage } from '../engine_v2/stages_v2.js';
 import { difficultyUnlocked, DEFAULT_DIFFICULTY, DIFFICULTIES } from '../engine_v2/difficulty_v2.js';
 import { sound } from '../engine_v2/audio/sound_v2.js';
@@ -120,6 +121,7 @@ function render() {
     const adLeft = progress.staminaAdLeft(), buyLeft = progress.staminaBuyLeft(), price = progress.staminaBuyPrice();
     const adUsed = AD_LIMITS.stamina_ad - adLeft, buyUsed = STAMINA.buy.daily - buyLeft;
     const skip = progress.canSkipAd('stamina_ad');
+    const adOff = !skip && !ads.available;   // 광고가 아직 연결되지 않은 빌드: 눌러도 아무 일이 없던 단추를 '광고 준비 중'으로 잠금 (방치 보상 2배 단추와 같게, D-174)
     const short = view.mode === 'short';
     const ready = short && c.ok;
     const costs = DIFFICULTIES.map(d => `${d.name} ${progress.staminaCost(d.id)}`).join(' · ');
@@ -131,7 +133,7 @@ function render() {
         <p class="v2-stamina__wait" data-stamina-timer>${timerHtml()}</p>
         ${short ? '' : `<p class="v2-stamina__costs">출격 비용 ${costs}<br>이기면 다 쓰고, 진 판은 1만 씁니다 · 스페셜맵·탑은 쓰지 않아요</p>`}
         <div class="v2-stamina__row">
-            <button class="v2-btn" data-act="ad" ${adLeft > 0 && !view.busy ? '' : 'disabled'}>${skip ? '바로 받기' : '광고 보고'} +${STAMINA.ad.amount} <small>오늘 ${adUsed}/${AD_LIMITS.stamina_ad}</small></button>
+            <button class="v2-btn" data-act="ad" ${adLeft > 0 && !view.busy && !adOff ? '' : 'disabled'}>${adOff ? '광고 준비 중' : `${skip ? '바로 받기' : '광고 보고'} +${STAMINA.ad.amount}`} <small>오늘 ${adUsed}/${AD_LIMITS.stamina_ad}</small></button>
             <button class="v2-btn" data-act="buy" ${price !== null && gameState.darkMatter >= price && !view.busy ? '' : 'disabled'}>${price === null ? 'DM 충전' : `${price.toLocaleString()} DM으로`} +${STAMINA.buy.amount} <small>오늘 ${buyUsed}/${STAMINA.buy.daily}</small></button>
         </div>
         ${view.msg ? `<p class="v2-stamina__msg">${view.msg}</p>` : ''}

@@ -169,3 +169,12 @@ def run(ctx):
         return { full: r.width >= 799 && r.height >= 359, lineIn: l.left >= 0 && l.right <= 800, tapAbove: tap.bottom <= l.top, logoAbove: kr.bottom <= tap.top };""")
     ctx.check(st['full'] and st['lineIn'] and st['tapAbove'] and st['logoAbove'], '휴대폰 가로(800×360): 화면 전체, 캐릭터 줄이 화면 안, 로고 < TOUCH TO START < 캐릭터 줄 (겹치지 않음)', str(st))
     p.shot('title_mobile')
+
+    # ===== 6. 약관 · 처리방침 '보기' — 올린 주소(https)가 있을 때만 보임 (D-174) =====
+    st = p.js("""const V = await import('/js/version_v2.js');
+        const none = !document.querySelector('[data-doc]') && V.legalUrl('terms') === '' && V.openLegal('privacy') === false;
+        V.LEGAL_URLS.terms = 'https://example.com/terms'; V.LEGAL_URLS.privacy = 'http://example.com/privacy';
+        const out = { none, https: V.legalUrl('terms'), plain: V.legalUrl('privacy') };
+        V.LEGAL_URLS.terms = ''; V.LEGAL_URLS.privacy = '';
+        return out;""")
+    ctx.check(st == {'none': True, 'https': 'https://example.com/terms', 'plain': ''}, "약관 · 처리방침 주소가 비어 있으면 '보기' 없음 · https 주소만 받음", str(st))

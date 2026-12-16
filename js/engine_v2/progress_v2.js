@@ -32,7 +32,7 @@ import { gradeOf, TIER_UNLOCK, UP_EXP, LEG, GRADE_TRAIT } from './growth_v2.js';
 import { isDropOnly, dropGroupOf } from './sets_v2.js';
 import { allStagesUnlocked, isUnlockedNormally, GROUP_FIRST } from './stages_v2.js';
 import { revealAllTemp } from './contentSchedule_v2.js';
-import { devToolsAllowed } from './devGate_v2.js';
+import { unlockCheatAllowed } from './devGate_v2.js';
 import { roleOfArm, roleMods, armorOf } from './role_v2.js';
 import { liveTune } from './liveTune_v2.js';
 import * as saveStore from './saveStore_v2.js';
@@ -278,7 +278,7 @@ class Progress {
     /** 시험용 전체 해제 2단계 (메뉴 왼쪽 위 아이콘 5번 → 다시 5번, menu_v2.js): 저장을 메모리 사본으로 돌린 뒤
      *  캐릭터 전부·파츠 전부를 가짐. 이 뒤의 진행은 실제 저장에 안 남고, 게임을 다시 켜면 원래 저장 */
     unlockEverythingTemp() {
-        if (this.everythingUnlocked || !devToolsAllowed()) return false;   // 플레이 묶음 · 공개 웹판에서는 안 열림 (devGate_v2.js)
+        if (this.everythingUnlocked || !unlockCheatAllowed()) return false;   // 플레이 묶음 · 공개 웹판에서는 안 열림 (devGate_v2.js)
         saveStore.isolateSaveInMemory();
         this.everythingUnlocked = true;
         revealAllTemp();   // 숨김 그룹(구역 7~10·캐릭터 4명)도 이번 실행 동안만 공개 (D-119)

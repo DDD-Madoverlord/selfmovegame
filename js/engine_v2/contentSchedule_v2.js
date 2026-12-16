@@ -6,7 +6,7 @@
    그룹에 든 구역·캐릭터는 그룹 date가 없으면 숨김(공개 전) — 위 '빈 설정 = 공개'와 뜻이 반대라 그룹에 든 것만 이렇게.
    구역·캐릭터에 따로 날짜(RELEASE)를 적으면 그 날짜가 그룹보다 먼저다. */
 
-import { devToolsAllowed } from './devGate_v2.js';
+import { unlockCheatAllowed } from './devGate_v2.js';
 import { gameNow } from './clock_v2.js';
 export const RELEASE = { zones: {}, characters: {} };
 // 출시 범위 (회의 ① · D-154 ⑥, 2026-11-21): 출시 때는 캐릭터 4명(거대로봇 · 거대괴수 · 타락 히어로 · 합성괴인) + 구역 1~4만.
@@ -51,7 +51,7 @@ export function setReleaseGroups(list) {
 
 /** 시험용 전체 해제 2단계(메뉴 아이콘)와 함께 — 숨김 그룹도 이번 실행 동안만 공개 (progress_v2.js unlockEverythingTemp) */
 export function revealAllTemp() {
-    if (!devToolsAllowed()) return;   // 플레이 묶음 · 공개 웹판에서는 안 열림
+    if (!unlockCheatAllowed()) return;   // 플레이 묶음 · 공개 웹판에서는 안 열림 (심사용 묶음은 열림, D-175)
     revealAll = true;
 }
 

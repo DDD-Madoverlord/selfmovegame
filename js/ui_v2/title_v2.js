@@ -7,7 +7,8 @@
    대표 그림·로고는 아직 임시(스토리 1 연구소 그림 + 글자 로고) — Gemini 그림이 오면 바꿈 (Q-037)
    ========================================================================== */
 
-import { VERSION, BUILD } from '../version_v2.js';
+import { VERSION, BUILD, legalUrl, openLegal } from '../version_v2.js';
+import { reviewBuild } from '../engine_v2/devGate_v2.js';
 import * as saveStore from '../engine_v2/saveStore_v2.js';
 import { ROSTER } from '../engine_v2/roster_v2.js';
 import { isCharacterReleased } from '../engine_v2/contentSchedule_v2.js';
@@ -57,13 +58,13 @@ export function showTitle() {
             <div class="v2-title__lineup">${faces}</div>
             <button type="button" class="v2-title__acct" data-act="account"><i></i><span></span></button>
             <div class="v2-title__credit">Sound · Powered by Stability AI</div>
-            <div class="v2-title__ver">v${VERSION}-b${BUILD}</div>
+            <div class="v2-title__ver">v${VERSION}-b${BUILD}${reviewBuild() ? ' · 심사용' : ''}</div>
             <div class="v2-title__consent" hidden>
                 <div class="v2-title__box v2-panel" role="dialog" aria-label="이용약관 동의">
                     <h3>시작하기 전에</h3>
                     <p>처음 한 번만 받습니다. 동의하면 게스트로 바로 시작하고, 계정 연동은 나중에 언제든 할 수 있어요.</p>
-                    <label><input type="checkbox" data-agree="0"> 이용약관 동의 (필수)</label>
-                    <label><input type="checkbox" data-agree="1"> 개인정보 처리방침 동의 (필수)</label>
+                    <label><input type="checkbox" data-agree="0"> 이용약관 동의 (필수)${legalUrl('terms') ? '<button type="button" class="v2-title__doc" data-doc="terms">보기</button>' : ''}</label>
+                    <label><input type="checkbox" data-agree="1"> 개인정보 처리방침 동의 (필수)${legalUrl('privacy') ? '<button type="button" class="v2-title__doc" data-doc="privacy">보기</button>' : ''}</label>
                     <button type="button" class="v2-btn" data-act="agree" disabled>동의하고 시작</button>
                 </div>
             </div>`;
@@ -96,6 +97,8 @@ export function showTitle() {
             agreeBtn.disabled = !boxes.every(b => b.checked);
         });
         el.addEventListener('click', e => {
+            const doc = e.target.closest('[data-doc]');
+            if (doc) { e.preventDefault(); openLegal(doc.dataset.doc); return; }   // 약관 · 처리방침 보기 (주소가 있을 때만 단추가 있음)
             const b = e.target.closest('[data-act]');
             const act = b && b.dataset.act;
             if (act === 'account') { sound.unlock(); return openAccount('settings'); }

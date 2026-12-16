@@ -13,6 +13,8 @@ const SRC = {
 };
 const MAX_MS = 6000;      // 재생이 시작된 뒤: 영상 4.5초 + 여유. 넘기면 멈춘 것으로 보고 넘어감
 const START_MS = 4000;    // 이 안에 재생이 시작되지 않으면 넘어감
+// Android 앱(WebView)은 영상 첫 장면이 나오기 전에 회색 재생 표시를 화면 가득 그림 → 투명한 1×1 그림을 대신 깔아 검은 바탕만 보이게 (D-174)
+const BLANK_POSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 /**
  * 로고 영상을 띄움. 영상이 끝나면(또는 건너뛰면) 끝나는 Promise — 값은 '덮개를 걷는 함수'.
@@ -29,6 +31,7 @@ export function playLogoIntro() {
         video.setAttribute('playsinline', '');
         video.setAttribute('muted', '');
         video.preload = 'auto';
+        video.poster = BLANK_POSTER;
         video.src = wide ? SRC.landscape : SRC.portrait;
         video.dataset.shape = wide ? 'landscape' : 'portrait';
         el.appendChild(video);

@@ -38,6 +38,7 @@ import { initCommerceDev } from './engine_v2/commerceDev_v2.js';
 import { TutorialUi } from './ui_v2/tutorialUi_v2.js';
 import { staminaGate, staminaReady } from './ui_v2/staminaUi_v2.js';
 import { getSupabaseClient, checkSupabaseHealth } from './engine_v2/supabase_v2.js';
+import { devToolsAllowed } from './engine_v2/devGate_v2.js';
 import { prefetchRemote } from './engine_v2/remoteAssets_v2.js';
 
 class GameRouterV2 {
@@ -65,7 +66,9 @@ class GameRouterV2 {
         // 사운드: 첫 입력에서 켜짐 (모드 선택 클릭으로 들어왔으면 바로)
         sound.listenForUnlock();
         // Supabase 클라이언트 초기화 및 연결 확인
-        const supabase = getSupabaseClient();
+        // 연결 확인은 개발 환경에서만: 플레이 묶음 · 공개 웹판은 아직 서버를 쓰는 기능이 없는데, 동의 창보다 먼저 바깥으로 요청이 나가던 것 (D-174).
+        // 로그인 · 서버 저장이 붙으면 그 기능에서 연결하고, 처리방침 · 데이터 안전 양식도 같이 고친다.
+        const supabase = devToolsAllowed() ? getSupabaseClient() : null;
         if (supabase) {
             checkSupabaseHealth().then(res => {
                 if (res.ok) {

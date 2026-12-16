@@ -208,6 +208,10 @@ def run(ctx):
     g.wait(400)
     t = g.page.evaluate(SMALL_TEXT, '.v2-settings')
     ctx.check(t['all'] > 20 and t['small'] == 0 and g.page.evaluate(INSIDE, '.v2-settings__panel'), '설정 창: 실제 11px 이상 · 창이 화면 안 (예전 96%)', str(t))
+    # 설정 창을 아래로 밀어도 바탕이 어두운 채로 (예전: ::before 바탕이 내용과 같이 밀려 올라가 금색 바탕이 드러남, D-174)
+    bg = g.page.evaluate("""() => { const p = document.querySelector('.v2-settings__panel'); p.scrollTop = p.scrollHeight;
+        return { scroll: p.scrollHeight > p.clientHeight + 50, before: getComputedStyle(p, '::before').display, bg: getComputedStyle(p).backgroundImage }; }""")
+    ctx.check(bg['scroll'] and bg['before'] == 'none' and 'rgba(18, 21, 28' in bg['bg'], '설정 창: 아래로 밀어도 창 바탕이 어두움', str(bg)[:160])
     g.key('Escape')
     g.wait(300)
     g.js("document.querySelectorAll('.v2-settings').forEach(n => n.remove());")

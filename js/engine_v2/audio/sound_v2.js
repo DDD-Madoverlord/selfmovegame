@@ -42,13 +42,16 @@
 import { settings } from '../settings_v2.js';
 import { gameTime } from '../gameTime.js';
 import { isRemote, cachedUrl, remoteUrl } from '../remoteAssets_v2.js';
+import { devToolsAllowed } from '../devGate_v2.js';
 
 const BASE = 'assets/audio/';
 const PACK_DIR = 'sfx_new/';
 const TEAM_DIR = 'sfx_team/';   // 팀 소리 (성용 님) — 두 묶음 모두
 export const SFX_PACKS = ['old', 'new'];
-/** 지금 쓸 소리 묶음: 주소 ?sfxPack= 이 설정보다 먼저 (저장은 안 함) */
+/** 지금 쓸 소리 묶음: 주소 ?sfxPack= 이 설정보다 먼저 (저장은 안 함).
+    묶음 견주기는 팀이 고르는 동안만 쓰는 기능 — 플레이 묶음 · 공개 웹판은 늘 지금 소리 (D-174, devGate_v2.js) */
 function packNow() {
+    if (!devToolsAllowed()) return 'old';
     let q = null;
     try { q = new URLSearchParams(location.search).get('sfxPack'); } catch (e) { /* 주소 없음 (검사 환경) */ }
     const v = SFX_PACKS.includes(q) ? q : settings.get('sfxPack');
@@ -364,6 +367,7 @@ class SoundManager {
     /** 소리 묶음 바꾸기: 묶음에 따라 달라지는 이름(pick · pack)만 비우고 다시 읽음. 나고 있는 소리는 끝까지 남.
         다 읽으면 끝나는 Promise (설정 창이 바꾼 뒤 한 번 들려줄 때 씀) */
     setPack(pack) {
+        if (!devToolsAllowed()) pack = 'old';   // 플레이 묶음 · 공개 웹판: 저장된 값이 'new'여도 지금 소리 (D-174)
         if (!SFX_PACKS.includes(pack) || pack === this.pack) return Promise.resolve();
         this.pack = pack;
         this.packGen += 1;

@@ -28,3 +28,19 @@ const ALLOWED = FLAG === false ? false : FLAG === true ? true : ['app-dev', 'loc
 export function devToolsAllowed() {
     return ALLOWED;
 }
+
+/* 등급 심사용 묶음 (12-16, D-175 — app/release.py --review가 window.madOverlordReview = true 를 넣음):
+   플레이 묶음과 똑같되, 심사하는 사람이 모든 내용을 볼 수 있게 잠금 해제(메뉴 왼쪽 위 아이콘 5번)만 열린다.
+   1단계(5번) = 공개 범위(지금 열린 구역)의 모든 판 · 하드 · 헬, 2단계(다시 5번) = 공개 예정 구역 · 캐릭터 · 파츠 · 나이트메어 · 특성 트리까지.
+   밸런스 조절 패널 · 소리 묶음 견주기 · 피로도 끄기 · 서버 연결 확인 같은 나머지 시험 기능은 닫힌 그대로 (devToolsAllowed()). */
+const REVIEW = globalThis.madOverlordReview === true;
+
+/** 등급 심사용 묶음인가 */
+export function reviewBuild() {
+    return REVIEW;
+}
+
+/** 잠금 해제(메뉴 아이콘 5번)를 써도 되는 빌드: 개발 환경 + 심사용 묶음 */
+export function unlockCheatAllowed() {
+    return ALLOWED || REVIEW;
+}
