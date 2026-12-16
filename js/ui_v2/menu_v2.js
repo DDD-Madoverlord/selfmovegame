@@ -12,7 +12,7 @@
 
 import { gameState } from '../engine/state.js';
 import { monsterControllerV2 } from '../engine_v2/monster_v2.js';
-import { skillsForParts, legPassiveOf } from '../engine_v2/skills_v2.js';
+import { skillsForParts, legPassiveOf, PART_SKILL } from '../engine_v2/skills_v2.js';
 import { progress } from '../engine_v2/progress_v2.js';
 import { rosterOf } from '../engine_v2/roster_v2.js';
 import { STAGES, CHAPTERS, stageById, isUnlocked, defaultStage, chapterOf, chapterUnlocked, defaultStageIn, unlockAllStagesTemp, allStagesUnlocked } from '../engine_v2/stages_v2.js';
@@ -112,15 +112,18 @@ export class MenuController {
                 sound.play('ui_equip');
                 this.renderStages();
                 this.say(reviewBuild()
-                    ? '<b>심사 모드 1단계</b> — 공개 범위의 모든 스테이지 · 난이도(하드 · 헬) 잠금 해제 (게임을 다시 켜면 원래대로) · 5번 더 누르면 공개 예정 구역 · 캐릭터 · 파츠까지 해제'
+                    ? '<b>심사 모드 1단계</b> — 구역 1~4의 모든 스테이지 · 난이도(하드 · 헬) · 스페셜맵 잠금 해제 (게임을 다시 켜면 원래대로) · 5번 더 누르면 구역 5~10 · 캐릭터 · 파츠까지 해제'
                     : '<b>시험 모드</b> — 모든 스테이지 잠금 해제 (게임을 다시 켜면 원래대로 · 원래 잠긴 판은 기록 안 됨) · 왼쪽 가장자리 ⚖ 탭 = 밸런스 조절 · 5번 더 누르면 캐릭터·파츠도 해제');
                 return;
             }
             if (!progress.unlockEverythingTemp()) return;
+            if (reviewBuild()) progress.reviewBoost(Object.values(PART_SKILL));   // 심사용: 모든 파츠 최고 등급 · 레벨 (D-176)
             emblem.classList.add('is-dev-all');
             sound.play('ui_equip');
             this.updateDisplay();
-            this.say(`<b>${reviewBuild() ? '심사 모드 2단계' : '시험 모드'}</b> — 모든 스테이지·캐릭터·파츠 잠금 해제 · 지금부터 진행은 저장 안 됨 (게임을 다시 켜면 원래대로)`);
+            this.say(reviewBuild()
+                ? '<b>심사 모드 2단계</b> — 모든 구역 · 캐릭터 10명 · 나이트메어 잠금 해제 · 모든 파츠 최고 등급 · 레벨 · 지금부터 진행은 저장 안 됨 (게임을 다시 켜면 원래대로)'
+                : '<b>시험 모드</b> — 모든 스테이지·캐릭터·파츠 잠금 해제 · 지금부터 진행은 저장 안 됨 (게임을 다시 켜면 원래대로)');
         });
     }
 

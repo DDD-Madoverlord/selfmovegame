@@ -13,6 +13,11 @@ import { kstDayKey, kstWeekKey } from './kstTime_v2.js';
 import { track } from './analytics_v2.js';
 import { isCharacterReleased } from './contentSchedule_v2.js';
 import { gameNow } from './clock_v2.js';
+import { reviewBuild } from './devGate_v2.js';
+import { allStagesUnlocked } from './stages_v2.js';
+
+/** 심사용 묶음의 심사 모드(메뉴 아이콘 5번)인가 — 스페셜맵을 바로 열고 하루 횟수를 쓰지 않음 (D-176: 심사하는 사람이 1-B를 깨지 않고도 세 작전을 보게) */
+const reviewOpen = () => reviewBuild() && allStagesUnlocked();
 
 // tower: 오버로드의 탑 (D-126) { best 깬 가장 높은 층, week 주 키, weekBest 이번 주 깬 가장 높은 층 } — 횟수 제한 없음
 export const emptySpecial = () => ({ dayKey: null, used: { boss: 0, smash: 0 }, bossBest: 0, smashBest: { week: null, score: 0 }, lastSeenAt: 0,
@@ -42,10 +47,11 @@ export const SpecialMethods = {
         return this.special.lastSeenAt;
     },
     specialUnlocked() {
-        return this.stage(SPECIAL.unlockStage, 'normal').cleared;
+        return this.stage(SPECIAL.unlockStage, 'normal').cleared || reviewOpen();
     },
     /** 오늘 남은 횟수 */
     specialLeft(mode, now = gameNow()) {
+        if (reviewOpen()) return SPECIAL.daily[mode];
         const key = kstDayKey(this.specialTime(now));
         const used = this.special.dayKey === key ? this.special.used[mode] || 0 : 0;
         return Math.max(0, SPECIAL.daily[mode] - used);
@@ -96,7 +102,7 @@ export const SpecialMethods = {
     },
     /** 들어가기 (횟수 없음): 다음 층 스테이지 */
     startTower(now = gameNow()) {
-        if (!this.stage(TOWER.unlockStage, 'normal').cleared) return { success: false, reason: `노말 ${TOWER.unlockStage}를 깨면 열립니다` };
+        if (!this.stage(TOWER.unlockStage, 'normal').cleared && !reviewOpen()) return { success: false, reason: `노말 ${TOWER.unlockStage}를 깨면 열립니다` };
         if (!isCharacterReleased(this.character)) return { success: false, reason: '공개 전 캐릭터입니다 — 캐릭터 선택에서 다른 캐릭터를 고르세요' };
         if (!this.isReady()) return { success: false, reason: '몸통 파츠가 없어 출격할 수 없습니다 — 연구소에서 몸통을 끼우세요' };
         const stage = towerStage(this.nextTowerFloor(), now);

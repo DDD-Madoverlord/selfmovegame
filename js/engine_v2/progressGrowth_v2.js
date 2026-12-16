@@ -255,6 +255,22 @@ export const GrowthMethods = {
         return got;
     },
 
+    /** 심사용 묶음의 심사 모드 2단계 (D-176): 키우는 시간 없이 뒤 구역 · 보스까지 볼 수 있게 가진 파츠를 모두 가장 높은 등급 · 레벨로,
+     *  스킬은 최고 레벨, 전술 모듈 전부, 재화도 넉넉히. 2단계는 저장을 메모리 사본으로 돌린 뒤라 게임을 다시 켜면 원래대로 (progress_v2.js unlockEverythingTemp) */
+    reviewBoost(skillIds = []) {
+        const top = GRADES[GRADES.length - 1];
+        this.owned.forEach(id => { this.grades[id] = top.id; this.levels[id] = top.maxLevel; this.ensureGradeOptions(id); });
+        skillIds.forEach(id => { this.skillLevels[id] = SKILL_LEVEL.max; });
+        this.modules.owned = Object.keys(MODULES);
+        this.modules.owned.forEach(id => { this.modules.levels[id] = MODULE_MAX_LEVEL; });
+        this.shards = Math.max(this.shards || 0, 999);
+        this.cores = Math.max(this.cores || 0, 999);
+        this.stones = Math.max(this.stones || 0, 999);
+        gameState.darkMatter = Math.max(gameState.darkMatter || 0, 9999999);
+        this.save();
+        gameState.notify();
+    },
+
     // ---- 2-2 스킬 강화 ----
     skillLevel(skillId) {
         return this.skillLevels[skillId] || 1;

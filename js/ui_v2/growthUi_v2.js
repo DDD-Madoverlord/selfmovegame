@@ -12,6 +12,8 @@ import { progress } from '../engine_v2/progress_v2.js';
 import { MODULES, MODULE_MAX_LEVEL, RESEARCH, gradeOf, OPTIONS, SKINS, SKIN_STARS, MUTATORS } from '../engine_v2/growth_v2.js';
 import { ROSTER } from '../engine_v2/roster_v2.js';
 import { isCharacterReleased, isFeatureOn } from '../engine_v2/contentSchedule_v2.js';
+import { reviewBuild } from '../engine_v2/devGate_v2.js';
+import { allStagesUnlocked } from '../engine_v2/stages_v2.js';
 import { SPECIAL, bossReward, smashLayout, bossZones } from '../engine_v2/special_v2.js';
 import { towerReward, towerMutators, towerZones, isBossFloor } from '../engine_v2/tower_v2.js';
 import { TRAITS, TRAIT_TIER_STARS, SIGNATURE_TEXT } from '../engine_v2/traits_v2.js';
@@ -133,7 +135,8 @@ function act(name, d) {
 function render(preserveScroll = true) {
     if (!panel) return;
     const scrollTop = preserveScroll ? (panel.querySelector('.v2-growth__body')?.scrollTop || 0) : 0;
-    const petUnlocked = progress.stage('1-1', 'normal').cleared || progress.pets.owned.some(id => progress.canUsePet(id));
+    const petUnlocked = progress.stage('1-1', 'normal').cleared || progress.pets.owned.some(id => progress.canUsePet(id))
+        || (reviewBuild() && allStagesUnlocked());   // 심사용 묶음의 심사 모드: 1-1을 깨지 않아도 펫 탭을 봄 (D-176)
     const tabs = [['coop', '협력 출격'], ['modules', '전술 모듈'], ['traits', '특성'], ['dispatch', '파견'], ['research', '계정 연구'], ['skins', '외형'], ['pets', '펫']]
         .filter(t => t[0] !== 'traits' || isFeatureOn('traitTree'));   // 특성은 1차 오픈에서 잠금 (Q-038)
     if (tab === 'traits' && !isFeatureOn('traitTree')) tab = 'modules';

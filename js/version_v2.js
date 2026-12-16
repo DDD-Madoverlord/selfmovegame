@@ -8,7 +8,7 @@
    ========================================================================== */
 
 export const VERSION = '0.2.4';
-export const BUILD = 32;
+export const BUILD = 33;
 export const RELEASE_REPO = 'DDD-Madoverlord/selfmovegame';   // 2026-11-03 조직 저장소로 옮김 (예전 catseye4/selfmovegame은 GitHub가 넘겨 줌)
 
 // 이용약관 · 개인정보 처리방침을 올린 주소 (로그인 없이 열리는 https 주소). 채우면 첫 실행 동의 창과 설정 창 '정보'에 '보기'가 생긴다.

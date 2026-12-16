@@ -70,16 +70,23 @@ def run(ctx):
         return { dev: D.devToolsAllowed(), review: D.reviewBuild(), s4: S.isUnlocked('4-B', progress), s5: S.isUnlocked('5-1', progress), s10: S.isUnlocked('10-B', progress),
             hard: F.difficultyUnlocked('hard', progress), hell: F.difficultyUnlocked('hell', progress), nm: F.difficultyUnlocked('nightmare', progress),
             chars: progress.unlockedChars.length, isolated: saveIsolated(), exempt: progress.staminaExempt(), tune: LT.isEnabled(), tab: document.querySelector('.v2-tunetab')?.hidden === false,
-            say: document.querySelector('.v2-brand__emblem').className, ver: '' };"""
+            say: document.querySelector('.v2-brand__emblem').className, ver: '',
+            special: progress.specialUnlocked(), left: progress.specialLeft('boss'), lv: Math.min(...[...progress.owned].map(id => progress.levels[id] || 1)), dm: gameState.darkMatter, mods: progress.modules.owned.length };"""
     st = g.js(LOOK)
+    ctx.check(not st['special'], '심사용 묶음: 누르기 전에는 스페셜맵도 잠김 (1-B를 깨야 열림)', str(st))
     ctx.check(st['review'] and not st['dev'] and not st['s4'] and not st['hard'] and not st['isolated'], '심사용 묶음: 누르기 전에는 플레이 묶음과 같음 (잠김 · 시험 기능 닫힘)', str(st))
     g.js(TAP5)
     g.wait(200)
     st = g.js(LOOK)
     ctx.check(st['s4'] and not st['s5'] and not st['s10'] and st['hard'] and st['hell'] and not st['nm'] and not st['isolated'] and st['exempt'] and not st['tune'] and not st['tab'],
               '심사용 1단계(아이콘 5번): 공개 구역 1~4의 모든 판 · 하드 · 헬만 열림 · 피로도 안 씀 — 공개 예정 구역 · 나이트메어 · 밸런스 탭은 그대로', str(st))
+    used = g.js("const r = progress.startSpecial('boss'); return [r.success, progress.specialLeft('boss'), progress.startSpecial('smash').success, progress.startTower().success];")
+    ctx.check(st['special'] and used == [True, st['left'], True, True] and st['lv'] < 14,
+              '심사용 1단계: 스페셜맵 세 작전(보스 러시 · 파괴 작전 · 탑)이 열리고 하루 횟수를 쓰지 않음 · 성장 값은 그대로 (D-176)', f'{st} {used}')
     g.js(TAP5)
     g.wait(200)
     st = g.js(LOOK)
+    ctx.check(st['lv'] >= 14 and st['dm'] >= 9999999 and st['mods'] >= 6,
+              '심사용 2단계: 가진 파츠 모두 최고 레벨 · 재화 · 전술 모듈 전부 (D-176)', str(st))
     ctx.check(st['s5'] and st['s10'] and st['nm'] and st['chars'] >= 10 and st['isolated'] and st['exempt'] and not st['tune'] and not st['tab'] and not st['dev'],
               '심사용 2단계(다시 5번): 공개 예정 구역 · 캐릭터 10명 · 나이트메어까지 열림 · 저장은 메모리에만 · 피로도 안 씀 · 밸런스 탭은 여전히 없음', str(st))
