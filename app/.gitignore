@@ -2,6 +2,7 @@
 node_modules/
 www/
 web/
+web_review/
 # 리그 조각 WebP 변환 캐시
 _webp_cache/
 gradle_build.log

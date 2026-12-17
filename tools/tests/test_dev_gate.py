@@ -88,5 +88,11 @@ def run(ctx):
     st = g.js(LOOK)
     ctx.check(st['lv'] >= 14 and st['dm'] >= 9999999 and st['mods'] >= 6,
               '심사용 2단계: 가진 파츠 모두 최고 레벨 · 재화 · 전술 모듈 전부 (D-176)', str(st))
-    ctx.check(st['s5'] and st['s10'] and st['nm'] and st['chars'] >= 10 and st['isolated'] and st['exempt'] and not st['tune'] and not st['tab'] and not st['dev'],
-              '심사용 2단계(다시 5번): 공개 예정 구역 · 캐릭터 10명 · 나이트메어까지 열림 · 저장은 메모리에만 · 피로도 안 씀 · 밸런스 탭은 여전히 없음', str(st))
+    ctx.check(not st['s5'] and not st['s10'] and not st['nm'] and st['chars'] == 4 and st['isolated'] and st['exempt'] and not st['tune'] and not st['tab'] and not st['dev'],
+              '심사용 2단계(다시 5번): 출시 범위만 — 캐릭터 4명 · 저장은 메모리에만 · 공개 예정 구역 · 나이트메어는 그대로 잠김 · 밸런스 탭 없음 (D-177)', str(st))
+    hid = g.js("""const C = await import('/js/engine_v2/contentSchedule_v2.js'); const { ROSTER, SLOTS, partsOfCharacter } = await import('/js/engine_v2/roster_v2.js');
+        const off = ROSTER.filter(c => !C.isCharacterReleased(c.id));
+        return { feat: C.isFeatureOn('traitTree') || C.isFeatureOn('nightmare'), z5: C.isZoneReleased(5), off: off.length,
+            parts: off.flatMap(c => SLOTS.flatMap(s => partsOfCharacter(c.id, s))).filter(p => p.id !== 'none' && progress.owned.has(p.id)).length };""")
+    ctx.check(not hid['feat'] and not hid['z5'] and hid['off'] == 6 and hid['parts'] == 0,
+              '심사용 2단계: 특성 트리 · 나이트메어 기능과 구역 5가 열리지 않고, 공개 예정 캐릭터 6명의 파츠도 주지 않음 (D-177)', str(hid))

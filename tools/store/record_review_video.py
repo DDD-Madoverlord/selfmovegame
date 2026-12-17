@@ -1,8 +1,7 @@
-# 등급 심사용 진행 영상을 로컬 게임에서 녹화한다 (D-175 · D-176).
+# 등급 심사용 진행 영상을 로컬 게임에서 녹화한다 (D-175 · D-176 · 12-17 D-177부터 심사 범위는 출시 범위인 구역 1~4).
 #   python tools/store/record_review_video.py --zones 1-4      구역 1~4 (스토리 인트로 · 꼭 담을 판 · 보스 판)
-#   python tools/store/record_review_video.py --zones 5-10     구역 5~10 (심사 모드 2단계)
 #   python tools/store/record_review_video.py --extras         난이도 · 스페셜맵 · 성장 창 · 상점 · 확률 정보
-#   python tools/store/record_review_video.py --merge          위 세 부분을 review_full.mp4 하나와 시간표 하나로 합침
+#   python tools/store/record_review_video.py --merge          위 두 부분을 review_launch.mp4 하나와 시간표 하나로 합침
 # 심사용 묶음과 같은 상태(시험 기능 닫힘 + 잠금 해제만 열림)로 띄워 찍는다. 결과는 <out>/review_<부분>.mp4 와 _timeline.md / .json.
 # 소리: 게임의 소리 출구(AudioContext)를 페이지 안에서 함께 녹음해 영상에 붙인다 (D-176). --no-audio 로 끔.
 import argparse
@@ -29,7 +28,7 @@ TAP5 = "const e = document.querySelector('.v2-brand__emblem'); for (let i = 0; i
 EXTRA = {1: ['1-6'], 3: ['3-3'], 4: ['4-8'], 5: ['5-7'], 6: ['6-4', '6-6'], 10: ['10-1']}
 EXTRA_CAP = {'1-6': 90, '5-7': 110, '6-4': 110, '6-6': 110, '10-1': 90}   # 그 밖의 판은 150초까지
 EXTRA_WANT = {'5-7': '자폭', '6-4': '마취', '6-6': '피의 폭발'}           # 이 글자가 화면에 뜬 것을 확인하면(40초 뒤부터) 그 판을 마침
-PARTS = ['z1-4', 'z5-10', 'extras']
+PARTS = ['z1-4', 'extras']   # 구역 5~10은 심사 범위 밖 (D-177 — 심사용 묶음에서 열리지 않음)
 # 게임 소리 함께 녹음: 소리 출구에 이어지는 선을 녹음용 출구에도 잇고, 1초마다 조각을 파이썬으로 넘김
 AUDIO_TAP = """(() => {
     if (!window.MediaRecorder || !window.AudioNode) return;
@@ -184,7 +183,9 @@ def zone_scenes(r, page, zones, cap, smoke):
         r.intro()
         r.mark('1-1 전투', '기본 장비 · 자동 진행')
         r.end_fight('1-1', 20 if smoke else 120)
-    review_mode(r, max(zones) > 4)
+    if max(zones) > 4:
+        raise SystemExit('구역 5~10은 심사 범위 밖이라 심사용 묶음에서 열리지 않습니다 (D-177)')
+    review_mode(r, False)
     for z in zones:
         if not (first and z == 1):
             # 휴대폰 화면 그대로: 스테이지 선택 창(지도)을 열고 그 구역 첫 판을 고른 뒤 ▶ STORY
@@ -229,7 +230,7 @@ def review_mode(r, second):
     r.wait(3)
     if second:
         r.js(TAP5)
-        r.mark('심사 모드 2단계', '다시 5번 — 구역 5~10 · 캐릭터 10명 · 파츠 · 나이트메어 · 특성 트리 해제')
+        r.mark('심사 모드 2단계', '다시 5번 — 캐릭터 4명 · 그 파츠 모두 최고 성장 (저장 안 됨)')
         r.wait(3)
 
 
@@ -237,7 +238,7 @@ def extra_scenes(r, page, smoke):
     """본편 밖의 것: 캐릭터 선택 · 난이도 · 스페셜맵 세 가지 · 성장 창 · 방치 보상 · 계정 · 연구소 · 상점 · 확률 정보"""
     review_mode(r, True)
     r.js("window.madOverlordGameV2.switchScreen('select');")
-    r.mark('캐릭터 선택', '캐릭터 10명')
+    r.mark('캐릭터 선택', '캐릭터 4명')
     r.wait(4)
     page.mouse.move(VIEW[0] // 2, VIEW[1] // 2)
     page.mouse.wheel(0, 500)
@@ -245,7 +246,7 @@ def extra_scenes(r, page, smoke):
     r.to_menu()
     # 난이도: 같은 판에 적 수치와 엘리트 효과가 붙음
     r.equip('chimera_a', 14, 'legendary', top=True)
-    for diff, sid, name in [('hard', '1-5', '하드'), ('hell', '2-5', '헬'), ('nightmare', '3-5', '나이트메어')]:
+    for diff, sid, name in [('hard', '1-5', '하드'), ('hell', '2-5', '헬')]:
         r.js(f"window.madOverlordGameV2.menuController.selectDifficulty('{diff}');")
         if r.js('return progress.difficulty;') != diff:
             raise RuntimeError(f'난이도 {diff}를 고르지 못함')
@@ -276,7 +277,7 @@ def extra_scenes(r, page, smoke):
     # 성장 창의 탭들
     r.js("const { openGrowthPanel } = await import('/js/ui_v2/growthUi_v2.js'); openGrowthPanel('coop');")
     page.wait_for_selector('.v2-growth__tabs', timeout=10000)
-    for tab, name, note in [('coop', '협력 출격', '자신의 다른 캐릭터를 부르는 1인 기능'), ('modules', '전술 모듈', ''), ('traits', '특성 트리', ''),
+    for tab, name, note in [('coop', '협력 출격', '자신의 다른 캐릭터를 부르는 1인 기능'), ('modules', '전술 모듈', ''),
                             ('dispatch', '파견', '3시간 뒤 보상'), ('research', '계정 연구', ''), ('skins', '외형', ''), ('pets', '펫', '')]:
         b = page.locator(f'.v2-growth__tabs [data-tab="{tab}"]')
         if not (b.count() and b.first.is_enabled()):
@@ -418,7 +419,7 @@ def run(out, part, zones, cap, smoke, audio=True):
 
 
 def merge(out):
-    """세 부분을 다시 인코딩 없이 이어 붙이고, 시간표도 앞 부분 길이만큼 밀어 하나로"""
+    """두 부분을 다시 인코딩 없이 이어 붙이고, 시간표도 앞 부분 길이만큼 밀어 하나로"""
     ff = shutil.which('ffmpeg')
     files = [out / f'review_{p}.mp4' for p in PARTS]
     missing = [f.name for f in files if not f.exists()]
@@ -426,17 +427,17 @@ def merge(out):
         raise SystemExit('먼저 찍어야 하는 부분: ' + ', '.join(missing))
     lst = out / '_concat.txt'
     lst.write_text(''.join(f"file '{f.as_posix()}'\n" for f in files), encoding='utf-8')
-    full = out / 'review_full.mp4'
+    full = out / 'review_launch.mp4'
     subprocess.run([ff, '-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', str(lst), '-c', 'copy', '-movflags', '+faststart', str(full)], check=True)
     lst.unlink()
     marks, offset = [], 0.0
-    names = {'z1-4': '1부 · 구역 1~4', 'z5-10': '2부 · 구역 5~10', 'extras': '3부 · 추가 모드와 메뉴'}
+    names = {'z1-4': '1부 · 구역 1~4', 'extras': '2부 · 추가 모드와 메뉴'}
     for p, f in zip(PARTS, files):
         marks.append((offset, f'【{names[p]}】', f'`{f.name}`와 같은 내용'))
         for m in json.loads((out / f'review_{p}_timeline.json').read_text(encoding='utf-8')):
             marks.append((offset + m['t'], m['title'], m['note']))
         offset += duration(f)
-    write_timeline(out, 'full', full, marks, '전체 (구역 1~10 + 추가 모드)', True)
+    write_timeline(out, 'launch', full, marks, '출시 범위 (구역 1~4 + 추가 모드)', True)
     print('합친 영상:', full, fmt(duration(full)))
 
 
@@ -445,7 +446,7 @@ if __name__ == '__main__':
     ap.add_argument('--out', default=str(HERE / '_out' / 'review'))
     ap.add_argument('--zones', default='1-4')
     ap.add_argument('--extras', action='store_true', help='난이도 · 스페셜맵 · 성장 창 · 상점 · 확률 정보 부분')
-    ap.add_argument('--merge', action='store_true', help='찍어 둔 세 부분을 영상 하나와 시간표 하나로 합침')
+    ap.add_argument('--merge', action='store_true', help='찍어 둔 두 부분을 영상 하나와 시간표 하나로 합침')
     ap.add_argument('--cap', type=int, default=320, help='보스 판 하나를 찍는 최대 초')
     ap.add_argument('--smoke', action='store_true', help='짧게 (동작 확인용)')
     ap.add_argument('--no-audio', action='store_true', help='소리를 함께 녹음하지 않음')

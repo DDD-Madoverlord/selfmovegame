@@ -31,8 +31,8 @@ import { track } from './analytics_v2.js';
 import { gradeOf, TIER_UNLOCK, UP_EXP, LEG, GRADE_TRAIT } from './growth_v2.js';
 import { isDropOnly, dropGroupOf } from './sets_v2.js';
 import { allStagesUnlocked, isUnlockedNormally, GROUP_FIRST } from './stages_v2.js';
-import { revealAllTemp } from './contentSchedule_v2.js';
-import { unlockCheatAllowed } from './devGate_v2.js';
+import { revealAllTemp, isCharacterReleased } from './contentSchedule_v2.js';
+import { unlockCheatAllowed, reviewBuild } from './devGate_v2.js';
 import { roleOfArm, roleMods, armorOf } from './role_v2.js';
 import { liveTune } from './liveTune_v2.js';
 import * as saveStore from './saveStore_v2.js';
@@ -276,14 +276,18 @@ class Progress {
     }
 
     /** 시험용 전체 해제 2단계 (메뉴 왼쪽 위 아이콘 5번 → 다시 5번, menu_v2.js): 저장을 메모리 사본으로 돌린 뒤
-     *  캐릭터 전부·파츠 전부를 가짐. 이 뒤의 진행은 실제 저장에 안 남고, 게임을 다시 켜면 원래 저장 */
+     *  캐릭터 전부·파츠 전부를 가짐. 이 뒤의 진행은 실제 저장에 안 남고, 게임을 다시 켜면 원래 저장.
+     *  심사용 묶음에서는 출시 범위만: 공개된 캐릭터와 그 파츠만 가지고, 숨긴 구역 · 캐릭터 · 기능은 열지 않음 (D-177) */
     unlockEverythingTemp() {
         if (this.everythingUnlocked || !unlockCheatAllowed()) return false;   // 플레이 묶음 · 공개 웹판에서는 안 열림 (devGate_v2.js)
         saveStore.isolateSaveInMemory();
         this.everythingUnlocked = true;
-        revealAllTemp();   // 숨김 그룹(구역 7~10·캐릭터 4명)도 이번 실행 동안만 공개 (D-119)
-        ROSTER.forEach(c => { if (!this.unlockedChars.includes(c.id)) this.unlockedChars.push(c.id); });
-        SLOTS.forEach(slot => (PARTS_DB[slot] || []).forEach(p => { if (p.id !== 'none') this.owned.add(p.id); }));
+        const scoped = reviewBuild();   // 심사용 묶음: 출시 범위(구역 1~4 · 공개된 캐릭터)만 (D-177)
+        if (!scoped) revealAllTemp();   // 숨김 그룹(구역 7~10·캐릭터 4명)도 이번 실행 동안만 공개 (D-119)
+        const chars = ROSTER.filter(c => !scoped || isCharacterReleased(c.id));
+        chars.forEach(c => { if (!this.unlockedChars.includes(c.id)) this.unlockedChars.push(c.id); });
+        if (scoped) chars.forEach(c => SLOTS.forEach(slot => partsOfCharacter(c.id, slot).forEach(p => { if (p.id !== 'none') this.owned.add(p.id); })));
+        else SLOTS.forEach(slot => (PARTS_DB[slot] || []).forEach(p => { if (p.id !== 'none') this.owned.add(p.id); }));
         this.save();
         gameState.notify();
         return true;

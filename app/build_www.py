@@ -37,6 +37,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 OUT = os.path.join(HERE, 'www')
 WEB_OUT = os.path.join(HERE, 'web')
+WEB_REVIEW_OUT = os.path.join(HERE, 'web_review')   # 심사용 웹판 (--web --review) — 공개 주소에 올리지 않음
 WEBP_CACHE = os.path.join(HERE, '_webp_cache')
 REMOTE_OUT = os.path.join(HERE, 'remote')   # 앱 밖에 둘 파일 (서버에 경로 그대로 올림)
 WEBP_WORKERS = min(8, os.cpu_count() or 1)
@@ -319,7 +320,8 @@ def done(st, path, dst, far):
 
 def main():
     web = '--web' in sys.argv
-    out = WEB_OUT if web else OUT
+    review = '--review' in sys.argv   # 등급 심사용 (D-175 · 웹판은 D-177): 공개 웹판 폴더와 섞이지 않게 따로 둠
+    out = (WEB_REVIEW_OUT if review else WEB_OUT) if web else OUT
     # 소리 묶음 견주기(sfx_new/)는 시험 기능이 열리는 빌드에서만 고를 수 있음 (D-174, js/engine_v2/devGate_v2.js) — 플레이판 · 공개 웹판에는 넣지 않음
     play = not web and '--feed' in sys.argv and sys.argv[sys.argv.index('--feed') + 1] == ''
     if play or (web and '--dev-tools' not in sys.argv):
@@ -334,7 +336,7 @@ def main():
     head = web_head() if web else APP_HEAD
     if web and '--dev-tools' in sys.argv:   # 팀만 보는 웹판: 시험 모드 · 밸런스 패널을 엶 (js/engine_v2/devGate_v2.js). 공개 웹판 · 플레이판에는 넣지 않음
         head += '<script>window.madOverlordDevTools = true;</script>'
-    if not web and '--review' in sys.argv:   # 등급 심사용 묶음: 잠금 해제(메뉴 아이콘 5번)만 엶 (js/engine_v2/devGate_v2.js reviewBuild, D-175). 플레이판에는 넣지 않음
+    if review:   # 등급 심사용 묶음: 잠금 해제(메뉴 아이콘 5번)만 엶 (js/engine_v2/devGate_v2.js reviewBuild, D-175). 플레이판 · 공개 웹판에는 넣지 않음
         head += '<script>window.madOverlordReview = true;</script>'
     feed = None if web else update_feed()
     if feed:   # 업데이트 정보 주소 (appUpdate_v2.js가 GitHub 대신 읽음)
@@ -365,7 +367,7 @@ def main():
     print(f'다시 압축: {st["converted"]}개 줄임, {st["conv_before"] / 1048576:.1f} → {st["conv_after"] / 1048576:.1f} MB'
           f' · 캐시 적중 {st["hits"]}개' + (' · --no-webp (다시 압축 안 함)' if not webp else ''))
     if web:
-        print('배포 명령(저장소 루트에서): npx wrangler pages deploy app/web --project-name <이름>')
+        print('심사용 웹판 — 공개 주소에 올리지 말 것 (잠금 해제 기능이 들어 있음)' if review else '배포 명령(저장소 루트에서): npx wrangler pages deploy app/web --project-name <이름>')
 
 
 if __name__ == '__main__':
