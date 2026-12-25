@@ -1,0 +1,35 @@
+{
+  "name": "mad-overlord-server",
+  "private": true,
+  "description": "매드 오버로드 Cloudflare Workers + D1 서버 (D-161)",
+  "scripts": {
+    "login": "wrangler login",
+    "db:create": "wrangler d1 create mad-overlord-dev",
+    "db:local": "wrangler d1 migrations apply mad-overlord-dev --local",
+    "db:remote": "wrangler d1 migrations apply mad-overlord-dev --remote",
+    "db:prod": "wrangler d1 migrations apply mad-overlord-prod --remote --env prod",
+    "db:tables:local": "wrangler d1 execute mad-overlord-dev --local --command \"SELECT name FROM sqlite_master WHERE type IN ('table','view') ORDER BY name\"",
+    "db:tables:remote": "wrangler d1 execute mad-overlord-dev --remote --command \"SELECT name FROM sqlite_master WHERE type IN ('table','view') ORDER BY name\"",
+    "test:schema": "python -I tests/test_schema.py migrations",
+    "test:writes": "python -I tests/estimate_writes.py migrations",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "deploy:prod": "wrangler deploy --env prod",
+    "dev:admin": "wrangler dev -c wrangler.admin.jsonc --env= --port 8788",
+    "deploy:all": "node tools/deploy_dev.mjs",
+    "deploy:admin": "wrangler deploy -c wrangler.admin.jsonc --env=",
+    "deploy:admin:prod": "wrangler deploy -c wrangler.admin.jsonc --env prod",
+    "admin:add": "node tools/admin_add.mjs",
+    "test": "node tests/worker/test_step1.mjs && node tests/worker/test_step2.mjs && node tests/worker/test_step3.mjs && node tests/worker/test_step4.mjs && node tests/worker/test_step5.mjs && node tests/worker/test_step6.mjs && node tests/worker/test_step7.mjs && node tests/worker/test_step8.mjs && node tests/worker/test_step9.mjs && node tests/worker/test_audit.mjs",
+    "test:browser": "python tests/browser_cloud.py && python tests/browser_help.py && python tests/browser_admin.py",
+    "test:rules": "node ../tools/tests/node/test_rules.mjs",
+    "gamedata": "node ../tools/data/export_game_data.mjs",
+    "gamedata:check": "node ../tools/data/export_game_data.mjs --check",
+    "fixtures": "node tests/fixtures/make_saves.mjs",
+    "try": "node tools/try_api.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.172.1"
+  },
+  "type": "module"
+}

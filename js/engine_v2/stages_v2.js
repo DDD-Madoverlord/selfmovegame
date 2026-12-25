@@ -119,7 +119,7 @@ export const CHAPTER1 = {
             base: { mid: 5600, final: 10000 }, reward: { kill: 21, mid: 1250, final: 3500 }
         },
         {
-            id: '1-B', timeLimit: 240, starTime: 155, name: '통제 불능', desc: '거대 승강기 앞. 도용된 AI 병기 "WMD-알파"와 천장 해치의 궤도 폭격이 기다린다.', boss: true,
+            id: '1-B', timeLimit: 240, starTime: 155, name: '통제 불능', desc: '거대 승강기 앞. 도용된 AI 병기 "WMD-알파"와 천장 해치의 궤도 폭격이 기다린다.',
             distance: 1000, midAt: 450, finalAt: 900,
             enemy: { hp: 2.3, dps: 1.85, spawn: 2.0, max: 8, mix: { conscript: 3, riot: 1, taser: 1, rocket: 1, empdrone: 1, hound: 2, flamer: 1 } }, elite: 0.12,
             base: { mid: 5600, final: 12500 }, reward: { kill: 22, mid: 1300, final: 4500 },
@@ -207,7 +207,7 @@ export const CHAPTER2 = {
             base: { mid: 8200, final: 15000 }, reward: { kill: 33, mid: 1850, final: 5300 }
         },
         {
-            id: '2-B', timeLimit: 257, starTime: 162, name: '짓밟힌 오만', desc: '메인 시추 코어 앞. 환경 파괴 메카 "기간틱 테라포머"와 크레인의 컨테이너 투하가 기다린다.', boss: true,
+            id: '2-B', timeLimit: 257, starTime: 162, name: '짓밟힌 오만', desc: '메인 시추 코어 앞. 환경 파괴 메카 "기간틱 테라포머"와 크레인의 컨테이너 투하가 기다린다.',
             distance: 1050, midAt: 470, finalAt: 950,
             enemy: { hp: 3.4, dps: 2.4, spawn: 2.0, max: 8, mix: { merc: 3, dozer: 1, harpoon: 1, sawdrone: 1, acidmech: 1, sonictower: 0.5, spiderwalker: 0.8 } }, elite: 0.12,
             base: { mid: 8000, final: 15000 }, reward: { kill: 34, mid: 2000, final: 6500 },
@@ -468,7 +468,7 @@ export const CHAPTER5 = {
             base: { mid: 10300, final: 18400 }, reward: { kill: 71, mid: 3750, final: 10400 }
         },
         {
-            id: '5-B', timeLimit: 265, starTime: 180, name: '심해의 묘비', desc: '중앙 통제 시추선 앞. 사령관 아이언클래드와 끓어오르는 해저 화산이 기다린다.', boss: true,
+            id: '5-B', timeLimit: 265, starTime: 180, name: '심해의 묘비', desc: '중앙 통제 시추선 앞. 사령관 아이언클래드와 끓어오르는 해저 화산이 기다린다.',
             distance: 1050, midAt: 470, finalAt: 950,
             enemy: { hp: 4.3, dps: 2.82, spawn: 2.0, max: 9, mix: { marine: 3, hatchshield: 1, netgunner: 1, mineman: 1, sonardrone: 1, toxicdiver: 1 } }, elite: 0.12,
             base: { mid: 9800, final: 16200 }, reward: { kill: 76, mid: 4000, final: 12000 },
@@ -556,7 +556,7 @@ export const CHAPTER6 = {
         },
         {
             // 시간 270 → 300: 보스가 최종 거점 뒤에 나오게 바뀐 뒤(11-05 피드백 17) 성장 끝 레이저도 보스 체력을 남기고 시간 초과 (11-05 측정)
-            id: '6-B', timeLimit: 300, starTime: 185, name: '무너진 영생', desc: '빈민의 피로 박동하는 "탐욕의 심장". 끌려가는 실험체를 막고 심장을 산산조각 내라.', boss: true,
+            id: '6-B', timeLimit: 300, starTime: 185, name: '무너진 영생', desc: '빈민의 피로 박동하는 "탐욕의 심장". 끌려가는 실험체를 막고 심장을 산산조각 내라.',
             distance: 1050, midAt: 470, finalAt: 950,
             enemy: { hp: 4.6, dps: 2.92, spawn: 2.0, max: 9, mix: { orderly: 3, maidenshield: 1, holywater: 1, anesthetist: 1, bloodbagdrone: 1, bloated: 1 } }, elite: 0.12,
             base: { mid: 10000, final: 16800 }, reward: { kill: 86, mid: 4500, final: 13500 },
@@ -644,7 +644,7 @@ export const CHAPTER7 = {
             base: { mid: 12100, final: 21400 }, reward: { kill: 91, mid: 4850, final: 13200 }
         },
         {
-            id: '7-B', timeLimit: 270, starTime: 188, name: '끊어지지 않는 실', desc: '전방 사령탑 앞, 고아원을 부순 다족 보행 공성포 "베헤모스". 조명탄이 뜨면 재빨리 부숴라.', boss: true,
+            id: '7-B', timeLimit: 270, starTime: 188, name: '끊어지지 않는 실', desc: '전방 사령탑 앞, 고아원을 부순 다족 보행 공성포 "베헤모스". 조명탄이 뜨면 재빨리 부숴라.',
             distance: 1050, midAt: 470, finalAt: 950,
             enemy: { hp: 5.3, dps: 3.27, spawn: 2.0, max: 9, mix: { trench: 3, wireshield: 1, grenadier: 1, gassoldier: 1, officer: 0.6, sapper: 1 } }, elite: 0.12,
             base: { mid: 11600, final: 19000 }, reward: { kill: 96, mid: 5100, final: 15000 },
@@ -731,7 +731,7 @@ export const CHAPTER8 = {
             base: { mid: 13700, final: 24000 }, reward: { kill: 103, mid: 5450, final: 15000 }
         },
         {
-            id: '8-B', timeLimit: 272, starTime: 190, name: '심장이 얼어붙는 온도', desc: '메인 제단 앞, 화룡의 갑옷을 입은 블라디미르 국왕. 탐욕의 제단이 솟으면 모두 부숴라.', boss: true,
+            id: '8-B', timeLimit: 272, starTime: 190, name: '심장이 얼어붙는 온도', desc: '메인 제단 앞, 화룡의 갑옷을 입은 블라디미르 국왕. 탐욕의 제단이 솟으면 모두 부숴라.',
             distance: 1050, midAt: 470, finalAt: 950,
             enemy: { hp: 6.0, dps: 3.62, spawn: 2.0, max: 9, mix: { torch: 3, furnaceshield: 1, oilthrower: 1, hunter: 1, heatshaman: 0.5, steambomber: 1 } }, elite: 0.12,
             base: { mid: 13200, final: 21600 }, reward: { kill: 108, mid: 5700, final: 17000 },
@@ -819,7 +819,7 @@ export const CHAPTER9 = {
             base: { mid: 15300, final: 26600 }, reward: { kill: 115, mid: 6050, final: 16800 }
         },
         {
-            id: '9-B', timeLimit: 274, starTime: 192, name: '설계 변경', desc: '이동식 요새 "탐욕의 파노프티콘". 폐자재 더미가 쌓이면 15초 안에 모두 부숴라.', boss: true,
+            id: '9-B', timeLimit: 274, starTime: 192, name: '설계 변경', desc: '이동식 요새 "탐욕의 파노프티콘". 폐자재 더미가 쌓이면 15초 안에 모두 부숴라.',
             distance: 1050, midAt: 470, finalAt: 950,
             enemy: { hp: 6.7, dps: 3.97, spawn: 2.0, max: 9, mix: { thug: 3, concretedrone: 1, cementsprayer: 1, rivetsniper: 1, dynamite: 1, safetywarden: 0.6 } }, elite: 0.12,
             base: { mid: 14800, final: 24200 }, reward: { kill: 120, mid: 6300, final: 19000 },
@@ -906,7 +906,7 @@ export const CHAPTER10 = {
             base: { mid: 16900, final: 29200 }, reward: { kill: 127, mid: 6650, final: 18600 }
         },
         {
-            id: '10-B', timeLimit: 276, starTime: 194, name: '빼앗긴 목소리', desc: '메인 기계 코어 "마더 보이스". 세뇌 증폭 안테나가 솟으면 10초 안에 모두 부숴라.', boss: true,
+            id: '10-B', timeLimit: 276, starTime: 194, name: '빼앗긴 목소리', desc: '메인 기계 코어 "마더 보이스". 세뇌 증폭 안테나가 솟으면 10초 안에 모두 부숴라.',
             distance: 1050, midAt: 470, finalAt: 950,
             enemy: { hp: 7.4, dps: 4.32, spawn: 2.0, max: 9, mix: { citizen: 3, sonicshield: 1, speakerdrone: 1, lasersniper: 1, woofermech: 0.6, thug: 1 } }, elite: 0.12,
             base: { mid: 16400, final: 26800 }, reward: { kill: 132, mid: 6900, final: 21000 },

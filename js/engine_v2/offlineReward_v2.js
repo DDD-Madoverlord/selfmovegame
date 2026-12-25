@@ -3,6 +3,7 @@ import { gameState } from '../engine/state.js';
 import { STAGES } from './stages_v2.js';
 import { track } from './analytics_v2.js';
 import { gameNow } from './clock_v2.js';
+import { cloudHooks } from './cloudHooks_v2.js';
 
 export const OFFLINE_MIN_MS = 10 * 60 * 1000;
 export const OFFLINE_HOUR_MS = 3600000;
@@ -148,7 +149,16 @@ export const OfflineMethods = {
                 if (!ad.success) return { success: false, reason: ad.reason || (ad.status === 'cancelled' ? '광고를 취소했습니다' : '광고를 완료하지 못했습니다') };
             }
             if (this.offline.pool !== p || this.offline.lastClaimId === p.id) return { success: false, reason: '보상 상태가 바뀌었습니다' };
-            const multiplier = double ? 2 : 1, grantedDm = offlineDm(p) * multiplier;
+            const multiplier = double ? 2 : 1;
+            let grantedDm = offlineDm(p) * multiplier;
+            // 연동 계정: 서버가 서버 시각 · 서버 판 기록으로 다시 잰 값 (cloudRewards_v2.js, D-182). 못 닿으면 받지 않음 (묶음은 그대로)
+            if (cloudHooks.on?.()) {
+                let server;
+                try { server = await cloudHooks.offlineClaim(p, double); }
+                catch (e) { return { success: false, reason: e.code === 'NETWORK' || e.code === 'BAD_RESPONSE' ? '서버에 연결하지 못했어요. 잠시 뒤 다시 받아 주세요' : e.message || '서버에서 받지 못했어요' }; }
+                if (server) grantedDm = server.dm;
+                if (this.offline.pool !== p || this.offline.lastClaimId === p.id) return { success: false, reason: '보상 상태가 바뀌었습니다' };
+            }
             const claimMethod = double ? ad.mode === 'entitlement' ? 'ad_free' : 'ad' : 'base';
             gameState.darkMatter += grantedDm;
             this.offline.pool = null;

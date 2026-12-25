@@ -32,7 +32,7 @@ export function commerceDialog(className, label) {
         if (e.key === 'Escape') {
             e.preventDefault(); e.stopImmediatePropagation(); close();
         } else if (e.key === 'Tab') {
-            const items = [...panel.querySelectorAll('button:not(:disabled), select, [tabindex="0"]')].filter(el => el.offsetParent !== null);
+            const items = [...panel.querySelectorAll('button:not(:disabled), select, input, textarea, [tabindex="0"]')].filter(el => el.offsetParent !== null);
             const index = items.indexOf(document.activeElement);
             if (index < 0 || (e.shiftKey ? index === 0 : index === items.length - 1)) {
                 e.preventDefault(); items[e.shiftKey ? items.length - 1 : 0]?.focus();

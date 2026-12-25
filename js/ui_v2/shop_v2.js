@@ -6,6 +6,8 @@ import { isMockCommerce, commerceEnvironment } from '../engine_v2/commerceDev_v2
 import { track } from '../engine_v2/analytics_v2.js';
 import { commerceDialog } from './probInfo_v2.js';
 import { currencyChipsHtml } from './currencyBar_v2.js';
+import { cloudHooks } from '../engine_v2/cloudHooks_v2.js';
+import { openPurchases } from './helpDesk_v2.js';
 
 export function openShop(entry = 'menu', onChange = () => {}) {
     if (document.querySelector('.v2-shop')) return;
@@ -16,25 +18,29 @@ export function openShop(entry = 'menu', onChange = () => {}) {
         <p data-mode></p><div data-products></div><section data-confirm hidden></section>
         <p data-result role="status" aria-live="polite"></p><div class="v2-commerce__actions">
         <button class="v2-btn" data-act="claim">오늘 패스 받기</button>
-        <button class="v2-btn v2-btn--ghost" data-act="restore">구매 복원</button></div>
+        <button class="v2-btn v2-btn--ghost" data-act="restore">구매 복원</button>
+        <button class="v2-btn v2-btn--ghost" data-act="purchases" hidden>구매 내역 · 환불 요청</button></div>
         <p class="v2-shop__probnote">확률 정보는 <b>설정 › 정보</b>에서 볼 수 있습니다.</p>
         ${isMockCommerce() ? '<label>시험 구매 결과 <select data-mock><option value="success">성공</option><option value="cancelled">취소</option><option value="failed">실패</option><option value="pending">대기</option></select></label><button class="v2-btn v2-btn--ghost" data-act="complete" hidden>대기 주문 성공 통지</button>' : ''}`;
     const render = () => {
         if (!dialog.overlay.isConnected) return;
-        dialog.panel.querySelector('[data-mode]').textContent = isMockCommerce()
+        const server = cloudHooks.commerce?.() || null;   // 연동 계정: 서버 권한 (D-183)
+        dialog.panel.querySelector('[data-mode]').textContent = server?.mode === 'test' ? '시험 구매 (개발 서버) — 실제 청구 없음. 구매 · 패스 기록은 이 계정에 저장됩니다.'
+            : isMockCommerce()
             ? '시험 구매 — 실제 청구 없음. 메모리에서만 시험하며 새로고침하면 시험분은 사라집니다. 시험 중 백업 내보내기 불가.' : '결제 준비 중 · 실제 결제와 광고는 아직 연결되지 않았습니다.';
         dialog.panel.querySelector('[data-products]').innerHTML = PRODUCTS.map(p => {
             const reason = progress.commerceProductState(p.id);
             return `<article class="v2-shop__product"><div><h3>${p.name} · ${p.priceKRW.toLocaleString('ko-KR')}원</h3><p>${p.desc}</p></div>
                 <button class="v2-btn" data-buy="${p.id}" ${reason || busy ? 'disabled' : ''}>${reason || '구매'}</button></article>`;
         }).join('');
-        const pass = progress.commerce.weeklyPass;
+        const pass = progress.passView();
         const claim = dialog.panel.querySelector('[data-act="claim"]');
         claim.disabled = busy || !progress.canClaimPass();
         claim.textContent = !pass ? '패스 미보유' : !progress.activePass() ? '패스 기간 종료'
             : pass.claimCount >= 7 ? '7회 모두 받음' : progress.canClaimPass() ? `오늘 받기 · ${pass.claimCount}/7회` : `오늘 받음 · ${pass.claimCount}/7회`;
         claim.title = pass ? `만료: ${new Date(pass.expiresAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })} 한국시간` : '';
-        dialog.panel.querySelector('[data-act="restore"]').disabled = busy || !isMockCommerce();
+        dialog.panel.querySelector('[data-act="restore"]').disabled = busy || !(isMockCommerce() || server);
+        dialog.panel.querySelector('[data-act="purchases"]').hidden = !server;   // 연동 계정만 (서버의 결제 기록, D-185)
         dialog.panel.querySelector('[data-result]').textContent = message;
         dialog.panel.querySelector('[data-products]').hidden = !!confirming;
         dialog.panel.querySelector('[data-confirm]').hidden = !confirming;
@@ -57,10 +63,12 @@ export function openShop(entry = 'menu', onChange = () => {}) {
                 <p>시험 구매 — 실제 청구 없음</p><button class="v2-btn" data-act="purchase">구매 확정</button> <button class="v2-btn v2-btn--ghost" data-act="back">돌아가기</button>`;
             render(); box.querySelector('[data-act="back"]').focus();
         } else if (btn.dataset.act === 'close') dialog.close();
+        else if (btn.dataset.act === 'purchases') openPurchases();
         else if (btn.dataset.act === 'back' && !busy) { confirming = null; render(); }
         else if (btn.dataset.act === 'purchase') run(async () => {
             btn.disabled = true;
-            setMockResult('purchase', dialog.panel.querySelector('[data-mock]').value);
+            const mock = dialog.panel.querySelector('[data-mock]');
+            if (mock) setMockResult('purchase', mock.value);
             const result = await progress.purchaseProduct(confirming.id);
             confirming = null;
             pendingOrder = result.status === 'pending' ? result.orderId : null;
@@ -69,7 +77,7 @@ export function openShop(entry = 'menu', onChange = () => {}) {
         });
         else if (btn.dataset.act === 'claim') run(async () => {
             const hadPet = progress.ownsPet('clockwork_keeper');
-            const r = progress.claimPass(); message = r.success ? `1,500 DM·조각 3개 받음 (${r.claimCount}/7회)`
+            const r = await progress.claimPass(); message = r.success ? `1,500 DM·조각 3개 받음 (${r.claimCount}/7회)`
                 + (r.claimCount === 7 ? hadPet ? ' · 펫 중복 조각 1개' : progress.ownsPet('clockwork_keeper') ? ' · 태엽 묘지기 획득' : ' · 펫 공개 후 지급' : '') : r.reason;
         });
         else if (btn.dataset.act === 'restore') run(async () => {

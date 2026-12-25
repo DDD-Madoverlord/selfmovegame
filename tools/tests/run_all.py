@@ -3,6 +3,8 @@ v2 브라우저 자동 검사 한 번에 실행
 
   python tools/tests/run_all.py            # 전부
   python tools/tests/run_all.py battle     # 이름에 'battle'이 들어간 검사만
+  python tools/tests/run_all.py shop title # 여러 개 — 하나라도 들어간 검사
+  python tools/tests/run_all.py -v         # 항목별 PASS 줄까지 전부 (기본은 검사마다 진행 한 줄 + 실패 내용)
 
 필요: Python playwright (설치된 Chrome 사용). 서버는 검사가 직접 띄운다.
 결과: 항목마다 PASS/FAIL, 실패가 있으면 종료 코드 1. 스크린샷은 tools/tests/_out/
@@ -22,16 +24,17 @@ NAMES = ['test_debuff_marks', 'test_battle_readability', 'test_menu_lab', 'test_
 
 
 def main():
-    only = sys.argv[1] if len(sys.argv) > 1 else ''
+    only = [a for a in sys.argv[1:] if not a.startswith('-')]   # 여러 개면 하나라도 들어간 검사
     mods = []
     for n in NAMES:
-        if only and only not in n:
+        if only and not any(o in n for o in only):
             continue
         if not os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), f'{n}.py')):
             continue
         mods.append(importlib.import_module(n))
     npass, nfail, lines = run_tests(mods)
-    print('\n'.join(lines))
+    if '-v' in sys.argv or '--verbose' in sys.argv:   # 항목별 PASS 줄 전부 (기본은 진행 줄 + 실패만)
+        print('\n'.join(lines))
     print(f'\n== 통과 {npass} / 실패 {nfail} ==')
     sys.exit(1 if nfail else 0)
 

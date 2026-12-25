@@ -6,12 +6,14 @@
    화면(js/ui_v2/account_v2.js)은 아래 auth의 함수 네 개만 부른다:
      linkGoogle() → { status: 'linked' | 'conflict' | 'error', email?, server?, reason? }
      chooseRecord('device' | 'server') → { status: 'linked' }
-     signOut() · deleteAccount()
-   ★ 실제 구글 로그인·Supabase 연결은 Trello 12번 담당 팀원 몫 — 이 파일의 provider만 바꿔 끼우면 화면은 안 고침
-     (웹 signInWithOAuth, 앱은 기기 구글 로그인 → signInWithIdToken, D-106 추천). 지금은 '준비 중' 응답.
+     signOut({ force }) → { status: 'guest' | 'unsynced' | 'error' } · deleteAccount()
+     로그아웃하면 이 기기의 진행 사본도 지움(서버 기록은 그대로, D-184). 못 올린 변화가 있으면 'unsynced' — 한 번 더 확인받고 force로
+   ★ 서버 연결은 authProvider_v2.js(Cloudflare, D-161 · D-179)가 setAuthProvider로 끼움 — 서버를 켠 환경에서만
+     (api_v2.js: 개발 환경 ?server=… · 운영은 빌드가 넣는 주소). 서버가 꺼져 있으면 지금처럼 '준비 중' 응답.
+     서버 공급자의 결과에는 serverApplied(연동 보상은 서버가 이미 지급 — 화면이 DM을 더하지 않음) · afterLinked(다시 시작)가 붙는다.
    로컬 시험: ?mockAuth=linked | conflict | error-net | error-cancel | error-server (localhost만) — 화면 흐름 검사용 가짜 결과
 
-   저장 (mo_v2_account): { status: 'guest' | 'linked', email, linkedAt, rewardClaimed, promptShown }
+   저장 (mo_v2_account): { status: 'guest' | 'linked', email, linkedAt, rewardClaimed, promptShown, lost? } — lost = 로그인이 저절로 풀림
    ========================================================================== */
 
 import * as saveStore from './saveStore_v2.js';
@@ -80,31 +82,54 @@ export const auth = {
         if (!provider) return { status: 'error', reason: 'not_ready' };
         try {
             const r = await provider.linkGoogle();
-            return r.status === 'linked' ? this._linked(r.email) : r;
+            return r.status === 'linked' ? this._linked(r.email, r) : r;
         } catch (e) {
             return { status: 'error', reason: 'server' };
         }
     },
     async chooseRecord(side) {
-        if (provider && !mockMode()) await provider.chooseRecord(side);
+        if (provider && !mockMode()) {
+            let r;
+            try { r = await provider.chooseRecord(side); } catch (e) { return { status: 'error', reason: 'server' }; }
+            if (r && r.status === 'linked') return this._linked(r.email, r);
+            if (r && r.status === 'error') return r;
+        }
         return this._linked(account.email || 'player****@gmail.com');
     },
-    async signOut() {
-        if (provider && !mockMode()) await provider.signOut();
+    async signOut(opts = {}) {
+        let r = null;
+        if (provider && !mockMode()) {
+            try { r = await provider.signOut(opts); } catch (e) { return { status: 'error', reason: 'server' }; }
+            if (r.status !== 'guest') return r;   // 못 올린 변화가 있음 · 시험 중 → 연동된 채
+        }
         account = { ...empty(), promptShown: true, rewardClaimed: account.rewardClaimed };
         write();
-        return { status: 'guest' };
+        r?.afterSignedOut?.();   // 비운 기기로 다시 시작
+        return { status: 'guest', restarting: !!r?.afterSignedOut };
     },
     async deleteAccount() {
-        if (provider && !mockMode()) await provider.deleteAccount();
+        if (provider && !mockMode()) {
+            let r;
+            try { r = await provider.deleteAccount(); } catch (e) { return { status: 'error', reason: 'server' }; }
+            if (r && r.status === 'error') return r;   // 서버에서 못 지웠으면 이 기기도 그대로 (연동된 채)
+        }
         account = { ...empty(), promptShown: true };
         write();
         return { status: 'guest' };
     },
-    _linked(email) {
-        const first = !account.rewardClaimed;
-        account = { ...account, status: 'linked', email, linkedAt: Date.now(), rewardClaimed: true };
+    /** 서버가 로그인을 더 받지 않음(재발급 실패 · 다른 곳에서 로그아웃 · 계정 삭제) → 게스트로. 기기 진행은 그대로 */
+    sessionLost() {
+        if (account.status !== 'linked') return;
+        account = { ...empty(), promptShown: true, rewardClaimed: account.rewardClaimed, lost: true };
         write();
-        return { status: 'linked', email, reward: first ? LINK_REWARD_DM : 0 };
+    },
+    /** r = 공급자 결과. 서버 공급자면 보상은 서버 값(구글 계정마다 한 번 — 서버가 판단, 이미 잔고에 들어 있음) */
+    _linked(email, r = null) {
+        const server = !!(r && r.serverApplied);
+        const reward = server ? r.reward || 0 : !account.rewardClaimed ? LINK_REWARD_DM : 0;
+        account = { ...account, status: 'linked', email, linkedAt: Date.now(), rewardClaimed: true, lost: false };
+        write();
+        if (server && typeof r.afterLinked === 'function') r.afterLinked();   // 받은 서버 기록으로 다시 시작
+        return { status: 'linked', email, reward, serverApplied: server };
     }
 };

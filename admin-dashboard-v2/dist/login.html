@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17231f">
+  <meta name="robots" content="noindex">
+  <title>로그인 — MAD OVERLORD 운영</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23c8ef80'/%3E%3Cpath d='M8 27V13l7 8 5-8 5 8 7-8v14' fill='none' stroke='%2317231f' stroke-width='4'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="dashboard.css">
+  <link rel="stylesheet" href="support.css">
+  <script defer src="key.js"></script>
+  <script defer src="login.js"></script>
+</head>
+<body class="login-body">
+  <main class="login">
+    <div class="brand"><span class="brand-mark">M<span>O</span></span><span>MAD OVERLORD<small>OPERATIONS CONSOLE</small></span></div>
+    <form class="panel" id="form">
+      <h1 id="title">관리자 로그인</h1>
+      <p id="desc">등록된 관리자만 들어올 수 있습니다.</p>
+      <label>이메일<input id="email" name="email" type="email" autocomplete="username" required maxlength="200"></label>
+      <label><span id="pw-label">비밀번호</span><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="200"></label>
+      <label id="again-row" hidden>비밀번호 한 번 더<input id="again" type="password" autocomplete="new-password" maxlength="200"></label>
+      <p class="dialog-result" id="error" role="alert"></p>
+      <button class="button primary" id="submit">로그인</button>
+    </form>
+    <p class="login-help" id="help">비밀번호를 잊었다면 전체 권한 관리자에게 새 링크를 받아 주세요.</p>
+  </main>
+</body>
+</html>

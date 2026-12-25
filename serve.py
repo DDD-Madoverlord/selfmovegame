@@ -16,6 +16,20 @@ class Server(socketserver.ThreadingMixIn, socketserver.TCPServer):
     request_queue_size = 64
 
 
-with Server(('0.0.0.0', PORT), H) as httpd:
-    print(f'serving on http://localhost:{PORT}/')
+def open_server():
+    # Windows가 8099를 예약했거나(Hyper-V · WSL · Docker) 다른 프로그램이 쓰면 WinError 10013 → 80번으로 (2026-12-25).
+    # 개발 서버(server/wrangler.jsonc ALLOWED_ORIGINS)가 받는 주소가 http://localhost:8099 와 http://localhost 뿐이라 다른 번호는 쓰지 않음
+    try:
+        return Server(('0.0.0.0', PORT), H), f'http://localhost:{PORT}/'
+    except OSError as e:
+        print(f'{PORT}번 포트를 쓸 수 없어 80번으로 켭니다. ({e})')
+    try:
+        return Server(('127.0.0.1', 80), H), 'http://localhost/'
+    except OSError as e:
+        raise SystemExit(f'80번 포트도 쓸 수 없습니다. ({e})\n이 글을 Claude에게 알려 주세요.')
+
+
+httpd, url = open_server()
+with httpd:
+    print(f'serving on {url}')
     httpd.serve_forever()

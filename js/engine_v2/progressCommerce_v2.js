@@ -1,4 +1,5 @@
-/* Progress에 붙는 상점 권한·주문·매일 받기. 지급과 기록을 함께 즉시 저장한다. */
+/* Progress에 붙는 상점 권한·주문·매일 받기. 지급과 기록을 함께 즉시 저장한다.
+   연동 계정이면(cloudHooks.commerce) 권한 · 구매 · 패스는 서버 기록을 따른다 — 기기 주문 기록은 시험 모드(?mockCommerce)에서만 (D-183) */
 import { gameState } from '../engine/state.js';
 import { track } from './analytics_v2.js';
 import { productOf, CATALOG_VERSION, PASS_HOURS, PASS_DAILY, AD_LIMITS } from './shopCatalog_v2.js';
@@ -8,6 +9,7 @@ import { validateCommerce } from './saveStore_v2.js';
 import { kstDayKey, kstWeekKey } from './kstTime_v2.js';
 import { isPetReleased } from './pets_v2.js';
 import { gameNow } from './clock_v2.js';
+import { cloudHooks } from './cloudHooks_v2.js';
 
 export function emptyCommerce() {
     return { schema: 1, permanents: {}, weeklyPass: null, orders: [],
@@ -20,6 +22,7 @@ const timeOf = (p, now) => {
     return p.commerce.lastSeenAt;
 };
 const trusted = order => isMockCommerce() && order?.provider === 'mock' && ['local', 'app-dev'].includes(order.environment);
+const server = () => cloudHooks.commerce?.() || null;   // 서버가 계산한 권한 (server/src/lib/shop.js commerceOf) 또는 null
 const commit = p => { p.save(); gameState.notify(); };
 
 export const CommerceMethods = {
@@ -33,17 +36,28 @@ export const CommerceMethods = {
         if (!this._commerceUnsubscribe) this._commerceUnsubscribe = payment.onPurchaseUpdated(order => this.applyCommerceOrder(order));
     },
     activePass(now = gameNow()) {
+        const s = server();
+        if (s) return !!s.pass && now >= s.pass.startsAt && now < s.pass.expiresAt;
         const p = this.commerce.weeklyPass;
         const t = timeOf(this, now);
         return !!p && this.commerce.orders.some(o => trusted(o) && o.orderId === p.orderId && o.productId === 'weekly_pass_7d'
             && o.status === 'success' && o.appliedAt !== null) && t >= p.startsAt && t < p.expiresAt;
     },
+    /** 화면용 패스 상태 { expiresAt, claimCount } — 없으면 null */
+    passView() {
+        const s = server();
+        return s ? s.pass : this.commerce.weeklyPass;
+    },
     hasPermanentProduct(productId) {
+        const s = server();
+        if (s) return s.permanents.includes(productId);
         const record = this.commerce.permanents[productId];
         return !!record && this.commerce.orders.some(o => trusted(o) && o.productId === productId && o.orderId === record.orderId
             && o.status === 'success' && o.appliedAt !== null);
     },
     hasPetEntitlement(id) {
+        const s = server();
+        if (s) return s.pets.includes(id);
         return id === 'clockwork_keeper' && (this.hasPermanentProduct('pet_clockwork_keeper')
             || this.commerce.orders.some(o => trusted(o) && o.productId === 'weekly_pass_7d' && o.status === 'success'
                 && o.appliedAt !== null && this.commerce.rewardClaims[`pass:${o.orderId}:7`]));
@@ -54,6 +68,8 @@ export const CommerceMethods = {
     canSkipAd(placement = 'idle_double', now = gameNow()) { return !!AD_LIMITS[placement] && this.hasAdRemoval(now); },
     offlineCapHours(now = gameNow()) { return this.activePass(now) ? 12 : 8; },
     canClaimPass(now = gameNow()) {
+        const s = server();
+        if (s) return this.activePass(now) && s.pass.claimCount < 7 && (!s.pass.lastClaimDay || kstDayKey(now) > s.pass.lastClaimDay);
         const p = this.commerce.weeklyPass;
         return now >= this.commerce.lastSeenAt && this.activePass(now) && p.claimCount < 7
             && (!p.lastClaimDay || kstDayKey(now) > p.lastClaimDay);
@@ -63,6 +79,14 @@ export const CommerceMethods = {
         if (!product) return '알 수 없는 상품';
         if (product.grant.petId && typeof this.grantPet !== 'function') return '준비 중';
         if (product.grant.petId && !isPetReleased(product.grant.petId, now)) return '공개 예정';
+        const s = server();
+        if (s) {
+            if (s.permanents.includes(productId) || (product.grant.petId && this.pets?.owned?.includes(product.grant.petId))) return '보유 중';
+            if (product.type === 'pass' && this.activePass(now)) return '이용 중';
+            if (product.type === 'consumable' && s.weekly.week === kstWeekKey(now) && s.weekly.products.includes(productId)) return '이번 주 구매 완료';
+            if (s.mode !== 'test') return '결제 준비 중';
+            return this._commerceBusy?.has(productId) ? '구매 확인 중' : null;
+        }
         if (!isMockCommerce()) return '결제 준비 중';
         if (product.grant.petId && this.pets?.owned?.includes(product.grant.petId)) return '보유 중';
         if (this._commerceBusy?.has(productId) || this.commerce.orders.some(o => o.productId === productId && o.status === 'pending')) return '구매 확인 중';
@@ -78,6 +102,15 @@ export const CommerceMethods = {
         this._commerceBusy ||= new Set();
         this._commerceBusy.add(productId);
         const req = requestId();
+        if (server()) {
+            track('purchase_start', { productId, requestId: req, priceKRW: productOf(productId).priceKRW, provider: 'server_test', environment: commerceEnvironment().environment });
+            try {
+                if (productOf(productId).type === 'pass') this.settleOfflineBeforePass?.(now);
+                const r = await cloudHooks.purchase(productId);
+                track('purchase_result', { productId, requestId: req, status: r.status, granted: !!r.granted, reason: r.reason || '', provider: 'server_test', environment: commerceEnvironment().environment });
+                return r;
+            } finally { this._commerceBusy.delete(productId); }
+        }
         track('purchase_start', { productId, requestId: req, priceKRW: productOf(productId).priceKRW,
             provider: payment.id, environment: commerceEnvironment().environment });
         try {
@@ -167,8 +200,10 @@ export const CommerceMethods = {
         this.commerce.pendingPets = this.commerce.pendingPets.filter(p => !this.grantCommercePet(p.id, p.source, p.duplicateShards));
         commit(this);
     },
+    /** 연동 계정이면 Promise (서버가 지급) */
     claimPass(now = gameNow()) {
         if (!this.canClaimPass(now)) return { success: false, reason: '오늘 받을 패스 보상이 없습니다' };
+        if (server()) return cloudHooks.claimPass();
         const c = this.commerce, p = c.weeklyPass;
         const key = `pass:${p.orderId}:${kstDayKey(now)}`;
         if (c.rewardClaims[key]) return { success: false, reason: '이미 받았습니다' };
@@ -187,6 +222,7 @@ export const CommerceMethods = {
         return { success: true, ...PASS_DAILY, claimCount: p.claimCount };
     },
     async restorePurchases() {
+        if (server()) return cloudHooks.restore();
         if (!isMockCommerce()) return { success: false, reason: '결제 준비 중' };
         const orders = [...this.commerce.orders, ...await payment.restore()];
         for (const order of orders) {

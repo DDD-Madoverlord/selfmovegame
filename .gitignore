@@ -50,3 +50,6 @@ assets/sprites/parts/*/src/*_try*.png
 회의록/
 tools/store/_out/
 tools/ai/_runs_*.log
+
+# 예전 샘플 대시보드를 올린 곳의 설정 (D-159)
+admin-dashboard-v2/.openai/

@@ -1,0 +1,31 @@
+// 관리자 대시보드 Worker (D-186 · D-187) — 게임 서버(wrangler.jsonc)와 따로, 같은 DB를 봄
+// 로그인: 이메일 + 비밀번호 (src/admin/auth.js). 비밀 키 ADMIN_SECRET이 있어야 열림 — 배포_개발서버.bat이 만들어 넣음 (로컬은 .dev.vars)
+//   처음 비밀번호는 npm run admin:add 가 주는 링크에서 정함
+// 개발: npm run dev:admin (PC) · npm run deploy:admin   운영: npm run deploy:admin:prod
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "mad-overlord-admin-dev",
+	"main": "src/admin.js",
+	"compatibility_date": "2026-12-01",
+	"observability": { "enabled": true },
+	// 화면 파일은 글로 묶어 넣음 — 정적 파일(assets)로 두면 로그인 확인 전에 나갈 수 있음
+	"rules": [{ "type": "Text", "globs": ["**/admin-dashboard-v2/dist/*"], "fallthrough": true }],
+	"workers_dev": true,
+	"preview_urls": false,
+	"ratelimits": [{ "name": "LIMITER", "namespace_id": "1003", "simple": { "limit": 20, "period": 60 } }],
+	"vars": { "ENVIRONMENT": "dev" },
+	"d1_databases": [
+		{ "binding": "DB", "database_name": "mad-overlord-dev", "database_id": "500e7226-e620-468f-a28f-4e76c792df45", "migrations_dir": "migrations" }
+	],
+	"env": {
+		"prod": {
+			"name": "mad-overlord-admin",
+			"ratelimits": [{ "name": "LIMITER", "namespace_id": "1004", "simple": { "limit": 20, "period": 60 } }],
+			"vars": { "ENVIRONMENT": "prod" },
+			"d1_databases": [
+				// wrangler.jsonc 운영 칸과 같은 값으로
+				{ "binding": "DB", "database_name": "mad-overlord-prod", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+			]
+		}
+	}
+}

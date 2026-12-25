@@ -199,8 +199,11 @@ def run_tests(modules):
     """모듈 목록 실행 → (통과 수, 실패 수, 줄 목록)"""
     httpd, base = start_server()
     lines, npass, nfail = [], 0, 0
+    total, started = len(modules), time.time()
+    # 진행 표시: 검사 하나가 끝날 때마다 바로 한 줄 (전체가 끝나야 보이던 것 — 2026-12-15)
+    print(f'검사 {total}개 시작 — 하나에 수 초 ~ 1분, 끝날 때마다 한 줄씩 나옵니다', flush=True)
     with sync_playwright() as pw:
-        for mod in modules:
+        for i, mod in enumerate(modules, 1):
             ctx = Context(mod.__name__, base, pw)
             t0 = time.time()
             try:
@@ -209,9 +212,16 @@ def run_tests(modules):
                 ctx.check(False, '검사 실행', f'{type(e).__name__}: {str(e)[:300]}')
             ctx.finish()
             lines.append(f'\n[{mod.__name__}] ({time.time() - t0:.1f}s)')
+            mod_fail = 0
             for ok, desc, detail in ctx.results:
                 npass += ok
                 nfail += not ok
+                mod_fail += not ok
                 lines.append(f"  {'PASS' if ok else 'FAIL'}  {desc}{'' if ok or not detail else '  → ' + detail}")
+            mark = 'OK  ' if not mod_fail else f'FAIL {mod_fail}'
+            print(f'[{i:>3}/{total}] {mark:<7} {mod.__name__} ({time.time() - t0:.1f}s, 누적 {(time.time() - started) / 60:.1f}분)', flush=True)
+            for ok, desc, detail in ctx.results:
+                if not ok:
+                    print(f'          FAIL  {desc}{"" if not detail else "  → " + detail}', flush=True)
     httpd.shutdown()
     return npass, nfail, lines

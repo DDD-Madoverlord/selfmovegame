@@ -194,7 +194,17 @@ async function onClick(e) {
         if (go) staminaGate(go);
         return;
     }
-    if (act === 'buy') { afterCharge(progress.buyStamina()); return; }
+    if (act === 'buy') {
+        let r = progress.buyStamina();
+        if (typeof r?.then === 'function') {   // 연동 계정: 서버가 차감한 뒤 (D-183)
+            view.busy = true;
+            view.msg = '';
+            render();
+            try { r = await r; } catch (err) { r = { success: false, reason: '충전하지 못했습니다. 다시 시도해 주세요' }; }
+        }
+        afterCharge(r);
+        return;
+    }
     if (act === 'ad') {
         view.busy = true;
         view.msg = '';

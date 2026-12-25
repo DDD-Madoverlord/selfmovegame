@@ -3,7 +3,7 @@
    잡지 못한 오류(error · unhandledrejection)와 코드가 직접 알린 오류(reportError)를 이 기기에 남긴다.
      - 저장: localStorage 'mo_error_log', 마지막 30건. 같은 오류가 이어지면 한 건으로 묶고 횟수만 올림
      - 한 건: 때 · 글 · 어디(파일:줄) · 스택 앞부분 · 화면 · 버전/빌드 · 횟수. 개인정보 없음 (주소의 ? 뒤는 뺌)
-     - 통계 층에도 'error' 이벤트로 넘김 (analytics_v2.js — 바깥으로 보내는 공급자를 붙이면 같이 나감)
+     - 통계 층에도 'error' 이벤트로 넘김 (analytics_v2.js). 서버를 켠 환경에서는 serverLog_v2.js가 서버로도 보냄 (D-185)
    게임이 멈췄을 때: 오류 뒤에 전투가 멈춰 있으면(멈춤 판단은 main_v2.js가 넘긴 stuck()) '다시 시작' 안내를 띄운다.
      불러오는 중에 난 오류(모듈을 못 읽음)는 index.html의 작은 스크립트가 먼저 잡아 같은 안내를 띄움 (window.madOverlordEarlyErrors)
    보기: 설정 › 정보 › 오류 기록 [복사] · 콘솔 madOverlordErrors()
@@ -14,6 +14,10 @@ import { VERSION, BUILD } from '../version_v2.js';
 const KEY = 'mo_error_log';
 const MAX = 30;
 let hooks = {};          // { screen(): 지금 화면 이름, stuck(): 전투가 멈춰 있나, track(name, params) }
+const sinks = [];        // onErrorReport — 서버로 보내는 층 (serverLog_v2.js)
+/** fn(entry, { fatal }) — 오류가 날 때마다. fatal = 게임이 멈춰 '다시 시작' 안내를 띄움 */
+export function onErrorReport(fn) { sinks.push(fn); }
+function tell(entry, o) { sinks.forEach(fn => { try { fn(entry, o); } catch (e) { /* 오류 기록이 게임을 멈추면 안 됨 */ } }); }
 let started = false;
 let noticeShown = false;
 
@@ -45,6 +49,7 @@ export function reportError(err, where = 'manual', at = '') {
             try { hooks.track?.('error', { message: message.slice(0, 120), at: clean(at, 160), where, screen }); } catch (e) { /* 통계는 없어도 됨 */ }
         }
         write(list);
+        tell({ message, at: clean(at, 160), stack, where, screen: list[list.length - 1].screen, code: typeof err?.code === 'string' ? err.code : undefined });
         setTimeout(checkStuck, 1500);
     } catch (e) { /* 오류 기록이 게임을 멈추면 안 됨 */ }
 }
@@ -74,6 +79,8 @@ function checkStuck() {
 export function showRestartNotice() {
     if (noticeShown || document.querySelector('.v2-crash')) return;
     noticeShown = true;
+    const lastOne = read().pop();
+    if (lastOne) tell(lastOne, { fatal: true });
     const el = document.createElement('div');
     el.className = 'v2-crash';
     el.setAttribute('role', 'alertdialog');
