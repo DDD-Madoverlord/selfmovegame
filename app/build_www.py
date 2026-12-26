@@ -339,6 +339,15 @@ def main():
         head += '<script>window.madOverlordDevTools = true;</script>'
     if review:   # 등급 심사용 묶음: 잠금 해제(메뉴 아이콘 5번)만 엶 (js/engine_v2/devGate_v2.js reviewBuild, D-175). 플레이판 · 공개 웹판에는 넣지 않음
         head += '<script>window.madOverlordReview = true;</script>'
+    # 서버 연결 시험용 (D-189): --api <서버 주소> = 게임이 붙을 서버(api_v2.js), --google-real = 개발판에서도 실제 구글 로그인(googleSignIn_v2.js).
+    # 주소는 공개 저장소에 적지 않고 빌드할 때만 넘긴다. 플레이판 · 공개 웹판에는 아직 넣지 않음(운영 서버 주소가 정해지면 따로)
+    if '--api' in sys.argv:
+        api = sys.argv[sys.argv.index('--api') + 1]
+        if play or not api.startswith('https://'):
+            sys.exit('--api는 https 주소로, 플레이판(--feed "")이 아닐 때만 사용합니다.')
+        head += f'<script>window.madOverlordApi = {json.dumps(api)};</script>'
+    if '--google-real' in sys.argv:
+        head += '<script>window.madOverlordGoogleReal = true;</script>'
     feed = None if web else update_feed()
     if feed:   # 업데이트 정보 주소 (appUpdate_v2.js가 GitHub 대신 읽음)
         head += f'<script>window.madOverlordUpdateFeed = {json.dumps(feed)};</script>'

@@ -12,6 +12,7 @@
      - 공개 환경(플레이 묶음 · 공개 웹판): 항상 실제 구글 로그인.
      - 개발 환경(localhost · 개발판 앱): 기본은 가짜 토큰 그대로(검사 · 테스터 흐름). 주소에 ?google=real 을 한 번 붙이면
        이 기기에 기억하고 실제 구글 로그인을 쓴다. ?google=fake 로 되돌림.
+       주소를 바꿀 수 없는 개발판 앱은 빌드가 window.madOverlordGoogleReal = true 를 넣음 (app/release.py --google-real).
    돌려주는 것: idToken 문자열. 못 받으면 reason이 붙은 오류 — cancel(취소) · net(스크립트를 못 받음) · no_account(기기에 구글 계정 없음)
    · google(그 밖의 구글 로그인 실패) · not_ready(이 앱 묶음에 로그인 기능이 없음).
    ========================================================================== */
@@ -35,6 +36,7 @@ const clientId = () => (typeof globalThis.madOverlordGoogleClientId === 'string'
 export function realGoogleEnabled() {
     if (!clientId()) return false;
     if (!devToolsAllowed()) return true;
+    if (globalThis.madOverlordGoogleReal === true) return true;   // 실제 로그인 시험용 개발판 앱
     let param = null;
     try { param = new URLSearchParams(globalThis.location?.search || '').get('google'); } catch (e) { /* 무시 */ }
     if (param === 'real') store(MODE_KEY, 'real');

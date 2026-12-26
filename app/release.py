@@ -4,6 +4,7 @@
 실행: app 폴더에서
   python release.py --notes "바뀐 점" [--notes "또 하나" …] [--required]   빌드 → app/dist → NAS에 올림
   python release.py --no-upload                 빌드만 (app/dist)
+  python release.py --no-upload --api <서버 주소> --google-real   서버 연결 · 실제 구글 로그인 시험용 개발판 (D-189, NAS에 올리지 않음)
   python release.py --play                      플레이판 AAB만 (app/dist, 업데이트 주소·NAS·GitHub 확인/올리기 없음)
   python release.py --review                    등급 심사용 APK (플레이판과 같은 내용 + 메뉴 아이콘 5번 잠금 해제, app/dist/…-review.apk, 올리기 없음)
   python release.py upload [--notes …]          이미 만든 app/dist의 지금 버전 APK를 NAS에 올림 (빌드 없이)
@@ -254,6 +255,10 @@ def build_apk(version, build, config_arg, play=False, review=False):
     if not os.path.exists(PROPS):
         sys.exit(f'서명 설정이 없습니다: {PROPS}')
     assets = ['--assets', opt_all('--assets')[-1]] if '--assets' in sys.argv else []
+    if not play:   # 서버 연결 시험용 개발판 (D-189) — 올리면 모든 테스터가 그 서버에 붙으므로 --no-upload와 같이만
+        if ('--api' in sys.argv or '--google-real' in sys.argv) and '--no-upload' not in sys.argv:
+            sys.exit('--api · --google-real 은 --no-upload 와 같이 사용합니다 (시험용 묶음은 NAS에 올리지 않음).')
+        assets += (['--api', opt_all('--api')[-1]] if '--api' in sys.argv else []) + (['--google-real'] if '--google-real' in sys.argv else [])
     run([sys.executable, 'build_www.py'] + (['--feed', ''] if play else config_arg) + (['--review'] if review else []) + assets, cwd=HERE)
     if play:
         check_play_index(os.path.join(HERE, 'www', 'index.html'), review)
@@ -282,7 +287,7 @@ def main():
     if '--help' in sys.argv or '-h' in sys.argv:
         print(__doc__)
         return
-    args = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith('--') and sys.argv[i - 1] not in ('--notes', '--config', '--assets')]
+    args = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith('--') and sys.argv[i - 1] not in ('--notes', '--config', '--assets', '--api')]
     cmd = args[0] if args else 'build'
     if '--review' in sys.argv:   # 등급 심사용 APK: 플레이판과 같은 내용 + 잠금 해제(메뉴 아이콘 5번). NAS · 스토어에 올리지 않음 (D-175)
         if cmd != 'build' or '--play' in sys.argv:

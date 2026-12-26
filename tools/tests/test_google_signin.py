@@ -25,9 +25,10 @@ def run(ctx):
     st = g.js(MOD + """const go = q => { history.replaceState(null, '', location.pathname + q); return gs.realGoogleEnabled(); };
         localStorage.removeItem('mo_dev_google_mode');
         return { id: /^\\d+-[a-z0-9]+\\.apps\\.googleusercontent\\.com$/.test(gs.GOOGLE_WEB_CLIENT_ID), base: go(''), real: go('?google=real'),
-            kept: go(''), fake: go('?google=fake'), after: go('') };""")
-    ctx.check(st == {'id': True, 'base': False, 'real': True, 'kept': True, 'fake': False, 'after': False},
-              '개발 환경: 기본은 꺼짐 · ?google=real 로 켜고 기억 · ?google=fake 로 끔 · 클라이언트 ID 모양', str(st))
+            kept: go(''), fake: go('?google=fake'), after: go(''),
+            built: (window.madOverlordGoogleReal = true, go('')), off: (delete window.madOverlordGoogleReal, go('')) };""")
+    ctx.check(st == {'id': True, 'base': False, 'real': True, 'kept': True, 'fake': False, 'after': False, 'built': True, 'off': False},
+              '개발 환경: 기본은 꺼짐 · ?google=real 로 켜고 기억 · ?google=fake 로 끔 · 빌드 표시(madOverlordGoogleReal)로 켬 · 클라이언트 ID 모양', str(st))
 
     # ---- 웹: 구글이 토큰을 줌 ----
     st = g.js(MOD + STUB + START + f"""const open = {OPEN}, btn = !!document.querySelector('.v2-gsi #fake-google');
