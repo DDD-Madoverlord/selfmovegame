@@ -67,11 +67,12 @@ class GameRouterV2 {
     init() {
         // 사운드: 첫 입력에서 켜짐 (모드 선택 클릭으로 들어왔으면 바로)
         sound.listenForUnlock();
-        // 서버 연결 (Cloudflare — D-161에서 Supabase는 쓰지 않기로 함). 켤 때만: 개발 환경 ?server=… · 운영은 빌드가 넣는 주소 (api_v2.js, D-179).
+        // 서버 연결 (Supabase — D-188 · D-190). 켤 때만: 개발 환경 ?server=dev · 운영은 빌드가 넣는 주소 (api_v2.js, D-179).
         // 플레이 묶음 · 공개 웹판은 그대로 꺼짐 — 동의 창보다 먼저 바깥으로 요청이 나가지 않음 (D-174)
         const cloud = installCloud();
         if (cloud) onAccountRestricted(() => { if (this.currentScreen !== 'battle') openAccount('settings'); });   // 이용 제한: 저장되지 않는다는 안내 (전투 중이면 계정 화면을 열 때 보임, D-186)
-        if (cloud && cloud.notice) setTimeout(() => openAccount('settings', { notice: cloud.notice }), 0);   // 연동 · 고르기 뒤 다시 시작 → 결과 안내
+        if (cloud && cloud.resume) setTimeout(() => openAccount('settings', { resume: true }), 0);   // 구글 로그인 화면에서 돌아옴 → 연동을 이어서
+        else if (cloud && cloud.notice) setTimeout(() => openAccount('settings', { notice: cloud.notice }), 0);   // 연동 · 고르기 뒤 다시 시작 → 결과 안내
         // 메뉴/연구소/선택창 버튼 클릭음 (연구소 장착 확정·캐릭터 카드는 소리를 따로 냄)
         document.addEventListener('click', e => {
             const t = e.target.closest('#screen-menu-v2 button, #screen-lab-v2 button, #screen-lab-v2 .part-card, #screen-select-v2 button');

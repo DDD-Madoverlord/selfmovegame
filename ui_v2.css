@@ -3313,14 +3313,6 @@ body.v2-mobile .v2-story__title-text { zoom: 1.2; }
 .v2-title__box .v2-btn:disabled, .v2-account__panel .v2-btn:disabled { opacity: 0.4; filter: grayscale(0.6); cursor: not-allowed; }
 
 /* 계정 연동 화면 (D-119 2번, js/ui_v2/account_v2.js) */
-/* 구글 로그인 창 (웹, googleSignIn_v2.js — D-189): 구글이 그려 주는 단추를 담는 작은 창. 계정 화면 위에 뜸 */
-.v2-gsi { position: fixed; inset: 0; z-index: 9200; background: rgba(3, 4, 7, 0.78); display: grid; place-items: center; font-family: var(--v2-font); }
-.v2-gsi__panel { width: min(400px, 92vw); padding: 22px 24px; display: grid; gap: 12px; justify-items: center; text-align: center; color: var(--v2-text); }
-.v2-gsi__panel h2 { margin: 0; font-size: 20px; font-weight: 900; }
-.v2-gsi__panel p { margin: 0; font-size: 13px; color: var(--v2-dim); line-height: 1.6; }
-.v2-gsi__button { min-height: 44px; display: grid; place-items: center; color-scheme: light; }
-.v2-gsi__fine { font-size: 12px !important; }
-.v2-gsi__actions { display: flex; justify-content: center; }
 .v2-account { position: fixed; inset: 0; z-index: 9100; background: rgba(3, 4, 7, 0.72); display: grid; place-items: center; font-family: "Noto Sans KR", sans-serif; }
 .v2-account__panel { width: min(640px, 92vw); max-height: 92vh; overflow: auto; padding: 22px 26px; display: grid; gap: 12px; color: var(--v2-text); }
 .v2-account__panel[data-state="conflict"] { width: min(820px, 94vw); }

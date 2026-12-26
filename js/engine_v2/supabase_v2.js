@@ -10,7 +10,7 @@
 export const SUPABASE_CONFIG = Object.freeze({
     projectName: 'Mad Overlord',
     projectId: 'zbprmbooxbymihwdhijn',
-    region: 'ap-northeast-2',
+    region: 'ap-northeast-2',   // DB가 있는 곳 (서울)
     url: 'https://zbprmbooxbymihwdhijn.supabase.co',
     publishableKey: 'sb_publishable_XyiJpDGccrkosSwLvmS5WA_vUv3IW6b',
 });

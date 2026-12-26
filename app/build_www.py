@@ -319,6 +319,15 @@ def done(st, path, dst, far):
         st['count'] += 1
 
 
+def server_of(name):
+    """서버 이름 → { url, key }. 개발 서버 값은 게임 코드(js/engine_v2/supabase_v2.js)에 있는 것과 같은 것 — 둘 다 공개해도 되는 값"""
+    if name != 'dev':
+        sys.exit('--server는 지금 dev만 있습니다 (운영 프로젝트는 아직 없음).')
+    text = open(os.path.join(ROOT, 'js', 'engine_v2', 'supabase_v2.js'), encoding='utf-8').read()
+    pick = lambda k: re.search(rf"^\s*{k}: '([^']+)'", text, re.M).group(1)
+    return {'url': pick('url'), 'key': pick('publishableKey')}
+
+
 def main():
     web = '--web' in sys.argv
     review = '--review' in sys.argv   # 등급 심사용 (D-175 · 웹판은 D-177): 공개 웹판 폴더와 섞이지 않게 따로 둠
@@ -339,16 +348,12 @@ def main():
         head += '<script>window.madOverlordDevTools = true;</script>'
     if review:   # 등급 심사용 묶음: 잠금 해제(메뉴 아이콘 5번)만 엶 (js/engine_v2/devGate_v2.js reviewBuild, D-175). 플레이판 · 공개 웹판에는 넣지 않음
         head += '<script>window.madOverlordReview = true;</script>'
-    # 서버 연결 시험용 (D-189): --api <서버 주소> = 게임이 붙을 서버(api_v2.js), --google-real = 개발판에서도 실제 구글 로그인(googleSignIn_v2.js).
-    # 주소는 공개 저장소에 적지 않고 빌드할 때만 넘긴다. 플레이판은 이 주소가 있어야 서버에 붙음(없으면 서버 없이 — 연동은 '준비 중').
-    # 12-26 D-190: 내부 테스트용 플레이 묶음은 개발 서버 주소로 빌드. 정식 출시 묶음은 운영 서버 주소로 (release.py가 이름에 표시)
-    if '--api' in sys.argv:
-        api = sys.argv[sys.argv.index('--api') + 1]
-        if not api.startswith('https://'):
-            sys.exit('--api는 https 주소로 넣습니다.')
-        head += f'<script>window.madOverlordApi = {json.dumps(api)};</script>'
-    if '--google-real' in sys.argv:
-        head += '<script>window.madOverlordGoogleReal = true;</script>'
+    # 서버에 붙는 묶음 (D-194): --server dev = 개발용 Supabase 프로젝트 → 게임이 시작부터 서버를 씀(api_v2.js window.madOverlordSupabase).
+    # 없으면 서버 없이(연동은 '준비 중'). 내부 테스트용 플레이 묶음만 개발 서버로 — 정식 출시 묶음은 운영 프로젝트가 생긴 뒤 --server prod를 추가해서 (release.py가 이름에 표시)
+    if '--api' in sys.argv or '--google-real' in sys.argv:
+        sys.exit('--api · --google-real은 없어졌습니다. 서버가 Supabase로 바뀌어 --server dev를 씁니다 (D-194).')
+    if '--server' in sys.argv:
+        head += f'<script>window.madOverlordSupabase = {json.dumps(server_of(sys.argv[sys.argv.index("--server") + 1]))};</script>'
     feed = None if web else update_feed()
     if feed:   # 업데이트 정보 주소 (appUpdate_v2.js가 GitHub 대신 읽음)
         head += f'<script>window.madOverlordUpdateFeed = {json.dumps(feed)};</script>'

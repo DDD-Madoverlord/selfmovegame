@@ -55,7 +55,6 @@ function closeTopOverlay() {
             || press('[data-act="close"]', commerce) || true;
     }
     if (shown(q('.v2-logo-intro'))) { q('.v2-logo-intro').click(); return true; }                    // 로고 영상: 건너뜀
-    if (press('.v2-gsi [data-act="cancel"]')) return true;                                           // 구글 로그인 창(웹): 취소
     if (q('.v2-account')) return press('.v2-account [data-act="back"]') || press('.v2-account [data-act="close"]') || true;
     if (shown(q('.v2-title:not(.is-leaving)'))) { openExitConfirm(); return true; }                   // 시작 화면: 종료 확인
     if (q('.v2-update')) return press('.v2-update [data-act="later"]') || true;                       // 꼭 해야 하는 업데이트는 '나중에'가 없음 → 삼킴

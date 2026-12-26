@@ -4,9 +4,9 @@
 실행: app 폴더에서
   python release.py --notes "바뀐 점" [--notes "또 하나" …] [--required]   빌드 → app/dist → NAS에 올림
   python release.py --no-upload                 빌드만 (app/dist)
-  python release.py --no-upload --api <서버 주소> --google-real   서버 연결 · 실제 구글 로그인 시험용 개발판 (D-189, NAS에 올리지 않음)
+  python release.py --no-upload --server dev    개발 서버에 붙는 시험용 개발판 (D-194, NAS에 올리지 않음)
   python release.py --play                      플레이판 AAB만 (app/dist, 업데이트 주소·NAS·GitHub 확인/올리기 없음)
-  python release.py --play --api <서버 주소>    서버에 붙는 플레이판 AAB (D-190). 주소에 -dev가 있으면 파일 이름에 -devserver — 내부 테스트 전용
+  python release.py --play --server dev         개발 서버에 붙는 플레이판 AAB. 파일 이름에 -devserver — 내부 테스트 전용 (D-194)
   python release.py --review                    등급 심사용 APK (플레이판과 같은 내용 + 메뉴 아이콘 5번 잠금 해제, app/dist/…-review.apk, 올리기 없음)
   python release.py upload [--notes …]          이미 만든 app/dist의 지금 버전 APK를 NAS에 올림 (빌드 없이)
   python release.py list                        NAS에 올린 버전과 지금 최신
@@ -257,14 +257,13 @@ def build_apk(version, build, config_arg, play=False, review=False):
         sys.exit(f'서명 설정이 없습니다: {PROPS}')
     assets = ['--assets', opt_all('--assets')[-1]] if '--assets' in sys.argv else []
     if not play:   # 서버 연결 시험용 개발판 (D-189) — 올리면 모든 테스터가 그 서버에 붙으므로 --no-upload와 같이만
-        if ('--api' in sys.argv or '--google-real' in sys.argv) and '--no-upload' not in sys.argv:
-            sys.exit('--api · --google-real 은 --no-upload 와 같이 사용합니다 (시험용 묶음은 NAS에 올리지 않음).')
-        assets += (['--api', opt_all('--api')[-1]] if '--api' in sys.argv else []) + (['--google-real'] if '--google-real' in sys.argv else [])
-    elif '--api' in sys.argv:   # 서버에 붙는 플레이판 (D-190). 심사용 묶음에는 넣지 않음
-        if review:
-            sys.exit('--api는 심사용 묶음(--review)과 같이 쓰지 않습니다.')
-        assets += ['--api', opt_all('--api')[-1]]
-        if dev_server():
+        if server_name() and '--no-upload' not in sys.argv:
+            sys.exit('--server는 --no-upload와 같이 사용합니다 (시험용 묶음은 NAS에 올리지 않음).')
+    elif server_name() and review:   # 심사용 묶음에는 서버를 넣지 않음
+        sys.exit('--server는 심사용 묶음(--review)과 같이 쓰지 않습니다.')
+    if server_name():
+        assets += ['--server', server_name()]
+        if play and dev_server():
             print('※ 개발 서버에 붙는 플레이 묶음입니다 — 내부 테스트 전용. 정식 출시(프로덕션 · 공개 테스트)에 올리지 마세요.')
     run([sys.executable, 'build_www.py'] + (['--feed', ''] if play else config_arg) + (['--review'] if review else []) + assets, cwd=HERE)
     if play:
@@ -290,16 +289,21 @@ def opt_all(name):
     return [sys.argv[i + 1] for i, a in enumerate(sys.argv[:-1]) if a == name]
 
 
+def server_name():
+    """--server로 고른 서버 이름 (없으면 '')"""
+    return opt_all('--server')[-1] if '--server' in sys.argv else ''
+
+
 def dev_server():
-    """--api로 넘긴 주소가 개발 서버인가 (Worker 이름이 -dev로 끝남 — server/wrangler.jsonc)"""
-    return '--api' in sys.argv and '-dev.' in opt_all('--api')[-1]
+    """개발 서버에 붙는 묶음인가 — 정식 출시에 올리면 안 됨"""
+    return server_name() == 'dev'
 
 
 def main():
     if '--help' in sys.argv or '-h' in sys.argv:
         print(__doc__)
         return
-    args = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith('--') and sys.argv[i - 1] not in ('--notes', '--config', '--assets', '--api')]
+    args = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith('--') and sys.argv[i - 1] not in ('--notes', '--config', '--assets', '--server')]
     cmd = args[0] if args else 'build'
     if '--review' in sys.argv:   # 등급 심사용 APK: 플레이판과 같은 내용 + 잠금 해제(메뉴 아이콘 5번). NAS · 스토어에 올리지 않음 (D-175)
         if cmd != 'build' or '--play' in sys.argv:

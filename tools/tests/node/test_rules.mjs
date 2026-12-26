@@ -1,6 +1,6 @@
 // 게임 규칙 공용화 검사 (D-165): node tools/tests/node/test_rules.mjs
 //  1) 게임 경로(progress, 등록 코드)와 서버 경로(RulesState, 내보낸 JSON, 브라우저 흉내 없음)의 규칙 결과가 같은지
-//  2) server/src/generated/game_data.json이 지금 게임 데이터와 같은지(파츠 · 세트를 바꾸고 다시 안 뽑으면 실패)
+//  2) supabase/src/generated/game_data.json이 지금 게임 데이터와 같은지(파츠 · 세트를 바꾸고 다시 안 뽑으면 실패)
 //  3) 진행 흐름: 시작 → 판 기록(별 보너스) → 파츠 구매 · 강화가 예전처럼 되는지
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';

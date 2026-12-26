@@ -3,11 +3,12 @@
    주소 · 로그인 토큰 · 토큰 재발급 · 요청 키(UUIDv7) · 재시도 · 서버 시간 보정(clock_v2.js).
 
    서버는 '켤 때만' 쓴다 (D-174: 플레이 묶음 · 공개 웹판은 동의 전에 바깥으로 요청을 보내지 않음):
-     - 운영: 빌드가 window.madOverlordApi = 'https://…' 를 넣을 때 (아직 없음 — 운영 서버 주소가 정해지면)
+     - 운영: 빌드가 window.madOverlordSupabase = { url, key } 를 넣을 때 (아직 없음 — 운영 프로젝트를 만들면)
      - 개발 환경(devToolsAllowed — localhost · 개발판 앱): 주소 끝에 ?server=… 를 한 번 붙이면 이 기기에 기억
-         ?server=local                       → http://127.0.0.1:8787 (server 폴더에서 npm run dev)
-         ?server=https://<개발 서버 주소>      → 배포한 개발 서버 (주소는 팀 문서에만 — 가짜 구글 로그인이 켜진 서버라 코드에 적지 않음)
-         ?server=off                         → 끔 (기억 지움)
+         ?server=dev                    → 개발용 Supabase 프로젝트 (supabase_v2.js — 공개해도 되는 주소와 키)
+         ?server=http://127.0.0.1:포트   → 이 컴퓨터에서 띄운 시험 서버
+         ?server=off                    → 끔 (기억 지움)
+   서버 = Supabase 하나 (D-188): 로그인 토큰은 supabaseAuth_v2.js, 게임 기록은 서버 함수 {url}/functions/v1/api/v1/*
    켜지 않으면 지금까지와 같다 (계정 화면 '준비 중', 요청 없음).
    토큰은 'mo_api_session'(localStorage) — 이름이 mo_v2_로 시작하지 않아 백업 코드(saveStore.exportSave)에 들어가지 않는다.
    ========================================================================== */
@@ -15,11 +16,14 @@
 import { devToolsAllowed } from './devGate_v2.js';
 import { gameClock, gameNow } from './clock_v2.js';
 import { VERSION } from '../version_v2.js';
+import { SUPABASE_CONFIG } from './supabase_v2.js';
+import { refreshTokens, logout } from './supabaseAuth_v2.js';
 
 const TARGET_KEY = 'mo_api_target';
 const SESSION_KEY = 'mo_api_session';
 const INSTALL_KEY = 'mo_install_id';   // analytics_v2.js와 같은 기기 번호 (JSON 문자열)
-const LOCAL_URL = 'http://127.0.0.1:8787';
+const API_PATH = '/functions/v1/api';
+const REGION = `?forceFunctionRegion=${SUPABASE_CONFIG.region}`;   // 서버 함수를 DB 옆에서 실행 (정하지 않으면 유저 가까운 나라에서 돌아 DB까지 느림)
 const TIMEOUT_MS = 15000;
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -37,29 +41,30 @@ export class ServerError extends Error {
 }
 
 // ---- 주소 ----
-function cleanUrl(v) {
-    if (v === 'local') return LOCAL_URL;
+function toTarget(v) {
+    if (v === 'dev') return { url: SUPABASE_CONFIG.url, key: SUPABASE_CONFIG.publishableKey };
     try {
         const u = new URL(v);
-        const local = ['127.0.0.1', 'localhost'].includes(u.hostname);
-        if (u.protocol === 'https:' || (local && u.protocol === 'http:')) return u.origin;
+        if (u.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(u.hostname)) return { url: u.origin, key: 'local' };
     } catch (e) { /* 주소 아님 */ }
-    return null;
+    return null;   // 예전 Cloudflare 주소를 기억하고 있던 기기도 여기서 꺼짐
 }
 
 let base;   // undefined = 아직 안 정함, null = 꺼짐
-export function apiBase() {
+/** 지금 쓰는 Supabase 프로젝트 { url, key } 또는 null */
+export function serverTarget() {
     if (base !== undefined) return base;
     base = null;
-    if (typeof globalThis.madOverlordApi === 'string') return (base = cleanUrl(globalThis.madOverlordApi));
+    const built = globalThis.madOverlordSupabase;
+    if (built) return (base = typeof built.url === 'string' && typeof built.key === 'string' ? { url: built.url.replace(/\/+$/, ''), key: built.key } : null);
     if (!devToolsAllowed()) return base;
     let param = null;
     try { param = new URLSearchParams(globalThis.location?.search || '').get('server'); } catch (e) { /* 무시 */ }
     if (param === 'off') store(TARGET_KEY, null);
-    else if (param && cleanUrl(param)) store(TARGET_KEY, cleanUrl(param));
-    return (base = cleanUrl(stored(TARGET_KEY) || ''));
+    else if (param && toTarget(param)) store(TARGET_KEY, param);
+    return (base = toTarget(stored(TARGET_KEY) || ''));
 }
-export const serverEnabled = () => !!apiBase();
+export const serverEnabled = () => !!serverTarget();
 /** 검사용: 주소를 다시 정함 */
 export function _resetApiBase() { base = undefined; }
 
@@ -97,7 +102,7 @@ function readSession() {
 let session = readSession();
 const lostListeners = new Set();
 
-/** 연동 · 기록 고르기 응답의 session({ accessToken, refreshToken, expiresIn }) 저장, null이면 지움 */
+/** 로그인 토큰({ accessToken, refreshToken, expiresIn }) 저장, null이면 지움. 연동 · 기록 고르기까지 끝난 뒤에만 넣음 */
 export function setSession(tokens) {
     session = tokens && tokens.refreshToken ? {
         accessToken: tokens.accessToken, refreshToken: tokens.refreshToken,
@@ -147,10 +152,11 @@ function refresh() {
     refreshing ||= (async () => {
         const used = session.refreshToken;
         try {
-            setSession(await once('POST', '/v1/auth/refresh', { refreshToken: used }, false));
+            setSession(await refreshTokens(serverTarget(), used));
         } catch (e) {
-            if (e.status === 401 && !(adoptStored() && session.refreshToken !== used)) lose();
-            throw e;
+            if (e.kind !== 'denied') throw new ServerError('NETWORK', '로그인 서버에 연결하지 못했습니다');
+            if (!(adoptStored() && session.refreshToken !== used)) lose();
+            throw new ServerError('UNAUTHORIZED', '다시 로그인이 필요합니다', 401);
         } finally {
             refreshing = null;
         }
@@ -158,22 +164,30 @@ function refresh() {
     return refreshing;
 }
 
+/** 이 기기의 로그인을 Supabase에서도 끝냄 (토큰이 바로 막힘). 실패해도 이 기기는 로그아웃됨 */
+export async function endSession() {
+    if (!session) return;
+    if (Date.now() >= session.accessUntil) await refresh();
+    await logout(serverTarget(), session.accessToken);
+}
+
 // ---- 요청 ----
-async function once(method, path, body, auth, refreshed = false, keepalive = false) {
-    const url = apiBase();
-    if (!url) throw new ServerError('OFF', '서버 연결이 꺼져 있습니다');
+async function once(method, path, body, auth, refreshed = false, keepalive = false, login = null) {
+    const target = serverTarget();
+    if (!target) throw new ServerError('OFF', '서버 연결이 꺼져 있습니다');
     if (auth) {
         if (!session) throw new ServerError('UNAUTHORIZED', '로그인이 필요합니다', 401);
         if (Date.now() >= session.accessUntil) await refresh();
     }
     const headers = { 'content-type': 'application/json', 'x-install-id': installId(), 'x-app-version': VERSION, 'x-platform': platform() };
-    if (auth) headers.authorization = `Bearer ${session.accessToken}`;
+    if (login) headers.authorization = `Bearer ${login.accessToken}`;
+    else if (auth) headers.authorization = `Bearer ${session.accessToken}`;
     const ctl = typeof AbortController === 'function' ? new AbortController() : null;
     const timer = ctl ? setTimeout(() => ctl.abort(), TIMEOUT_MS) : null;
     const t0 = Date.now();
     let res, text;
     try {
-        res = await fetch(url + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: ctl?.signal, ...(keepalive ? { keepalive: true } : {}) });
+        res = await fetch(target.url + API_PATH + path + REGION, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: ctl?.signal, ...(keepalive ? { keepalive: true } : {}) });
         text = await res.text();
     } catch (e) {
         throw new ServerError('NETWORK', '서버에 연결하지 못했습니다');
@@ -182,7 +196,7 @@ async function once(method, path, body, auth, refreshed = false, keepalive = fal
     }
     let j;
     try { j = JSON.parse(text); } catch (e) {
-        // 우리 Worker가 아닌 Cloudflare 페이지 (배포 직후 · 하루 한도 1027 등)
+        // 서버 함수가 아닌 곳의 답 (배포 직후 · 프로젝트 멈춤 등)
         throw new ServerError(res.status === 429 ? 'RATE_LIMITED' : 'BAD_RESPONSE', `서버 응답이 JSON이 아닙니다 (HTTP ${res.status})`, res.status);
     }
     if (Number.isFinite(j?.serverTime)) gameClock.sync(j.serverTime, { rttMs: Date.now() - t0 });
@@ -204,12 +218,12 @@ async function once(method, path, body, auth, refreshed = false, keepalive = fal
 
 /**
  * 서버 API 호출 → 응답의 data. 실패면 ServerError.
- * @param {object} [o] keepalive(화면이 닫혀도 끝까지 보냄 — 작은 요청만) · body · auth(로그인 토큰 붙임) · retry(연결 실패 · 5xx · 429일 때 다시 보낼 횟수 — 재화가 움직이는 요청은 같은 requestKey라 두 번 처리 안 됨)
+ * @param {object} [o] keepalive(화면이 닫혀도 끝까지 보냄 — 작은 요청만) · body · auth(로그인 토큰 붙임) · login(아직 저장하지 않은 로그인 — 연동 · 기록 고르기 중) · retry(연결 실패 · 5xx · 429일 때 다시 보낼 횟수 — 재화가 움직이는 요청은 같은 requestKey라 두 번 처리 안 됨)
  */
-export async function api(method, path, { body, auth = false, retry = 0, keepalive = false } = {}) {
+export async function api(method, path, { body, auth = false, retry = 0, keepalive = false, login = null } = {}) {
     for (let attempt = 0; ; attempt++) {
         try {
-            return await once(method, path, body, auth, false, keepalive);
+            return await once(method, path, body, auth, false, keepalive, login);
         } catch (e) {
             const again = attempt < retry && (['NETWORK', 'BAD_RESPONSE', 'RATE_LIMITED'].includes(e.code) || e.status >= 500);
             if (!again) throw e;
