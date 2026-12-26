@@ -82,6 +82,7 @@ try {
     const list = (await (await get('/archives', vw)).json()).data;
     check(list.items.length >= 12 && list.items.filter(x => x.kind === 'battle').length === 12, `목록 ${list.items.length}줄`);
     check(list.usage.dbMb > 5 && list.limits.minDays === 0 && list.items[0].week === '2026-12-21' && list.items[0].end === '2026-12-27', '쓰는 양 · 기간 · 최신 주부터', list.usage);
+    check(list.items.filter(x => x.rows).every(x => /^유저 [\d,]+명 · /.test(x.note) && !/NaN|undefined/.test(x.note)), '주마다 요약 글', list.items.map(x => x.note).slice(0, 4));
     let r = await get('/archives/file?kind=battle&week=2026-10-05&part=1', op);
     const got = Buffer.from(await r.arrayBuffer());
     check(r.status === 200 && r.headers.get('content-type') === 'application/gzip' && gunzipSync(got).toString().trimEnd().split('\r\n').length === 25, 'DB에서 지운 주의 파일을 받을 수 있음 (24건 + 제목)');

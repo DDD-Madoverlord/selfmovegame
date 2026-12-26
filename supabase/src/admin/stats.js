@@ -1,4 +1,5 @@
 /* 운영 현황 · 알림 · 경제 · 유지율 (설계_대시보드_데이터 2장의 계산식) — 읽기만 */
+import { CURRENCIES } from './profile.js';
 import { load as loadAlerts } from './settings.js';
 import { rangeOf, rangeView, platformOf, deltaPct, PAID, NO, parse, userRef } from './query.js';
 
@@ -110,7 +111,7 @@ export function register(router) {
     router.add('GET', '/admin/v1/economy', async ctx => {
         const r = rangeOf(ctx), p = platformOf(ctx), db = ctx.env.DB;
         const cur = ctx.url.searchParams.get('currency') || 'dark_matter';
-        if (!['dark_matter', 'shards', 'cores', 'stones', 'spent_stars'].includes(cur)) return { rows: [] };
+        if (!Object.hasOwn(CURRENCIES, cur)) return { rows: [] };
         const [e, s, at] = await Promise.all([
             db.prepare(`SELECT CASE WHEN day >= ?1 THEN 1 ELSE 0 END AS cur, direction, reason, is_paid, sum(amount) AS n, sum(tx_count) AS tx FROM stats_economy_daily WHERE day BETWEEN ?2 AND ?3 AND currency = ?4 AND (?5 = 'all' OR platform = ?5) GROUP BY 1, 2, 3, 4`)
                 .bind(r.from, r.prevFrom, r.to, cur, p).all(),

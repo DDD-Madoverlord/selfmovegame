@@ -2,6 +2,7 @@
 import { ApiError, badInput } from '../lib/http.js';
 import { kindOf, usage, limitsOf } from '../archive.js';
 import { oneOf, parse } from './query.js';
+import { archiveNote } from './profile.js';
 
 const round = v => Math.round(v * 10) / 10;
 export function register(router) {
@@ -10,7 +11,7 @@ export function register(router) {
         const [{ results }, u, limits] = await Promise.all([db.prepare(`SELECT w.kind, w.week, (w.week + 6) AS "end", w.status, w.rows, w.summary, w.done_at, coalesce(sum(f.bytes), 0) AS bytes, count(f.part) AS parts
             FROM archive_weeks w LEFT JOIN archive_files f ON f.kind = w.kind AND f.week = w.week GROUP BY w.kind, w.week ORDER BY w.week DESC, w.kind LIMIT 520`).all(), usage(db), limitsOf(db)]);
         return { usage: { dbMb: round(u.dbMb), liveMb: round(u.liveMb), fileMb: round(u.fileMb) }, limits,
-            items: results.map(r => ({ kind: r.kind, week: r.week, end: r.end, status: r.status, rows: r.rows, bytes: r.bytes, parts: r.parts, summary: parse(r.summary, {}), at: r.done_at })) };
+            items: results.map(r => ({ kind: r.kind, week: r.week, end: r.end, status: r.status, rows: r.rows, bytes: r.bytes, parts: r.parts, note: archiveNote(r.kind, r.rows, parse(r.summary, {})), at: r.done_at })) };
     });
     router.add('GET', '/admin/v1/archives/file', async ctx => {
         const q = ctx.url.searchParams, kind = oneOf(q.get('kind'), ['battle', 'ledger'], 'kind'), week = q.get('week') || '', part = Number(q.get('part'));

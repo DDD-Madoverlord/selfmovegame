@@ -15,9 +15,10 @@ import * as money from './admin/money.js';
 import * as issues from './admin/issues.js';
 import * as settings from './admin/settings.js';
 import * as archives from './admin/archives.js';
+import * as profile from './admin/profile.js';
 
 const router = new Router();
-for (const m of [stats, people, money, issues, settings, archives]) m.register(router);
+for (const m of [stats, people, money, issues, settings, archives, profile]) m.register(router);
 
 export default {
     async fetch(request, env, execCtx) {

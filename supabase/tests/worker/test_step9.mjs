@@ -1,6 +1,8 @@
 // 9단계 검사 (D-186 · D-195): 대시보드가 알려 준 사람 · 권한 · 관리자 API · 환불 완료 처리 · 감사 · 게임 서버와 분리
 //   node tests/worker/test_step9.mjs   (supabase 폴더에서)
-import { startWorker, makeChecker, asAdmin, PROXY_SECRET } from './harness.mjs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { startWorker, makeChecker, asAdmin, PROXY_SECRET, SERVER_DIR } from './harness.mjs';
 import { seedSql } from './admin_seed.mjs';
 
 const { check, done } = makeChecker();
@@ -41,6 +43,12 @@ try {
     r = await get('/nothing'); check(r.status === 404 && r.ready === '1' && (await get('/me')).status === 404 && (await get('/admins')).status === 404 && (await call('POST', '/auth/login', {})).status === 404, '로그인 · 관리자 주소는 이제 없음 · 받아들인 요청은 표시를 붙임', r);
     const gameAdmin = await fetch(`${game.base}/admin/v1/me`);
     check(gameAdmin.status === 404, '게임 서버 주소에는 관리자 API가 없음');
+
+    console.log('[2] 게임이 알려 주는 말 · 메뉴');
+    r = await get('/profile'); const words = { ...r.d.labels.currency, ...Object.fromEntries(r.d.currencies.map(c => [c.id, c.name])) }, known = one(`SELECT string_agg(DISTINCT k, ',') AS k FROM asset_ledger, jsonb_object_keys(currency_delta::jsonb) k`).k.split(',');
+    const codes = [...new Set(['src/routes', 'src/lib', '../js/engine_v2/rules'].flatMap(d => readdirSync(join(SERVER_DIR, d)).map(f => readFileSync(join(SERVER_DIR, d, f), 'utf8'))).join('\n').matchAll(/(?:reason|action|pay\()\s*:?\s*'([A-Z][A-Z_]+)'/g).map(m => m[1]))];
+    check(r.ok && r.d.userPrefix === 'MO' && known.every(k => words[k]) && codes.length > 8 && codes.every(c => r.d.labels.action[c]), `재화 ${known.length}가지 · 서버가 쓰는 행동 코드 ${codes.length}가지에 모두 이름이 있음`, [known.filter(k => !words[k]), codes.filter(c => !r.d.labels.action[c]), codes]);
+    const wallet = (await get('/users/MO-000001')).d.wallet; check(r.d.wallet.every(w => w.id in wallet) && r.d.wallet.length === Object.keys(wallet).length && (await Promise.all(r.d.currencies.map(c => get('/economy?currency=' + c.id)))).every(x => x.d.kpis), '잔고 · 경제 화면이 알려 준 재화와 맞음');
 
     console.log('[3] 운영 현황');
     r = await get('/overview?period=7');

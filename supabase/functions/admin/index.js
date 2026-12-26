@@ -124,22 +124,80 @@ var logStmt = (ctx, action, type, id, before, after, memo = null) => ctx.env.DB.
 var stats_exports = {};
 __export(stats_exports, {
   mainKpis: () => mainKpis,
-  register: () => register2,
+  register: () => register3,
   retentionSummary: () => retentionSummary
 });
+
+// src/admin/profile.js
+var profile_exports = {};
+__export(profile_exports, {
+  CURRENCIES: () => CURRENCIES,
+  archiveNote: () => archiveNote,
+  register: () => register
+});
+var CURRENCIES = { dark_matter: "DM", shards: "조각", cores: "코어", stones: "승급석", spent_stars: "별(사용)" };
+var PROFILE = {
+  userPrefix: "MO",
+  pages: ["overview", "users", "payments", "errors", "audit", "economy", "retention", "archive", "settings"],
+  currencies: Object.entries(CURRENCIES).map(([id, name]) => ({ id, name })),
+  wallet: [["dm", "보유 DM"], ["shards", "조각"], ["cores", "코어"], ["stones", "승급석"], ["stars", "별"]].map(([id, name]) => ({ id, name })),
+  archives: [{ id: "battle", name: "판 기록" }, { id: "ledger", name: "습득 · 소모 내역" }],
+  labels: {
+    currency: { stars: "별(사용)", star_count: "별(획득)" },
+    action: {
+      BATTLE_STAGE: "스테이지",
+      BATTLE_BOSS: "보스 러시",
+      BATTLE_TOWER: "무한의 탑",
+      BATTLE_SMASH: "파괴 작전",
+      OFFLINE: "방치 보상",
+      DISPATCH_START: "파견 보냄",
+      DISPATCH_COLLECT: "파견 보상",
+      PASS_DAILY: "패스 보상",
+      IAP_GRANT: "구매 지급",
+      TUTORIAL: "튜토리얼 보상",
+      LINK_REWARD: "연동 보상",
+      MIGRATION: "기록 연동",
+      SAVE_SYNC: "강화 · 구매",
+      STAMINA_BUY: "피로도 충전",
+      PET_GRANT: "펫 지급",
+      PART_BUY: "파츠 구매",
+      PART_UPGRADE: "파츠 강화",
+      GRADE_UP: "등급 올리기",
+      CRAFT: "제작",
+      SKILL_UP: "스킬 강화",
+      MODULE_BUY: "모듈 구매",
+      MODULE_UP: "모듈 강화",
+      RESEARCH: "연구",
+      CHAR_UNLOCK: "캐릭터 해금",
+      TRAIT: "특성",
+      SKIN: "외형",
+      PET_UP: "펫 강화",
+      ADMIN_GRANT: "운영 지급",
+      ADMIN_RECLAIM: "운영 회수",
+      REFUND_RECLAIM: "환불 회수"
+    },
+    result: { win: "클리어", lose: "패배", quit: "포기", timeout: "시간 초과" },
+    difficulty: { normal: "노말", hard: "하드", hell: "헬", nightmare: "나이트메어" }
+  }
+};
+var n = (v) => Number(v || 0).toLocaleString("ko-KR");
+var archiveNote = (kind, rows, s) => rows ? [`유저 ${n(s.users)}명`, ...kind === "battle" ? [`클리어 ${Math.round((s.wins || 0) / rows * 100)}%`, `DM ${n(s.dm)}`, s.suspicious && `의심 ${n(s.suspicious)}건`] : [`강화·구매 ${n(s.upgrades)}건`, s.paid && `유료 ${n(s.paid)}건`]].filter(Boolean).join(" · ") : "";
+function register(router2) {
+  router2.add("GET", "/admin/v1/profile", async () => PROFILE);
+}
 
 // src/admin/settings.js
 var settings_exports = {};
 __export(settings_exports, {
   load: () => load,
-  register: () => register
+  register: () => register2
 });
 
 // src/admin/query.js
 var DAY = 864e5;
 var PAID = `('verified', 'fulfilled', 'refunded')`;
 var dayStart = (day) => Date.parse(`${day}T00:00:00+09:00`);
-var pad = (p, id, n) => `${p}-${String(id).padStart(n, "0")}`;
+var pad = (p, id, n2) => `${p}-${String(id).padStart(n2, "0")}`;
 var NO = { user: (id) => pad("MO", id, 6), pay: (id) => pad("PAY", id, 6), ref: (id) => pad("REF", id, 4), bug: (id) => pad("BUG", id, 4), err: (id) => pad("ERR", id, 4), aud: (id) => pad("AUD", id, 4) };
 function idOf(prefix, v) {
   const m = new RegExp(`^${prefix}-(\\d{1,12})$`).exec(v || "");
@@ -148,20 +206,20 @@ function idOf(prefix, v) {
 }
 function rangeOf(ctx) {
   const p = ctx.url.searchParams.get("period") || "7";
-  const n = { today: 1, 7: 7, 30: 30 }[p];
-  if (!n) throw badInput("period는 today · 7 · 30", { field: "period" });
+  const n2 = { today: 1, 7: 7, 30: 30 }[p];
+  if (!n2) throw badInput("period는 today · 7 · 30", { field: "period" });
   const at = (i) => kstDayKey(ctx.now - i * DAY);
   return {
     period: p,
-    n,
-    from: at(n - 1),
+    n: n2,
+    from: at(n2 - 1),
     to: at(0),
-    prevFrom: at(2 * n - 1),
-    prevTo: at(n),
-    t0: dayStart(at(n - 1)),
+    prevFrom: at(2 * n2 - 1),
+    prevTo: at(n2),
+    t0: dayStart(at(n2 - 1)),
     t1: dayStart(at(0)) + DAY,
-    days: Array.from({ length: n }, (_, i) => at(n - 1 - i)),
-    prevDays: Array.from({ length: n }, (_, i) => at(2 * n - 1 - i))
+    days: Array.from({ length: n2 }, (_, i) => at(n2 - 1 - i)),
+    prevDays: Array.from({ length: n2 }, (_, i) => at(2 * n2 - 1 - i))
   };
 }
 var rangeView = (r) => ({ from: r.from, to: r.to, prevFrom: r.prevFrom, prevTo: r.prevTo });
@@ -210,7 +268,7 @@ async function load(db) {
   const m = Object.fromEntries(results.map((r) => [r.key, parse(r.value, {})]));
   return Object.fromEntries(Object.entries(ALERTS).map(([k, key]) => [k, m[key] || { on: true }]));
 }
-function register(router2) {
+function register2(router2) {
   router2.add("GET", "/admin/v1/settings", async (ctx) => ({ alerts: await load(ctx.env.DB) }));
   router2.add("PUT", "/admin/v1/settings", async (ctx) => {
     const body = await readJson(ctx.request, 4096), db = ctx.env.DB, cur = await load(db), stmts = [];
@@ -232,7 +290,7 @@ function register(router2) {
 // src/admin/stats.js
 var sum = (rows, days, key = "value") => {
   const m = Object.fromEntries(rows.map((r) => [r.day, r[key] || 0]));
-  return days.reduce((n, d) => n + (m[d] || 0), 0);
+  return days.reduce((n2, d) => n2 + (m[d] || 0), 0);
 };
 var series = (rows, days, key = "value") => {
   const m = Object.fromEntries(rows.map((r) => [r.day, r[key] || 0]));
@@ -265,8 +323,8 @@ async function mainKpis(ctx, r, p) {
 async function retentionSummary(db, p, now) {
   const { results } = await db.prepare(`SELECT cohort_day, cohort_size, d1, d7, d30 FROM stats_retention WHERE platform = ? ORDER BY cohort_day DESC LIMIT 60`).bind(p).all();
   const avg = (rows, k) => {
-    const ok2 = rows.filter((x) => x[k] != null), n = ok2.reduce((a, x) => a + x.cohort_size, 0);
-    return n ? Math.round(ok2.reduce((a, x) => a + x[k] * x.cohort_size, 0) / n * 1e3) / 10 : null;
+    const ok2 = rows.filter((x) => x[k] != null), n2 = ok2.reduce((a, x) => a + x.cohort_size, 0);
+    return n2 ? Math.round(ok2.reduce((a, x) => a + x[k] * x.cohort_size, 0) / n2 * 1e3) / 10 : null;
   };
   const cur = results.slice(0, 30), prev = results.slice(30);
   const d1 = avg(cur, "d1"), p1 = avg(prev, "d1");
@@ -285,12 +343,12 @@ async function openIssues(ctx) {
     db.prepare(`SELECT (SELECT count(*) FROM error_groups WHERE status IN ('new', 'investigating')) + (SELECT count(*) FROM bug_reports WHERE status IN ('received', 'investigating', 'need_info')) AS errors,
             (SELECT count(*) FROM audit_flags WHERE status IN ('open', 'reviewing')) AS audits, (SELECT count(*) FROM refund_requests WHERE status IN ('received', 'reviewing', 'store_processing')) AS refunds`)
   ]);
-  const list = [], p = pay.results[0], a = audit.results[0], spikes = on.errorSpike.on ? parse(al.results[0]?.value, {}).errorSpikes || [] : [], n = nav.results[0];
+  const list = [], p = pay.results[0], a = audit.results[0], spikes = on.errorSpike.on ? parse(al.results[0]?.value, {}).errorSpikes || [] : [], n2 = nav.results[0];
   if (p.n && on.unfulfilled.on) list.push({ kind: "payment", title: "결제 후 상품 미지급", desc: "결제는 끝났지만 상품이 지급되지 않았습니다", badge: `${p.n}건`, at: p.at });
   for (const s of spikes) list.push({ kind: "error", id: NO.err(s.id), title: "오류 증가", desc: `${s.title} · 최근 1시간 ${s.affected}명`, badge: "높음", at: al.results[0].updated_at });
   if (a.n && on.auditHigh.on) list.push({ kind: "audit", title: "고위험 의심 계정", desc: a.reason, badge: `${a.n}건`, at: a.at });
-  if (n.refunds) list.push({ kind: "refund", title: "처리할 환불 요청", desc: "접수 · 검토 · 스토어 처리 중", badge: `${n.refunds}건`, at: null });
-  return { list, unfulfilled: on.unfulfilled.on ? p.n : 0, navCounts: { errors: n.errors, audits: n.audits, refunds: n.refunds } };
+  if (n2.refunds) list.push({ kind: "refund", title: "처리할 환불 요청", desc: "접수 · 검토 · 스토어 처리 중", badge: `${n2.refunds}건`, at: null });
+  return { list, unfulfilled: on.unfulfilled.on ? p.n : 0, navCounts: { errors: n2.errors, audits: n2.audits, refunds: n2.refunds } };
 }
 async function hourly(db, day, p) {
   const all = p === "all";
@@ -334,7 +392,7 @@ var PATHS = {
   ADMIN_RECLAIM: "운영 지급 · 회수",
   REFUND_RECLAIM: "운영 지급 · 회수"
 };
-function register2(router2) {
+function register3(router2) {
   router2.add("GET", "/admin/v1/notifications", async (ctx) => {
     const i = await openIssues(ctx);
     return { items: i.list, navCounts: i.navCounts };
@@ -375,13 +433,13 @@ function register2(router2) {
   router2.add("GET", "/admin/v1/economy", async (ctx) => {
     const r = rangeOf(ctx), p = platformOf(ctx), db = ctx.env.DB;
     const cur = ctx.url.searchParams.get("currency") || "dark_matter";
-    if (!["dark_matter", "shards", "cores", "stones", "spent_stars"].includes(cur)) return { rows: [] };
+    if (!Object.hasOwn(CURRENCIES, cur)) return { rows: [] };
     const [e, s, at] = await Promise.all([
       db.prepare(`SELECT CASE WHEN day >= ?1 THEN 1 ELSE 0 END AS cur, direction, reason, is_paid, sum(amount) AS n, sum(tx_count) AS tx FROM stats_economy_daily WHERE day BETWEEN ?2 AND ?3 AND currency = ?4 AND (?5 = 'all' OR platform = ?5) GROUP BY 1, 2, 3, 4`).bind(r.from, r.prevFrom, r.to, cur, p).all(),
       db.prepare(`SELECT count(*) AS n FROM audit_flags WHERE rule LIKE 'economy.%' AND created_at >= ? AND created_at < ?`).bind(r.t0, r.t1).first(),
       generatedAt(db)
     ]);
-    const tot = (c, d) => e.results.filter((x) => x.cur === c && x.direction === d).reduce((n, x) => n + x.n, 0);
+    const tot = (c, d) => e.results.filter((x) => x.cur === c && x.direction === d).reduce((n2, x) => n2 + x.n, 0);
     const earned = tot(1, "earn"), spent = tot(1, "spend"), pe = tot(0, "earn"), ps = tot(0, "spend");
     const g = /* @__PURE__ */ new Map();
     for (const x of e.results) {
@@ -409,7 +467,7 @@ function register2(router2) {
 // src/admin/people.js
 var people_exports = {};
 __export(people_exports, {
-  register: () => register3
+  register: () => register4
 });
 var USER_STATUS = ["active", "review", "restricted", "banned"];
 var AUDIT_STATUS = ["open", "reviewing", "normal", "sanction_review", "sanctioned"];
@@ -419,10 +477,10 @@ async function userByNo(ctx) {
   if (!u) throw notFound();
   return u;
 }
-async function history(db, uid, n) {
+async function history(db, uid, n2) {
   const [b, l] = await db.batch([
-    db.prepare(`SELECT request_key, created_at, mode, stage_id, step, difficulty, result, clear_time_ms, currency_delta, items, suspicious FROM battle_logs WHERE user_id = ? ORDER BY request_key DESC LIMIT ?`).bind(uid, n),
-    db.prepare(`SELECT request_key, created_at, action, is_paid, currency_delta, items, detail, ref_id FROM asset_ledger WHERE user_id = ? ORDER BY request_key DESC LIMIT ?`).bind(uid, n)
+    db.prepare(`SELECT request_key, created_at, mode, stage_id, step, difficulty, result, clear_time_ms, currency_delta, items, suspicious FROM battle_logs WHERE user_id = ? ORDER BY request_key DESC LIMIT ?`).bind(uid, n2),
+    db.prepare(`SELECT request_key, created_at, action, is_paid, currency_delta, items, detail, ref_id FROM asset_ledger WHERE user_id = ? ORDER BY request_key DESC LIMIT ?`).bind(uid, n2)
   ]);
   return [
     ...b.results.map((x) => ({
@@ -451,9 +509,9 @@ async function history(db, uid, n) {
         ref: x.ref_id
       };
     })
-  ].sort((a, c) => c.at - a.at).slice(0, n);
+  ].sort((a, c) => c.at - a.at).slice(0, n2);
 }
-function register3(router2) {
+function register4(router2) {
   router2.add("GET", "/admin/v1/users", async (ctx) => {
     const r = rangeOf(ctx), p = platformOf(ctx), pg2 = paging(ctx), s = searchOf(ctx), st = statusOf(ctx, USER_STATUS);
     const [k, { results }, total] = await Promise.all([
@@ -577,7 +635,7 @@ function register3(router2) {
 // src/admin/money.js
 var money_exports = {};
 __export(money_exports, {
-  register: () => register4
+  register: () => register5
 });
 
 // ../js/engine_v2/shopCatalog_v2.js
@@ -591,7 +649,7 @@ var OPEN = `('received', 'reviewing', 'store_processing')`;
 var notFound2 = () => new ApiError(404, "NOT_FOUND", "찾지 못했습니다");
 var payRow = (p) => ({ id: NO.pay(p.id), user: userRef(p), product: p.product, productId: p.product_id, amount: p.amount_krw, status: p.status, platform: p.platform, isTest: !!p.is_test, at: p.created_at });
 var refRow = (r) => ({ id: NO.ref(r.id), paymentId: NO.pay(r.purchase_id), user: userRef(r), product: r.product, reason: r.reason, amount: r.amount_krw, status: r.status, usageState: r.usage_state, usageNote: r.usage_note, platform: r.platform, isTest: !!r.is_test, at: r.created_at });
-function register4(router2) {
+function register5(router2) {
   router2.add("GET", "/admin/v1/payments/summary", async (ctx) => {
     const r = rangeOf(ctx), p = platformOf(ctx), db = ctx.env.DB, span = r.t1 - r.t0;
     const [m, f, u, q] = await db.batch([
@@ -699,14 +757,14 @@ function register4(router2) {
 // src/admin/issues.js
 var issues_exports = {};
 __export(issues_exports, {
-  register: () => register5
+  register: () => register6
 });
 var ERR = ["new", "investigating", "resolved", "ignored"];
 var BUG = ["received", "investigating", "need_info", "resolved", "closed"];
 var LEVEL = ["high", "medium", "low"];
 var notFound3 = () => new ApiError(404, "NOT_FOUND", "찾지 못했습니다");
 var guest = (r) => userRef(r) || { no: null, nickname: `게스트 · ${String(r.install_id || "").slice(-6)}` };
-function register5(router2) {
+function register6(router2) {
   router2.add("GET", "/admin/v1/monitoring", async (ctx) => {
     const r = rangeOf(ctx), p = platformOf(ctx), pg2 = paging(ctx), s = searchOf(ctx), st = statusOf(ctx, [.../* @__PURE__ */ new Set([...ERR, ...BUG])]), db = ctx.env.DB;
     const source = oneOf(ctx.url.searchParams.get("source") || "all", ["all", "automatic", "user"], "source");
@@ -809,7 +867,7 @@ function register5(router2) {
 // src/admin/archives.js
 var archives_exports = {};
 __export(archives_exports, {
-  register: () => register6
+  register: () => register7
 });
 
 // src/archive.js
@@ -841,7 +899,7 @@ var spends = (s) => Object.entries(obj(s).totals || {}).map(([k, v]) => {
   return `${SPEND[a] || a} ${CUR[c === "stars" ? "spent_stars" : c] || c} -${v}`;
 }).join(" / ");
 var when = (ms) => new Date(ms + 9 * HOUR).toISOString().slice(0, 19).replace("T", " ");
-var no = (n) => `MO-${String(n).padStart(6, "0")}`;
+var no = (n2) => `MO-${String(n2).padStart(6, "0")}`;
 var KINDS = {
   battle: {
     table: "battle_logs",
@@ -903,7 +961,7 @@ async function limitsOf(db) {
 
 // src/admin/archives.js
 var round = (v) => Math.round(v * 10) / 10;
-function register6(router2) {
+function register7(router2) {
   router2.add("GET", "/admin/v1/archives", async (ctx) => {
     const db = ctx.env.DB;
     const [{ results }, u, limits] = await Promise.all([db.prepare(`SELECT w.kind, w.week, (w.week + 6) AS "end", w.status, w.rows, w.summary, w.done_at, coalesce(sum(f.bytes), 0) AS bytes, count(f.part) AS parts
@@ -911,7 +969,7 @@ function register6(router2) {
     return {
       usage: { dbMb: round(u.dbMb), liveMb: round(u.liveMb), fileMb: round(u.fileMb) },
       limits,
-      items: results.map((r) => ({ kind: r.kind, week: r.week, end: r.end, status: r.status, rows: r.rows, bytes: r.bytes, parts: r.parts, summary: parse(r.summary, {}), at: r.done_at }))
+      items: results.map((r) => ({ kind: r.kind, week: r.week, end: r.end, status: r.status, rows: r.rows, bytes: r.bytes, parts: r.parts, note: archiveNote(r.kind, r.rows, parse(r.summary, {})), at: r.done_at }))
     };
   });
   router2.add("GET", "/admin/v1/archives/file", async (ctx) => {
@@ -927,7 +985,7 @@ function register6(router2) {
 
 // src/admin.js
 var router = new Router();
-for (const m of [stats_exports, people_exports, money_exports, issues_exports, settings_exports, archives_exports]) m.register(router);
+for (const m of [stats_exports, people_exports, money_exports, issues_exports, settings_exports, archives_exports, profile_exports]) m.register(router);
 var admin_default = {
   async fetch(request, env2, execCtx) {
     const now = Date.now(), url = new URL(request.url);
@@ -959,8 +1017,8 @@ var cache = /* @__PURE__ */ new Map();
 function toPg(sql) {
   let out = cache.get(sql);
   if (out) return out;
-  let n = 0;
-  out = sql.replace(/'(?:[^']|'')*'|\?(\d*)/g, (m, d) => m[0] === "'" ? m : `$${d || ++n}`);
+  let n2 = 0;
+  out = sql.replace(/'(?:[^']|'')*'|\?(\d*)/g, (m, d) => m[0] === "'" ? m : `$${d || ++n2}`);
   if (cache.size > 500) cache.clear();
   cache.set(sql, out);
   return out;
