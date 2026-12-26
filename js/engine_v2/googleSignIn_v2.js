@@ -13,17 +13,22 @@
      - 개발 환경(localhost · 개발판 앱): 기본은 가짜 토큰 그대로(검사 · 테스터 흐름). 주소에 ?google=real 을 한 번 붙이면
        이 기기에 기억하고 실제 구글 로그인을 쓴다. ?google=fake 로 되돌림.
        주소를 바꿀 수 없는 개발판 앱은 빌드가 window.madOverlordGoogleReal = true 를 넣음 (app/release.py --google-real).
+   앱에서 '취소'가 설정 문제일 때 (12-26 스토어 앱에서 겪음): 구글 콘솔에 앱 서명 키의 SHA-1이 빠져 있으면 구글이 계정 창을 닫고
+   취소로 돌려줌. 플러그인이 내용으로 가려낸 것(CONFIG)과, 사람이 닫기에는 너무 빨리 돌아온 취소는 'google'(로그인 실패)로 보여 주고
+   오류 기록에 구글이 준 내용 · 이 앱의 서명 SHA-1을 남긴다(관리자 대시보드의 오류 묶음에서 보임).
    돌려주는 것: idToken 문자열. 못 받으면 reason이 붙은 오류 — cancel(취소) · net(스크립트를 못 받음) · no_account(기기에 구글 계정 없음)
    · google(그 밖의 구글 로그인 실패) · not_ready(이 앱 묶음에 로그인 기능이 없음).
    ========================================================================== */
 
 import { devToolsAllowed } from './devGate_v2.js';
+import { reportError } from './errorLog_v2.js';
 
 /** 구글 클라우드 콘솔의 '웹 애플리케이션' OAuth 클라이언트 ID (공개 값 — 보안 비밀번호가 아님) */
 export const GOOGLE_WEB_CLIENT_ID = '175467045170-mdsc50oq9n4hcr5ggk2456j52sinrtpv.apps.googleusercontent.com';
 
 const GSI_SRC = 'https://accounts.google.com/gsi/client';
 const MODE_KEY = 'mo_dev_google_mode';
+const QUICK_CANCEL_MS = 1500;   // 계정 창이 뜨고 사람이 닫기까지 이보다 빨리 '취소'가 오면 구글이 스스로 닫은 것으로 봄 (어림값)
 
 const fail = (reason, message) => Object.assign(new Error(message), { reason });
 function stored(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -122,13 +127,19 @@ async function signInApp() {
     const plugin = globalThis.Capacitor?.Plugins?.GoogleSignIn;
     if (!plugin?.signIn) throw fail('not_ready', '이 앱 묶음에 구글 로그인 기능이 없음');
     let r;
+    const started = Date.now();
     try {
         r = await plugin.signIn({ clientId: clientId() });
     } catch (e) {
         const code = e && e.code;
-        if (code === 'CANCELED') throw fail('cancel', '구글 로그인을 취소함');
+        const took = Date.now() - started;
+        const quick = code === 'CANCELED' && took < (globalThis.madOverlordQuickCancelMs ?? QUICK_CANCEL_MS);
+        if (code === 'CANCELED' && !quick) throw fail('cancel', '구글 로그인을 취소함');
+        const detail = String(e?.data?.detail || e?.message || code || '').slice(0, 160);
+        const note = `구글 로그인 실패(앱): ${code || '?'}${quick ? ' (너무 빠른 취소)' : ''} · ${detail} · ${took}ms · 서명 ${e?.data?.cert || '?'}`;
+        reportError(new Error(note), 'google_signin');
         if (code === 'NO_CREDENTIAL') throw fail('no_account', '기기에 구글 계정이 없음');
-        throw fail('google', `구글 로그인 실패: ${(e && e.message) || code || ''}`);
+        throw fail('google', note);
     }
     if (!r || typeof r.idToken !== 'string' || !r.idToken) throw fail('google', '구글이 ID 토큰을 주지 않음');
     return r.idToken;

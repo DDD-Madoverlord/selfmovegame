@@ -81,7 +81,17 @@ def run(ctx):
         let asked = null, cleared = 0;
         out.ok = await run({ signIn: async o => { asked = o.clientId; return { idToken: 'x.y.z' }; } });
         out.id = asked === gs.GOOGLE_WEB_CLIENT_ID;
-        out.cancel = await run({ signIn: async () => { throw Object.assign(new Error('취소'), { code: 'CANCELED' }); } });
+        const { readErrorLog, clearErrorLog } = await import('/js/engine_v2/errorLog_v2.js');
+        clearErrorLog();
+        const wait = ms => new Promise(r => setTimeout(r, ms));
+        window.madOverlordQuickCancelMs = 300;
+        out.cancel = await run({ signIn: async () => { await wait(450); throw Object.assign(new Error('취소'), { code: 'CANCELED' }); } });
+        out.logAfterCancel = readErrorLog().length;
+        out.quick = await run({ signIn: async () => { throw Object.assign(new Error('x'), { code: 'CANCELED', data: { detail: 'activity is cancelled', cert: 'AA:BB' } }); } });
+        out.config = await run({ signIn: async () => { await wait(450); throw Object.assign(new Error('x'), { code: 'CONFIG', data: { detail: '[16] Account reauth failed', cert: 'AA:BB' } }); } });
+        const log = readErrorLog().map(e => e.message);
+        out.logged = log.length === 2 && log[0].includes('너무 빠른 취소') && log[1].includes('[16] Account reauth failed') && log.every(m => m.includes('서명 AA:BB'));
+        delete window.madOverlordQuickCancelMs;
         out.none = await run({ signIn: async () => { throw Object.assign(new Error('없음'), { code: 'NO_CREDENTIAL' }); } });
         out.other = await run({ signIn: async () => { throw Object.assign(new Error('x'), { code: 'FAILED' }); } });
         out.empty = await run({ signIn: async () => ({}) });
@@ -91,6 +101,8 @@ def run(ctx):
         out.noDialog = !document.querySelector('.v2-gsi');
         if (keep === undefined) delete window.Capacitor; else window.Capacitor = keep;
         return out;""")
+    ctx.check(st.pop('logAfterCancel') == 0 and st.pop('quick') == {'reason': 'google'} and st.pop('config') == {'reason': 'google'} and st.pop('logged') is True,
+              '앱: 사람이 닫은 취소는 기록 없이 cancel · 너무 빠른 취소와 설정 오류(CONFIG)는 google + 오류 기록에 구글 내용 · 서명 SHA-1', str(st))
     ctx.check(st == {'ok': {'token': 'x.y.z'}, 'id': True, 'cancel': {'reason': 'cancel'}, 'none': {'reason': 'no_account'},
                      'other': {'reason': 'google'}, 'empty': {'reason': 'google'}, 'missing': {'reason': 'not_ready'}, 'cleared': 1, 'noDialog': True},
               '앱: 기기 플러그인에 웹 클라이언트 ID를 넘김 · 오류 코드별 이유 · 로그아웃 뒤 기억 지움 · 웹 창을 띄우지 않음', str(st))
