@@ -80,7 +80,6 @@ const PATHS = {   // 원장 사유 → 대시보드 경로 (설계_테이블_D1 
 };
 
 export function register(router) {
-    router.add('GET', '/admin/v1/me', async ctx => ({ ...ctx.admin, environment: ctx.env.ENVIRONMENT }));
 
     router.add('GET', '/admin/v1/notifications', async ctx => {
         const i = await openIssues(ctx);

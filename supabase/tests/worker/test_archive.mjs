@@ -78,19 +78,14 @@ try {
 
     console.log('[4] 대시보드');
     admin = await startWorker({ config: 'admin', sharedState: w.state, ready: '/admin/v1/me', supabaseUrl: w.fake.url, port: 9400 + Math.floor(Math.random() * 300) });
-    const mk = async (email, role) => {   // 로그인된 쿠키
-        const { createHash } = await import('node:crypto'), tok = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
-        w.sql(`INSERT INTO admins (email, name, role, created_at) VALUES ('${email}', '이름', '${role}', 0)`); w.sql(`INSERT INTO admin_sessions (token_hash, email, created_at, expires_at) VALUES ('${createHash('sha256').update(tok).digest('hex')}', '${email}', 0, 9999999999999)`);
-        return `mo_admin=${tok}`;
-    };
-    const op = await mk('op@x.y', 'operator'), vw = await mk('vw@x.y', 'viewer'), get = (p, cookie) => fetch(`${admin.base}/admin/v1${p}`, { headers: cookie ? { cookie } : {} });
+    const op = 'operator', vw = 'viewer', get = (p, role) => fetch(`${admin.base}/admin/v1${p}`, { headers: role ? { 'test-role': role } : {} });
     const list = (await (await get('/archives', vw)).json()).data;
     check(list.items.length >= 12 && list.items.filter(x => x.kind === 'battle').length === 12, `목록 ${list.items.length}줄`);
     check(list.usage.dbMb > 5 && list.limits.minDays === 0 && list.items[0].week === '2026-12-21' && list.items[0].end === '2026-12-27', '쓰는 양 · 기간 · 최신 주부터', list.usage);
     let r = await get('/archives/file?kind=battle&week=2026-10-05&part=1', op);
     const got = Buffer.from(await r.arrayBuffer());
     check(r.status === 200 && r.headers.get('content-type') === 'application/gzip' && gunzipSync(got).toString().trimEnd().split('\r\n').length === 25, 'DB에서 지운 주의 파일을 받을 수 있음 (24건 + 제목)');
-    check((await get('/archives/file?kind=battle&week=2026-10-05&part=1', vw)).status === 403 && (await get('/archives/file?kind=battle&week=2026-10-05&part=1')).status === 401, '보기만 권한 · 로그인 안 한 사람은 파일을 못 받음');
+    check((await get('/archives/file?kind=battle&week=2026-10-05&part=1', vw)).status === 403 && (await get('/archives/file?kind=battle&week=2026-10-05&part=1')).status === 401, '보기만 권한 · 누구인지 없는 요청은 파일을 못 받음');
     check((await get('/archives/file?kind=battle&week=2026-10-05&part=9', op)).status === 404 && (await get('/archives/file?kind=../x&week=2026-10-05&part=1', op)).status === 400 && (await get("/archives/file?kind=battle&week=2026-10-05'&part=1", op)).status === 400, '없는 파일 · 이상한 주소 거부');
     check(one(`SELECT target_id FROM admin_actions WHERE action = 'archive.download'`)?.target_id === 'battle 2026-10-05', '누가 받았는지 작업 이력에 남음');
     code = done();

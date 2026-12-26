@@ -1,103 +1,46 @@
-// 9단계 검사 (D-186 · D-187): 관리자 로그인 · 비밀번호 · 역할 · 관리자 API · 환불 완료 처리 · 감사 · 게임 서버와 분리
+// 9단계 검사 (D-186 · D-195): 대시보드가 알려 준 사람 · 권한 · 관리자 API · 환불 완료 처리 · 감사 · 게임 서버와 분리
 //   node tests/worker/test_step9.mjs   (supabase 폴더에서)
-import { createHash } from 'node:crypto';
-import { startWorker, makeChecker, PROXY_SECRET } from './harness.mjs';
-import { seedSql, SETUP_CODE } from './admin_seed.mjs';
+import { startWorker, makeChecker, asAdmin, PROXY_SECRET } from './harness.mjs';
+import { seedSql } from './admin_seed.mjs';
 
 const { check, done } = makeChecker();
 const left = 86400000 - ((Date.now() + 9 * 3600000) % 86400000);
 if (left < 240000) { console.log(`한국 0시가 지날 때까지 ${Math.ceil(left / 1000)}초 기다림`); await new Promise(r => setTimeout(r, left + 2000)); }
 const game = await startWorker();
-let admin = null, open = null, code = 1;
-// 화면이 비밀번호를 바꿔서 보내는 값(64자리)만 흉내 — 진짜 계산(key.js)은 대시보드 git에서 시험
-const adminKey = async (mail, pw) => createHash('sha256').update(`${mail.trim().toLowerCase()}:${pw}`).digest('hex');
-const ME = 'local-admin@localhost', PW = '파란 고래가 춤춘다 77';
+let admin = null, code = 1;
+const ME = 'local-admin@localhost';
 try {
     game.sqlFile(seedSql());
     admin = await startWorker({ config: 'wrangler.admin.jsonc', sharedState: game.state, ready: '/admin/v1/me', port: 9400 + Math.floor(Math.random() * 300) });
-    let cookie = '', ip = 1;
-    const call = async (method, path, body, headers = { 'x-admin': '1' }, jar = cookie) => {
-        const r = await fetch(`${admin.base}/admin/v1${path}`, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), 'cf-connecting-ip': `10.9.0.${ip}`, ...(jar ? { cookie: jar } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined });
+    let as = 'owner';
+    const call = async (method, path, body, who = { 'test-role': as }) => {
+        const r = await fetch(`${admin.base}/admin/v1${path}`, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...who }, body: body ? JSON.stringify(body) : undefined });
         const j = await r.json();
-        return { status: r.status, ok: j.ok, d: j.data, code: j.error?.code, error: j.error, set: r.headers.get('set-cookie') || '' };
+        return { status: r.status, ok: j.ok, d: j.data, code: j.error?.code, error: j.error, ready: r.headers.get('x-mo-ready') };
     };
-    const get = p => call('GET', p), role = r => game.sql(`UPDATE admins SET role = '${r}' WHERE email = 'local-admin@localhost'`), one = q => game.sql(q)[0];
+    const get = p => call('GET', p), role = r => { as = r; }, one = q => game.sql(q)[0];
     let r;
 
-    console.log('[0] 비밀번호 · 로그인');
-    const key = await adminKey(ME, PW), jarOf = x => x.set.split(';')[0];
-    r = await get('/me'); check(r.status === 401 && (await call('POST', '/auth/login', { email: ME, key })).status === 401, '로그인 전 · 비밀번호를 정하기 전 → 막음', r);
-    ip++;
-    check((await call('POST', '/auth/setup', { email: ME, code: 'wrong-code-0123456789abcdef', key })).code === 'SETUP_EXPIRED', '틀린 링크 → 막음');
-    const twice = await Promise.all([1, 2].map(() => call('POST', '/auth/setup', { email: ME, code: SETUP_CODE, key })));
-    check(twice.filter(x => x.ok).length === 1, '비밀번호 정하기 링크는 동시에 눌러도 한 번만', twice.map(x => x.code || 'ok'));
-    r = twice.find(x => x.ok); cookie = jarOf(r);
-    check(/HttpOnly/.test(r.set) && /SameSite=Strict/.test(r.set) && /Max-Age=43200/.test(r.set), '쿠키: 스크립트가 못 읽음 · 다른 사이트에서 안 붙음 · 12시간', r.set);
-    const stored = one(`SELECT password_hash AS p, setup_hash AS s FROM admins WHERE email = '${ME}'`), sess = one('SELECT token_hash AS t FROM admin_sessions');
-    check(stored.p && stored.p !== key && !stored.s && !cookie.includes(sess.t), 'DB에는 비밀번호 값도 쿠키 값도 그대로 있지 않음');
-    ip++;
-    r = await call('POST', '/auth/login', { email: ME.toUpperCase(), key }, undefined, ''); const jar2 = jarOf(r);
-    check(r.ok && (await call('GET', '/me', null, {}, jar2)).ok, '로그인 → 다른 기기에서도 됨');
-    const bad = await adminKey(ME, 'wrong password 1234'), wrong = [await call('POST', '/auth/login', { email: ME, key: bad }), await call('POST', '/auth/login', { email: 'nobody@example.com', key })];
-    check(wrong.every(x => x.status === 401 && x.error.message === wrong[0].error.message), '비밀번호가 틀려도 없는 계정이어도 같은 답');
-    ip++;
-    let many = await Promise.all(Array.from({ length: 9 }, () => call('POST', '/auth/login', { email: ME, key: bad })));
-    check(many.filter(x => x.status === 401).length === 5 && many.filter(x => x.status === 429).length === 4 && (await call('POST', '/auth/login', { email: ME, key })).status === 429, '동시에 9번 틀림 → 5번까지만 받고 그 주소는 15분 막음 (맞는 비밀번호도)', many.map(x => x.status));
-    ip++;
-    check((await call('POST', '/auth/login', { email: ME, key }, undefined, '')).ok, '다른 주소의 진짜 관리자는 계속 로그인됨');
-    ip++;
-    check((await call('POST', '/auth/login', { email: ME, key }, {}, '')).status === 403 && (await call('POST', '/auth/login', { email: ME, key }, { 'x-admin': '1', origin: 'https://evil.example' }, '')).status === 403, '다른 사이트에서 보낸 로그인 → 거부');
-    const PW2 = '초록 거북이 88 마리', key2 = await adminKey(ME, PW2);
-    check((await call('POST', '/auth/password', { key: bad, next: key2 })).code === 'WRONG_LOGIN', '비밀번호 바꾸기: 지금 비밀번호가 틀리면 안 됨');
-    r = await call('POST', '/auth/password', { key, next: key2 }); const old = cookie; cookie = jarOf(r);
-    check(r.ok && (await get('/me')).ok && !(await call('GET', '/me', null, {}, old)).ok && !(await call('GET', '/me', null, {}, jar2)).ok, '비밀번호를 바꾸면 다른 로그인은 모두 풀림');
-    r = await call('POST', '/auth/login', { email: ME, key: key2 }, undefined, ''); const jar3 = jarOf(r);
-    r = await call('POST', '/auth/logout', {}, undefined, jar3);
-    check(r.ok && /Max-Age=0/.test(r.set) && (await call('GET', '/me', null, {}, jar3)).status === 401 && (await get('/me')).ok, '로그아웃 → 그 기기만 풀림');
-    game.sql('UPDATE admin_sessions SET expires_at = 1'); check((await get('/me')).status === 401, '시간이 지난 로그인 → 다시 로그인');
-    game.sql(`UPDATE admin_sessions SET expires_at = ${Date.now() + 3600000}`);
-    game.sql("DELETE FROM admin_actions");
-
-    console.log('[1] 로그인 · 역할');
-    r = await get('/me');
-    check(r.ok && r.d.role === 'owner' && r.d.environment === 'dev' && r.d.name === '홍길동', '등록된 관리자 → 역할', r);
-    game.sql("UPDATE admins SET is_active = 0"); r = await get('/overview');
-    check(r.status === 401, '꺼진 관리자 → 로그인돼 있어도 바로 막힘', r);
-    game.sql("UPDATE admins SET is_active = 1");
+    console.log('[1] 대시보드가 알려 준 사람 · 권한');
     role('viewer');
     const writes = [['PATCH', '/users/MO-000004/status', { status: 'banned', reason: '시험' }], ['PATCH', '/audits/AUD-0001', { status: 'normal', note: '근거' }], ['PATCH', '/refund-requests/REF-0001', { status: 'reviewing' }], ['PATCH', '/products/supply_small', { isActive: false }],
-        ['PATCH', '/errors/ERR-0001', { status: 'resolved' }], ['PATCH', '/bug-reports/BUG-0001', { status: 'resolved' }], ['PUT', '/settings', { alerts: { auditHigh: { on: false } } }], ['PUT', '/admins', { email: 'a@b.co', name: 'a', role: 'owner' }], ['GET', '/admins']];
+        ['PATCH', '/errors/ERR-0001', { status: 'resolved' }], ['PATCH', '/bug-reports/BUG-0001', { status: 'resolved' }], ['PUT', '/settings', { alerts: { auditHigh: { on: false } } }]];
     let res = []; for (const [m, p, b] of writes) res.push((await call(m, p, b)).status);
-    check(res.every(s => s === 403), '보기만: 바꾸는 요청 9가지 모두 거부', res);
+    check(res.every(s => s === 403), '보기만: 바꾸는 요청 7가지 모두 거부', res);
     const reads = ['/overview', '/notifications', '/users', '/users/MO-000001', '/users/MO-000001/history', '/payments/summary', '/payments', '/payments/PAY-000001', '/refund-requests', '/refund-requests/REF-0001', '/products', '/monitoring', '/errors/ERR-0001', '/bug-reports/BUG-0001', '/audits', '/audits/AUD-0001', '/economy', '/retention', '/settings', '/admin-actions'];
     res = []; for (const p of reads) for (const q of ['', '?period=today&platform=web', '?period=30&platform=android&q=100%25']) { const x = await get(p + q); if (!x.ok) res.push([p + q, x.error]); }
     check(!res.length, `보기만: 조회 ${reads.length}가지 × 조건 3가지 모두 됨`, res);
     role('operator');
-    res = []; for (const i of [0, 3, 6, 7, 8]) res.push((await call(...writes[i])).status);
-    check(res.every(s => s === 403), '처리 가능: 유저 상태 · 상품 · 알림 · 관리자는 거부', res);
+    res = []; for (const i of [0, 3, 6]) res.push((await call(...writes[i])).status);
+    check(res.every(s => s === 403), '처리 가능: 유저 상태 · 상품 · 알림은 거부', res);
     check(one('SELECT count(*) AS n FROM admin_actions').n === 0, '거부된 요청은 기록도 변화도 없음');
-    r = await call('PATCH', '/errors/ERR-0001', { status: 'investigating' }, {});
-    check(r.status === 403 && one('SELECT status FROM error_groups WHERE id = 1').status === 'new', '화면 표시(X-Admin)가 없는 변경 → 거부 (다른 사이트에서 보낸 요청)');
-    const pre = await fetch(`${admin.base}/admin/v1/me`, { method: 'OPTIONS', headers: { origin: 'https://evil.example', 'access-control-request-method': 'PATCH' } });
-    check(!pre.headers.get('access-control-allow-origin'), '다른 사이트에 CORS를 열지 않음');
+    const fake = o => ({ 'x-mo-proxy': PROXY_SECRET, 'x-mo-admin': typeof o === 'string' ? o : Buffer.from(JSON.stringify(o)).toString('base64url') }), raw = (h, p = '/admin/v1/overview', o = {}) => fetch(admin.fn + p, { ...o, headers: h }).then(x => x.status);
+    res = [await raw({ 'x-mo-proxy': PROXY_SECRET })]; for (const o of ['%%%', { email: 'a@b.co' }, { email: 'a@b.co', role: 'admin' }, { email: 'a@b.co', role: 'constructor' }, { email: "a'b@c.d", role: 'owner' }, { role: 'owner' }, null]) res.push(await raw(fake(o)));
+    check(res.every(s => s === 401) && await raw(fake({ email: 'a@b.co', role: 'viewer' })) === 200, '누구인지 없거나 모양이 틀리면 거부', res);
+    check(await raw({ 'x-mo-admin': asAdmin('owner') }) === 404 && await raw({ 'x-mo-proxy': 'x'.repeat(44), 'x-mo-admin': asAdmin('owner') }) === 404, '대시보드의 비밀 값이 없으면 전체 권한이라고 해도 404');
+    r = await get('/nothing'); check(r.status === 404 && r.ready === '1' && (await get('/me')).status === 404 && (await get('/admins')).status === 404 && (await call('POST', '/auth/login', {})).status === 404, '로그인 · 관리자 주소는 이제 없음 · 받아들인 요청은 표시를 붙임', r);
     const gameAdmin = await fetch(`${game.base}/admin/v1/me`);
     check(gameAdmin.status === 404, '게임 서버 주소에는 관리자 API가 없음');
-
-    console.log('[2] 대시보드 말고는 못 부름');
-    open = await startWorker({ config: 'wrangler.admin.jsonc', sharedState: game.state, ready: '/admin/v1/me', port: 9750 + Math.floor(Math.random() * 200), noSecret: true });
-    const a2 = await fetch(`${open.base}/admin/v1/me`, { headers: { cookie } });
-    check(a2.status === 503, '비밀 키가 없으면 로그인돼 있어도 열리지 않음', a2.status);
-    // 웹서버를 거치지 않고 서버 함수를 바로 부르기 (D-191)
-    const raw = (h, p = '/admin/v1/me', o = {}) => fetch(admin.fn + p, { ...o, headers: { cookie, ...h } }).then(x => x.status);
-    check(await raw({}) === 404 && await raw({ 'x-mo-proxy': 'x'.repeat(44), 'x-mo-origin': admin.base }) === 404 && await raw({}, '/internal/admin-link', { method: 'POST', body: '{}' }) === 404, '서버 함수를 바로 부르면 로그인 쿠키가 있어도 404 (전달 값이 없거나 틀림)');
-    const mk = b => fetch(`${admin.fn}/internal/admin-link`, { method: 'POST', headers: { 'x-mo-proxy': PROXY_SECRET }, body: JSON.stringify(b) }).then(async x => ({ s: x.status, ...await x.json() }));
-    const l1 = await mk({ email: 'New@Example.com', name: '새 관리자' }), l3 = await mk({ email: "a'b@c.d" });
-    check(l1.code?.length === 32 && l1.email === 'new@example.com' && l3.s === 400, '배포 도구: 새 관리자는 링크 코드, 틀린 이메일 거부', [l1.s, l3.s]);
-    const k9 = await adminKey('new@example.com', PW);
-    check((await call('POST', '/auth/setup', { email: 'new@example.com', key: k9, code: l1.code }, { 'x-admin': '1', 'cf-connecting-ip': '10.9.1.1' }, '')).ok, '그 코드로 비밀번호를 정하면 로그인됨');
-    const l2 = await mk({ email: 'new@example.com' }), l4 = await mk({ email: 'new@example.com', reset: true });
-    check(l2.s === 200 && l2.code === null && l4.code?.length === 32, '이미 비밀번호가 있으면 링크를 만들지 않음 · 잊었을 때(reset)만 새로', [l2, l4.s]);
-    game.sql("DELETE FROM admin_sessions WHERE email = 'new@example.com'"); game.sql("DELETE FROM admins WHERE email = 'new@example.com'"); game.sql("DELETE FROM admin_actions WHERE target_id = 'new@example.com' AND actor = 'system'");
 
     console.log('[3] 운영 현황');
     r = await get('/overview?period=7');
@@ -167,23 +110,12 @@ try {
     game.sql("UPDATE purchases SET status = 'verified', verified_at = 1 WHERE id = 3; UPDATE audit_flags SET status = 'open', risk = 'high' WHERE id = 2");
     r = await get('/notifications'); const ov = await get('/overview');
     check(r.d.items.length === 0 && ov.d.issues.length === 0 && ov.d.alert.unfulfilled === 0 && r.d.navCounts.audits === 1, '끈 알림은 종 · 첫 화면에 안 나옴 (메뉴 숫자는 그대로)', [r.d, ov.d.issues]);
-    check((await call('PUT', '/admins', { email: 'local-admin@localhost', name: '나', role: 'viewer' })).status !== 200 && (await call('PUT', '/admins', { email: 'Kim@Example.com', name: '김', role: 'operator' })).ok && (await get('/admins')).d.items.some(a => a.email === 'kim@example.com' && a.role === 'operator' && !a.hasPassword), '관리자 추가 · 자기 권한은 못 내림');
-    r = await call('PUT', '/admins', { email: 'lee@example.com', name: '이', role: 'viewer' }); const code1 = r.d.setupCode;
-    check(code1 && !(await call('PUT', '/admins', { email: 'lee@example.com', name: '이', role: 'viewer' })).d.setupCode, '새 관리자 → 비밀번호 정하기 코드 한 번만');
-    const code2 = (await call('PUT', '/admins', { email: 'lee@example.com', name: '이', role: 'viewer', newLink: true })).d.setupCode, lee = await adminKey('lee@example.com', PW); ip++;
-    check((await call('POST', '/auth/setup', { email: 'lee@example.com', code: code1, key: lee }, undefined, '')).code === 'SETUP_EXPIRED', '새 링크를 만들면 옛 링크는 못 씀');
-    game.sql("UPDATE admins SET setup_expires_at = 1 WHERE email = 'lee@example.com'");
-    check((await call('POST', '/auth/setup', { email: 'lee@example.com', code: code2, key: lee }, undefined, '')).code === 'SETUP_EXPIRED', '24시간이 지난 링크는 못 씀');
-    game.sql(`UPDATE admins SET setup_expires_at = ${Date.now() + 60000} WHERE email = 'lee@example.com'`);
-    const leeJar = jarOf(await call('POST', '/auth/setup', { email: 'lee@example.com', code: code2, key: lee }, undefined, ''));
-    check((await call('GET', '/me', null, {}, leeJar)).d?.role === 'viewer' && (await call('PUT', '/admins', { email: 'lee@example.com', name: '이', role: 'viewer', isActive: false })).ok && (await call('GET', '/me', null, {}, leeJar)).status === 401 && one("SELECT count(*) AS n FROM admin_sessions WHERE email = 'lee@example.com'").n === 0, '받은 사람이 정하고 들어옴 · 막으면 바로 풀림');
     r = await call('PATCH', '/products/supply_small', { isActive: false });
     check(r.ok && (await get('/products')).d.items.find(x => x.id === 'supply_small').isActive === false, '상품 판매 중지');
     r = await get('/admin-actions');
-    check(r.d.items[0].action === 'product.active' && r.d.items[0].before.isActive === true && r.d.items[0].actorName === '홍길동' && r.d.items.some(a => a.action === 'user.status' && a.memo === '핵 사용'), '작업 이력: 전 · 후 · 메모', r.d.items.slice(0, 2));
+    check(r.d.items[0].action === 'product.active' && r.d.items[0].before.isActive === true && r.d.items[0].actor === ME && r.d.items.some(a => a.action === 'user.status' && a.memo === '핵 사용'), '작업 이력: 전 · 후 · 메모', r.d.items.slice(0, 2));
     code = done() ? 1 : 0;
 } catch (e) { console.error(e, (admin || game).log().slice(-2500)); } finally {
-    if (open) await open.stop();
     if (admin) await admin.stop();
     await game.stop();
 }

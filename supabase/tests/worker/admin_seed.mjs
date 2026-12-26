@@ -1,9 +1,7 @@
-/* 관리자 화면 검사용 기록 (test_step9 · browser_admin.py 공통): 유저 4 · 결제 6 · 환불 요청 3 · 오류 · 제보 · 감사 · 집계
+/* 관리자 화면 검사용 기록 (test_step9): 유저 4 · 결제 6 · 환불 요청 3 · 오류 · 제보 · 감사 · 집계
    node tests/worker/admin_seed.mjs → SQL 출력 */
-import { createHash } from 'node:crypto';
 import { kstDayKey } from '../../../js/engine_v2/kstTime_v2.js';
 
-export const SETUP_CODE = 'test-setup-code-0123456789abcdef';
 export function seedSql(now = Date.now()) {
     const D = 86400000, H = 3600000, day = n => kstDayKey(now - n * D), at = n => now - n * D, out = [];
     const uid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -48,7 +46,6 @@ export function seedSql(now = Date.now()) {
     for (let i = 1; i <= 66; i++) ins('daily_activity', { day: day(0), install_id: `i${i}`, platform: 'web', sessions: 2, hours_mask: i % 2 ? 1 : 3, fatal_sessions: i <= 2 ? 1 : 0, error_count: i <= 3 ? 2 : 0, first_at: at(0), last_at: at(0) });
     const eco = (n, direction, reason, amount, x = {}) => { ins("stats_economy_daily", { day: day(n), platform: "web", currency: 'dark_matter', direction, reason, is_paid: 0, amount, tx_count: 5, updated_at: now, ...x }); };
     eco(0, 'earn', 'BATTLE_STAGE', 6000); eco(1, 'earn', 'BATTLE_BOSS', 2000); eco(1, 'earn', 'BATTLE_TOWER', 1000); eco(1, 'earn', 'IAP_GRANT', 1000, { is_paid: 1 }); eco(1, 'spend', 'PART_UPGRADE', 5000); eco(8, 'earn', 'BATTLE_STAGE', 5000);
-    ins('admins', { email: 'local-admin@localhost', name: '홍길동', role: 'owner', created_at: now, setup_hash: createHash('sha256').update(SETUP_CODE).digest('hex'), setup_expires_at: now + 24 * H });
     out.push(`INSERT INTO admin_settings (key, value, updated_by, updated_at) VALUES ('state.alerts', '{"errorSpikes":[{"id":1,"title":"Cannot read ''x''","affected":25}]}', 'system', ${now}), ('cron.state', '{"hourlyAt":${now}}', 'system', ${now}) ON CONFLICT(key) DO UPDATE SET value = excluded.value`);
     return out.join(';\n') + ';';
 }

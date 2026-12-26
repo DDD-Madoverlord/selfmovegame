@@ -28,9 +28,9 @@ export function newDb() {
 }
 
 /** config: 관리자 화면, sharedState: 이미 만든 임시 DB를 같이 씀 */
-export async function startWorker({ port = 8787 + Math.floor(Math.random() * 500), config = null, sharedState = null, ready = '/v1/time', noSecret = false, chunk = 0, supabaseUrl = '', origins = 'http://localhost:8099,http://127.0.0.1:8099,https://localhost,http://localhost' } = {}) {
+export async function startWorker({ port = 8787 + Math.floor(Math.random() * 500), config = null, sharedState = null, ready = '/v1/time', chunk = 0, supabaseUrl = '', origins = 'http://localhost:8099,http://127.0.0.1:8099,https://localhost,http://localhost' } = {}) {
     const state = sharedState || newDb(), dir = mkdtempSync(join(tmpdir(), 'mo-fn-')), out = join(dir, 'index.js');
-    if (config) return startAdmin({ port, state, dir, out, ready, noSecret, supabaseUrl });
+    if (config) return startAdmin({ port, state, dir, out, ready, supabaseUrl });
     await bundle('src/entry_edge.js', out);
     const fake = await startFake(state, port);
     const env = { ...process.env, SUPABASE_URL: fake.url, SUPABASE_SERVICE_ROLE_KEY: 'test-service-key', ARCHIVE_CHUNK: String(chunk || ''), DB_URL: state, LOCAL_PORT: String(port), ENVIRONMENT: 'dev', CRON_SECRET: TEST_SECRET,
@@ -59,22 +59,23 @@ export async function startWorker({ port = 8787 + Math.floor(Math.random() * 500
     };
 }
 
-/** 관리자: 서버 함수 'admin'(Deno) + 대시보드 웹서버 흉내(전달만 함). 진짜 대시보드 화면 · 웹서버의 시험은 대시보드 git에 있음 (D-193) */
+/** 관리자: 서버 함수 'admin'(Deno) + 대시보드 웹서버 흉내(누가 보냈는지 붙여 전달만 함 — 시험은 요청 헤더 test-role · test-mail로 고름). 진짜 대시보드 화면 · 웹서버의 시험은 대시보드 git에 있음 (D-193) */
 export const PROXY_SECRET = 'test-proxy-secret-0123456789abcdef0123456789';
-async function startAdmin({ port, state, dir, out, ready, noSecret, supabaseUrl }) {
+export const asAdmin = (role, email = 'local-admin@localhost', name = '홍길동') => Buffer.from(JSON.stringify({ email, name, role })).toString('base64url');
+async function startAdmin({ port, state, dir, out, ready, supabaseUrl }) {
     await bundle('src/entry_admin.js', out);
     runSql(state, `INSERT INTO admin_settings (key, value, updated_at) VALUES ('admin.proxy', '{"hash":"${createHash('sha256').update(PROXY_SECRET).digest('hex')}"}', 0) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, 'file');
     const fnPort = port + 1000, logs = [], base = `http://127.0.0.1:${port}`, fn = `http://127.0.0.1:${fnPort}/functions/v1/admin`;
     const run = (file, args, opt) => { const p = spawn(file, args, { stdio: ['ignore', 'pipe', 'pipe'], ...opt }); for (const s of [p.stdout, p.stderr]) s.on('data', d => logs.push(d)); return p; };
-    const procs = [run(DENO, ['run', '--allow-net', '--allow-env', '--allow-read', '--allow-sys', '--no-lock', out], { cwd: dir, env: { ...process.env, DB_URL: state, LOCAL_PORT: String(fnPort), ENVIRONMENT: 'dev', SUPABASE_URL: supabaseUrl, SUPABASE_SERVICE_ROLE_KEY: 'test-service-key', ADMIN_SECRET: noSecret ? 'short' : TEST_SECRET } })];
+    const procs = [run(DENO, ['run', '--allow-net', '--allow-env', '--allow-read', '--allow-sys', '--no-lock', out], { cwd: dir, env: { ...process.env, DB_URL: state, LOCAL_PORT: String(fnPort), ENVIRONMENT: 'dev', SUPABASE_URL: supabaseUrl, SUPABASE_SERVICE_ROLE_KEY: 'test-service-key' } })];
     const web = createServer((req, res) => {
         const parts = []; req.on('data', d => parts.push(d));
         req.on('end', async () => {
-            const headers = { 'x-mo-proxy': PROXY_SECRET, 'x-mo-origin': base, 'x-mo-ip': req.headers['cf-connecting-ip'] || 'local' };
-            for (const k of ['content-type', 'cookie', 'x-admin', 'origin']) if (req.headers[k]) headers[k] = req.headers[k];
+            const headers = { 'x-mo-proxy': PROXY_SECRET, ...(req.headers['test-role'] ? { 'x-mo-admin': asAdmin(req.headers['test-role'], req.headers['test-mail']) } : {}) };
+            if (req.headers['content-type']) headers['content-type'] = req.headers['content-type'];
             try {
                 const r = await fetch(`${fn}${req.url}`, { method: req.method, headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(parts) });
-                res.writeHead(r.status, { 'content-type': r.headers.get('content-type') || 'text/plain', ...(r.headers.getSetCookie().length ? { 'set-cookie': r.headers.getSetCookie() } : {}) });
+                res.writeHead(r.status, { 'content-type': r.headers.get('content-type') || 'text/plain', 'x-mo-ready': r.headers.get('x-mo-ready') || '' });
                 res.end(Buffer.from(await r.arrayBuffer()));
             } catch (e) { res.writeHead(502, { 'content-type': 'application/json' }); res.end('{"ok":false}'); }
         });

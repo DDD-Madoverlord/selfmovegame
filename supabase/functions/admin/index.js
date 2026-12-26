@@ -104,79 +104,14 @@ function kstDayKey(now = gameNow()) {
 }
 
 // src/admin/auth.js
-var auth_exports = {};
-__export(auth_exports, {
-  ROLES: () => ROLES,
-  SETUP_MS: () => SETUP_MS,
-  currentAdmin: () => currentAdmin,
-  logStmt: () => logStmt,
-  needRole: () => needRole,
-  newSetup: () => newSetup,
-  register: () => register
-});
-
-// src/lib/crypto.js
-var enc = new TextEncoder();
-var b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-var keyCache = /* @__PURE__ */ new Map();
-async function hmacKey(secret) {
-  if (!keyCache.has(secret)) {
-    keyCache.set(secret, crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]));
-  }
-  return keyCache.get(secret);
-}
-async function sha256Hex(text) {
-  const d = await crypto.subtle.digest("SHA-256", enc.encode(text));
-  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-async function deriveToken(secret, text) {
-  return b64url(await crypto.subtle.sign("HMAC", await hmacKey(secret), enc.encode(text)));
-}
-function randomToken(bytes = 32) {
-  return b64url(crypto.getRandomValues(new Uint8Array(bytes)));
-}
-
-// src/admin/auth.js
 var RANK = { viewer: 1, operator: 2, owner: 3 };
-var ROLES = Object.keys(RANK);
-var SESSION_MS = 12 * 36e5;
-var WINDOW_MS = 15 * 6e4;
-var IP_TRIES = 5;
-var MAIL_TRIES = 30;
-var SETUP_MS = 24 * 36e5;
-var cookieName = (ctx) => ctx.url.protocol === "https:" ? "__Host-mo_admin" : "mo_admin";
-var setCookie = (ctx, value, maxAge) => {
-  ctx.setCookie = `${cookieName(ctx)}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${ctx.url.protocol === "https:" ? "; Secure" : ""}`;
-};
-var readCookie = (ctx) => {
-  const n = `${cookieName(ctx)}=`, c = (ctx.request.headers.get("cookie") || "").split(/;\s*/).find((x) => x.startsWith(n));
-  return c && /^[\w-]{40,64}$/.test(c.slice(n.length)) ? c.slice(n.length) : null;
-};
-var mailOf = (v) => {
-  const m = String(v || "").trim().toLowerCase();
-  if (!m || m.length > 200) throw badInput("이메일을 적어 주세요", { field: "email" });
-  return m;
-};
-var keyOf = (v, field = "key") => {
-  if (!/^[0-9a-f]{64}$/.test(v || "")) throw badInput("비밀번호 값이 올바르지 않습니다", { field });
-  return v;
-};
-var hashOf = (ctx, email, key) => deriveToken(ctx.env.ADMIN_SECRET, `admin-password:${email}:${key}`);
-function same(a, b) {
-  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
-  let d = 0;
-  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return d === 0;
-}
-async function currentAdmin(ctx) {
-  const token = readCookie(ctx);
-  if (!token) return null;
-  const hash = await sha256Hex(token);
-  const r = await ctx.env.DB.prepare(`SELECT a.email, a.name, a.role, a.last_seen_at FROM admin_sessions s JOIN admins a ON a.email = s.email WHERE s.token_hash = ? AND s.expires_at > ? AND a.is_active = 1`).bind(hash, ctx.now).first();
-  if (!r) return null;
-  if (!r.last_seen_at || ctx.now - r.last_seen_at > 36e5) ctx.execCtx.waitUntil(ctx.env.DB.prepare("UPDATE admins SET last_seen_at = ? WHERE email = ?").bind(ctx.now, r.email).run());
-  ctx.sessionHash = hash;
-  return { email: r.email, name: r.name, role: r.role };
+function adminFrom(request) {
+  try {
+    const bin = atob((request.headers.get("x-mo-admin") || "").replace(/-/g, "+").replace(/_/g, "/")), a = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))));
+    return typeof a.email === "string" && /^[^\s@'"<>]+@[^\s@'"<>]+$/.test(a.email) && a.email.length <= 200 && Object.hasOwn(RANK, a.role) ? { email: a.email, name: String(a.name || "").slice(0, 40), role: a.role } : null;
+  } catch (e) {
+    return null;
+  }
 }
 function needRole(ctx, role) {
   if ((RANK[ctx.admin?.role] || 0) < RANK[role]) throw new ApiError(403, "FORBIDDEN", role === "owner" ? "전체 권한(owner)이 필요합니다" : "처리 권한(operator)이 필요합니다");
@@ -184,75 +119,12 @@ function needRole(ctx, role) {
 var logStmt = (ctx, action, type, id, before, after, memo = null) => ctx.env.DB.prepare(
   "INSERT INTO admin_actions (actor, action, target_type, target_id, before_json, after_json, memo, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
 ).ifChanged().bind(ctx.admin.email, action, type, String(id), JSON.stringify(before ?? null), JSON.stringify(after ?? null), memo ? String(memo).slice(0, 500) : null, ctx.now);
-function ipOf(ctx) {
-  const ip = ctx.request.headers.get("cf-connecting-ip") || "local";
-  return ip.includes(":") ? ip.split(":").slice(0, 4).join(":") : ip;
-}
-async function countTry(ctx, key, max) {
-  const row = await ctx.env.DB.prepare(`INSERT INTO admin_login_tries AS t (key, tries, since) VALUES (?1, 1, ?2) ON CONFLICT(key) DO UPDATE SET
-        tries = CASE WHEN t.since < ?3 THEN 1 ELSE t.tries + 1 END, since = CASE WHEN t.since < ?3 THEN ?2 ELSE t.since END WHERE t.since < ?3 OR t.tries < ?4 RETURNING tries`).bind(key, ctx.now, ctx.now - WINDOW_MS, max).first();
-  if (!row) throw new ApiError(429, "TOO_MANY_TRIES", "여러 번 틀려서 잠시 막았습니다. 15분 뒤에 다시 해 주세요", { retryAfter: WINDOW_MS / 1e3 });
-}
-async function openSession(ctx, email, extra = []) {
-  const token = randomToken(), db = ctx.env.DB;
-  await db.batch([
-    ...extra,
-    db.prepare("INSERT INTO admin_sessions (token_hash, email, created_at, expires_at) VALUES (?, ?, ?, ?)").bind(await sha256Hex(token), email, ctx.now, ctx.now + SESSION_MS),
-    db.prepare("DELETE FROM admin_sessions WHERE expires_at < ?").bind(ctx.now),
-    db.prepare("DELETE FROM admin_login_tries WHERE key IN (?, ?) OR since < ?").bind(`ip:${ipOf(ctx)}`, `mail:${email}`, ctx.now - WINDOW_MS)
-  ]);
-  setCookie(ctx, token, SESSION_MS / 1e3);
-}
-async function newSetup(ctx, email) {
-  const code = randomToken(24);
-  return { code, stmt: ctx.env.DB.prepare("UPDATE admins SET setup_hash = ?, setup_expires_at = ? WHERE email = ?").bind(await sha256Hex(code), ctx.now + SETUP_MS, email) };
-}
-function register(router2) {
-  router2.add("POST", "/admin/v1/auth/login", async (ctx) => {
-    const body = await readJson(ctx.request, 2048), email = mailOf(body.email), key = keyOf(body.key);
-    await countTry(ctx, `ip:${ipOf(ctx)}`, IP_TRIES);
-    const a = await ctx.env.DB.prepare("SELECT password_hash, is_active FROM admins WHERE email = ?").bind(email).first();
-    if (a) await countTry(ctx, `mail:${email}`, MAIL_TRIES);
-    const ok2 = same(await hashOf(ctx, email, key), a?.password_hash || "");
-    if (!ok2 || !a.is_active) throw new ApiError(401, "WRONG_LOGIN", "이메일이나 비밀번호가 맞지 않습니다");
-    await openSession(ctx, email);
-    return {};
-  }, { auth: "public" });
-  router2.add("POST", "/admin/v1/auth/setup", async (ctx) => {
-    const body = await readJson(ctx.request, 2048), email = mailOf(body.email), key = keyOf(body.key), db = ctx.env.DB;
-    await countTry(ctx, `ip:${ipOf(ctx)}`, IP_TRIES);
-    const code = await sha256Hex(String(body.code || "").slice(0, 100)), hash = await hashOf(ctx, email, key);
-    const res = await db.prepare("UPDATE admins SET password_hash = ?, password_at = ?, setup_hash = NULL, setup_expires_at = NULL WHERE email = ? AND is_active = 1 AND setup_hash = ? AND setup_expires_at > ?").bind(hash, ctx.now, email, code, ctx.now).run();
-    if (res.meta.changes !== 1) throw new ApiError(400, "SETUP_EXPIRED", "이미 썼거나 시간이 지난 링크입니다. 새 링크를 받아 주세요");
-    ctx.admin = { email };
-    await openSession(ctx, email, [db.prepare("DELETE FROM admin_sessions WHERE email = ?").bind(email), db.prepare(`INSERT INTO admin_actions (actor, action, target_type, target_id, created_at) VALUES (?1, 'admin.password', 'admin', ?1, ?2)`).bind(email, ctx.now)]);
-    return {};
-  }, { auth: "public" });
-  router2.add("POST", "/admin/v1/auth/logout", async (ctx) => {
-    await ctx.env.DB.prepare("DELETE FROM admin_sessions WHERE token_hash = ?").bind(ctx.sessionHash).run();
-    setCookie(ctx, "", 0);
-    return {};
-  });
-  router2.add("POST", "/admin/v1/auth/password", async (ctx) => {
-    const body = await readJson(ctx.request, 2048), email = ctx.admin.email, db = ctx.env.DB;
-    const key = keyOf(body.key), next = keyOf(body.next, "next");
-    await countTry(ctx, `ip:${ipOf(ctx)}`, IP_TRIES);
-    const a = await db.prepare("SELECT password_hash FROM admins WHERE email = ?").bind(email).first();
-    if (!same(await hashOf(ctx, email, key), a.password_hash || "")) throw new ApiError(400, "WRONG_LOGIN", "지금 비밀번호가 맞지 않습니다");
-    await openSession(ctx, email, [
-      db.prepare("UPDATE admins SET password_hash = ?, password_at = ?, setup_hash = NULL, setup_expires_at = NULL WHERE email = ?").bind(await hashOf(ctx, email, next), ctx.now, email),
-      logStmt(ctx, "admin.password", "admin", email, null, null),
-      db.prepare("DELETE FROM admin_sessions WHERE email = ?").bind(email)
-    ]);
-    return {};
-  });
-}
 
 // src/admin/stats.js
 var stats_exports = {};
 __export(stats_exports, {
   mainKpis: () => mainKpis,
-  register: () => register3,
+  register: () => register2,
   retentionSummary: () => retentionSummary
 });
 
@@ -260,7 +132,7 @@ __export(stats_exports, {
 var settings_exports = {};
 __export(settings_exports, {
   load: () => load,
-  register: () => register2
+  register: () => register
 });
 
 // src/admin/query.js
@@ -338,7 +210,7 @@ async function load(db) {
   const m = Object.fromEntries(results.map((r) => [r.key, parse(r.value, {})]));
   return Object.fromEntries(Object.entries(ALERTS).map(([k, key]) => [k, m[key] || { on: true }]));
 }
-function register2(router2) {
+function register(router2) {
   router2.add("GET", "/admin/v1/settings", async (ctx) => ({ alerts: await load(ctx.env.DB) }));
   router2.add("PUT", "/admin/v1/settings", async (ctx) => {
     const body = await readJson(ctx.request, 4096), db = ctx.env.DB, cur = await load(db), stmts = [];
@@ -352,29 +224,9 @@ function register2(router2) {
     return { alerts: await load(db) };
   }, { auth: "owner" });
   router2.add("GET", "/admin/v1/admin-actions", async (ctx) => {
-    const { results } = await ctx.env.DB.prepare(`SELECT a.*, m.name FROM admin_actions a LEFT JOIN admins m ON m.email = a.actor ORDER BY a.id DESC LIMIT 20`).all();
-    return { items: results.map((a) => ({ actor: a.actor, actorName: a.actor === "system" ? "자동 작업" : a.name || a.actor, action: a.action, target: a.target_id, before: parse(a.before_json, null), after: parse(a.after_json, null), memo: a.memo, at: a.created_at })) };
+    const { results } = await ctx.env.DB.prepare("SELECT * FROM admin_actions ORDER BY id DESC LIMIT 20").all();
+    return { items: results.map((a) => ({ actor: a.actor, action: a.action, target: a.target_id, before: parse(a.before_json, null), after: parse(a.after_json, null), memo: a.memo, at: a.created_at })) };
   });
-  router2.add("GET", "/admin/v1/admins", async (ctx) => {
-    const { results } = await ctx.env.DB.prepare("SELECT email, name, role, is_active, last_seen_at, password_hash IS NOT NULL AS ready FROM admins ORDER BY is_active DESC, created_at").all();
-    return { items: results.map((a) => ({ email: a.email, name: a.name, role: a.role, isActive: !!a.is_active, lastSeenAt: a.last_seen_at, hasPassword: !!a.ready })) };
-  }, { auth: "owner" });
-  router2.add("PUT", "/admin/v1/admins", async (ctx) => {
-    const body = await readJson(ctx.request, 4096), db = ctx.env.DB;
-    const email = note(body.email, 200).toLowerCase(), name = note(body.name, 40), role = oneOf(body.role, ROLES, "role"), active = body.isActive !== false;
-    if (!/^[^\s@'"<>]+@[^\s@'"<>]+\.[^\s@'"<>]+$/.test(email)) throw badInput("이메일이 올바르지 않습니다", { field: "email" });
-    if (!name) throw badInput("이름을 적어 주세요", { field: "name" });
-    if (email === ctx.admin.email && (role !== "owner" || !active)) throw new ApiError(409, "NOT_AVAILABLE", "자기 자신의 전체 권한은 뺄 수 없습니다");
-    const old = await db.prepare("SELECT name, role, is_active FROM admins WHERE email = ?").bind(email).first();
-    const setup = !old || body.newLink === true ? await newSetup(ctx, email) : null;
-    await db.batch([
-      db.prepare(`INSERT INTO admins (email, name, role, is_active, created_at) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(email) DO UPDATE SET name = excluded.name, role = excluded.role, is_active = excluded.is_active`).bind(email, name, role, active ? 1 : 0, ctx.now),
-      logStmt(ctx, "admin.set", "admin", email, old ? { role: old.role, isActive: !!old.is_active } : null, { role, isActive: active }, setup && old ? "새 비밀번호 링크" : null),
-      ...setup ? [setup.stmt] : [],
-      ...active ? [] : [db.prepare("DELETE FROM admin_sessions WHERE email = ?").bind(email)]
-    ]);
-    return { email, name, role, isActive: active, setupCode: setup?.code || null };
-  }, { auth: "owner" });
 }
 
 // src/admin/stats.js
@@ -482,8 +334,7 @@ var PATHS = {
   ADMIN_RECLAIM: "운영 지급 · 회수",
   REFUND_RECLAIM: "운영 지급 · 회수"
 };
-function register3(router2) {
-  router2.add("GET", "/admin/v1/me", async (ctx) => ({ ...ctx.admin, environment: ctx.env.ENVIRONMENT }));
+function register2(router2) {
   router2.add("GET", "/admin/v1/notifications", async (ctx) => {
     const i = await openIssues(ctx);
     return { items: i.list, navCounts: i.navCounts };
@@ -558,7 +409,7 @@ function register3(router2) {
 // src/admin/people.js
 var people_exports = {};
 __export(people_exports, {
-  register: () => register4
+  register: () => register3
 });
 var USER_STATUS = ["active", "review", "restricted", "banned"];
 var AUDIT_STATUS = ["open", "reviewing", "normal", "sanction_review", "sanctioned"];
@@ -602,7 +453,7 @@ async function history(db, uid, n) {
     })
   ].sort((a, c) => c.at - a.at).slice(0, n);
 }
-function register4(router2) {
+function register3(router2) {
   router2.add("GET", "/admin/v1/users", async (ctx) => {
     const r = rangeOf(ctx), p = platformOf(ctx), pg2 = paging(ctx), s = searchOf(ctx), st = statusOf(ctx, USER_STATUS);
     const [k, { results }, total] = await Promise.all([
@@ -686,7 +537,7 @@ function register4(router2) {
     const id = idOf("AUD", ctx.params.id), db = ctx.env.DB;
     const f = await db.prepare("SELECT f.*, u.user_no, u.nickname, u.platform, u.status AS user_status FROM audit_flags f LEFT JOIN users u ON u.id = f.user_id WHERE f.id = ?").bind(id).first();
     if (!f) throw notFound();
-    const [h, same3] = await db.batch([
+    const [h, same2] = await db.batch([
       db.prepare(`SELECT actor, after_json, memo, created_at FROM admin_actions WHERE target_type = 'audit' AND target_id = ? ORDER BY id DESC LIMIT 20`).bind(NO.aud(id)),
       db.prepare("SELECT count(*) AS n FROM audit_flags WHERE user_id = ? AND id <> ?").bind(f.user_id, id)
     ]);
@@ -704,7 +555,7 @@ function register4(router2) {
       note: f.review_note,
       reviewer: f.reviewer,
       at: f.created_at,
-      otherFlags: same3.results[0].n,
+      otherFlags: same2.results[0].n,
       history: h.results.map((x) => ({ actor: x.actor, status: parse(x.after_json, {}).status, memo: x.memo, at: x.created_at }))
     };
   });
@@ -726,7 +577,7 @@ function register4(router2) {
 // src/admin/money.js
 var money_exports = {};
 __export(money_exports, {
-  register: () => register5
+  register: () => register4
 });
 
 // ../js/engine_v2/shopCatalog_v2.js
@@ -740,7 +591,7 @@ var OPEN = `('received', 'reviewing', 'store_processing')`;
 var notFound2 = () => new ApiError(404, "NOT_FOUND", "찾지 못했습니다");
 var payRow = (p) => ({ id: NO.pay(p.id), user: userRef(p), product: p.product, productId: p.product_id, amount: p.amount_krw, status: p.status, platform: p.platform, isTest: !!p.is_test, at: p.created_at });
 var refRow = (r) => ({ id: NO.ref(r.id), paymentId: NO.pay(r.purchase_id), user: userRef(r), product: r.product, reason: r.reason, amount: r.amount_krw, status: r.status, usageState: r.usage_state, usageNote: r.usage_note, platform: r.platform, isTest: !!r.is_test, at: r.created_at });
-function register5(router2) {
+function register4(router2) {
   router2.add("GET", "/admin/v1/payments/summary", async (ctx) => {
     const r = rangeOf(ctx), p = platformOf(ctx), db = ctx.env.DB, span = r.t1 - r.t0;
     const [m, f, u, q] = await db.batch([
@@ -848,14 +699,14 @@ function register5(router2) {
 // src/admin/issues.js
 var issues_exports = {};
 __export(issues_exports, {
-  register: () => register6
+  register: () => register5
 });
 var ERR = ["new", "investigating", "resolved", "ignored"];
 var BUG = ["received", "investigating", "need_info", "resolved", "closed"];
 var LEVEL = ["high", "medium", "low"];
 var notFound3 = () => new ApiError(404, "NOT_FOUND", "찾지 못했습니다");
 var guest = (r) => userRef(r) || { no: null, nickname: `게스트 · ${String(r.install_id || "").slice(-6)}` };
-function register6(router2) {
+function register5(router2) {
   router2.add("GET", "/admin/v1/monitoring", async (ctx) => {
     const r = rangeOf(ctx), p = platformOf(ctx), pg2 = paging(ctx), s = searchOf(ctx), st = statusOf(ctx, [.../* @__PURE__ */ new Set([...ERR, ...BUG])]), db = ctx.env.DB;
     const source = oneOf(ctx.url.searchParams.get("source") || "all", ["all", "automatic", "user"], "source");
@@ -958,7 +809,7 @@ function register6(router2) {
 // src/admin/archives.js
 var archives_exports = {};
 __export(archives_exports, {
-  register: () => register7
+  register: () => register6
 });
 
 // src/archive.js
@@ -1052,7 +903,7 @@ async function limitsOf(db) {
 
 // src/admin/archives.js
 var round = (v) => Math.round(v * 10) / 10;
-function register7(router2) {
+function register6(router2) {
   router2.add("GET", "/admin/v1/archives", async (ctx) => {
     const db = ctx.env.DB;
     const [{ results }, u, limits] = await Promise.all([db.prepare(`SELECT w.kind, w.week, (w.week + 6) AS "end", w.status, w.rows, w.summary, w.done_at, coalesce(sum(f.bytes), 0) AS bytes, count(f.part) AS parts
@@ -1076,28 +927,21 @@ function register7(router2) {
 
 // src/admin.js
 var router = new Router();
-for (const m of [auth_exports, stats_exports, people_exports, money_exports, issues_exports, settings_exports, archives_exports]) m.register(router);
+for (const m of [stats_exports, people_exports, money_exports, issues_exports, settings_exports, archives_exports]) m.register(router);
 var admin_default = {
   async fetch(request, env2, execCtx) {
     const now = Date.now(), url = new URL(request.url);
     try {
       if (!env2.DB || !["dev", "prod"].includes(env2.ENVIRONMENT)) throw new ApiError(500, "SERVER_ERROR", "서버 설정 오류");
-      if (String(env2.ADMIN_SECRET || "").length < 32) throw new ApiError(503, "NOT_READY", "서버 비밀 키가 없습니다");
-      const ctx = { request, env: env2, execCtx, url, now, day: kstDayKey(now), admin: null };
-      if (request.method !== "GET") {
-        const origin = request.headers.get("origin");
-        if (request.headers.get("x-admin") !== "1" || origin && origin !== url.origin) throw new ApiError(403, "FORBIDDEN", "대시보드 화면에서만 할 수 있습니다");
-      }
-      const found = router.match(request.method, url.pathname), open = found?.route?.auth === "public";
-      if (open && env2.LIMITER && !(await env2.LIMITER.limit({ key: `admin:${request.headers.get("cf-connecting-ip") || "local"}` })).success) throw new ApiError(429, "TOO_MANY_TRIES", "잠시 뒤에 다시 해 주세요", { retryAfter: 60 });
-      if (!open && !(ctx.admin = await currentAdmin(ctx))) throw new ApiError(401, "UNAUTHORIZED", "로그인이 필요합니다");
+      const ctx = { request, env: env2, execCtx, url, now, day: kstDayKey(now), admin: adminFrom(request) };
+      if (!ctx.admin) throw new ApiError(401, "UNAUTHORIZED", "누가 보낸 요청인지 알 수 없습니다");
+      const found = router.match(request.method, url.pathname);
       if (!found) throw new ApiError(404, "NOT_FOUND", "없는 API입니다");
       if (found.allowed) throw new ApiError(405, "METHOD_NOT_ALLOWED", "허용되지 않는 방법입니다", { allowed: found.allowed });
       ctx.params = found.params;
-      if (!open) needRole(ctx, found.route.auth === "none" ? "viewer" : found.route.auth);
-      const out = await found.route.handler(ctx), res = out instanceof Response ? out : ok(ctx, out);
-      if (ctx.setCookie) res.headers.append("set-cookie", ctx.setCookie);
-      return res;
+      needRole(ctx, found.route.auth === "none" ? "viewer" : found.route.auth);
+      const out = await found.route.handler(ctx);
+      return out instanceof Response ? out : ok(ctx, out);
     } catch (err) {
       if (err instanceof ApiError) return fail(request, env2, now, err);
       console.error("[admin]", url.pathname, err && err.stack || err);
@@ -1192,14 +1036,6 @@ function openDb(connectionString, { max = 3, ssl } = {}) {
   pool.on("error", (e) => console.error("[db] 쉬는 연결이 끊김", e.message));
   return makeDb(pool);
 }
-var makeLimiter = (db, max) => ({
-  async limit({ key }) {
-    const minute = Math.floor(Date.now() / 6e4);
-    const r = await db.prepare(`INSERT INTO rate_limits (key, minute, n) VALUES (?1, ?2, 1)
-            ON CONFLICT (key) DO UPDATE SET n = CASE WHEN rate_limits.minute = ?2 THEN rate_limits.n + 1 ELSE 1 END, minute = ?2 RETURNING n`).bind(String(key).slice(0, 100), minute).first();
-    return { success: r.n <= max };
-  }
-});
 
 // src/lib/storage.js
 var BUCKET = "archives";
@@ -1234,16 +1070,23 @@ function settingsOf(supabaseUrl) {
   return Object.hasOwn(PROJECTS, ref || "") ? PROJECTS[ref] : PROD;
 }
 
+// src/lib/crypto.js
+var enc = new TextEncoder();
+async function sha256Hex(text) {
+  const d = await crypto.subtle.digest("SHA-256", enc.encode(text));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 // src/entry_admin.js
 var get = (k) => Deno.env.get(k) || "";
 var port = Number(get("LOCAL_PORT"));
 var DB = openDb(port ? get("DB_URL") : get("SUPABASE_DB_URL"), { max: 2 });
-var env = { DB, LIMITER: makeLimiter(DB, 20), STORAGE: makeStorage(get("SUPABASE_URL"), get("SUPABASE_SERVICE_ROLE_KEY")), ENVIRONMENT: port ? get("ENVIRONMENT") : settingsOf(get("SUPABASE_URL")).ENVIRONMENT, ADMIN_SECRET: port ? get("ADMIN_SECRET") : "" };
+var env = { DB, STORAGE: makeStorage(get("SUPABASE_URL"), get("SUPABASE_SERVICE_ROLE_KEY")), ENVIRONMENT: port ? get("ENVIRONMENT") : settingsOf(get("SUPABASE_URL")).ENVIRONMENT };
 var waitUntil = (p) => {
   const q = Promise.resolve(p).catch((e) => console.error("[waitUntil]", e?.message));
   globalThis.EdgeRuntime?.waitUntil?.(q);
 };
-function same2(a, b) {
+function same(a, b) {
   let d = a.length ^ b.length;
   for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i % (b.length || 1));
   return d === 0;
@@ -1252,48 +1095,25 @@ var proxy = { hash: "", at: 0 };
 async function fromProxy(sent) {
   if (sent.length < 32 || sent.length > 200) return false;
   const h = await sha256Hex(sent);
-  if (proxy.hash && same2(h, proxy.hash)) return true;
+  if (proxy.hash && same(h, proxy.hash)) return true;
   if (Date.now() - proxy.at < 5e3) return false;
   const r = await DB.prepare(`SELECT value ->> 'hash' AS h FROM admin_settings WHERE key = 'admin.proxy'`).first();
   proxy = { hash: /^[0-9a-f]{64}$/.test(r?.h || "") ? r.h : "", at: Date.now() };
-  return !!proxy.hash && same2(h, proxy.hash);
-}
-async function loadSecret() {
-  if (!port && !env.ADMIN_SECRET) env.ADMIN_SECRET = (await DB.prepare(`SELECT decrypted_secret AS s FROM vault.decrypted_secrets WHERE name = 'mo_admin_secret'`).first())?.s || "";
+  return !!proxy.hash && same(h, proxy.hash);
 }
 var json = (status, body) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
-async function adminLink(request) {
-  const b = await request.json().catch(() => ({})), email = String(b.email || "").trim().toLowerCase(), name = String(b.name || "").trim().slice(0, 40) || "관리자", role = b.role || "owner", now = Date.now();
-  if (!/^[^\s@'"<>]+@[^\s@'"<>]+\.[^\s@'"<>]+$/.test(email) || email.length > 200 || !["owner", "operator", "viewer"].includes(role)) return json(400, { ok: false, message: "이메일이나 권한이 올바르지 않습니다" });
-  const had = await DB.prepare("SELECT password_hash IS NOT NULL AS ready FROM admins WHERE email = ?").bind(email).first();
-  const code = had?.ready && b.reset !== true ? null : randomToken(24);
-  await DB.batch([
-    DB.prepare(`INSERT INTO admins (email, name, role, is_active, created_at) VALUES (?1, ?2, ?3, 1, ?4) ON CONFLICT (email) DO UPDATE SET role = excluded.role, is_active = 1`).bind(email, name, role, now),
-    ...code ? [DB.prepare("UPDATE admins SET setup_hash = ?, setup_expires_at = ? WHERE email = ?").bind(await sha256Hex(code), now + SETUP_MS, email)] : [],
-    DB.prepare(`INSERT INTO admin_actions (actor, action, target_type, target_id, after_json, memo, created_at) VALUES ('system', 'admin.set', 'admin', ?, ?, '배포 도구로 등록', ?)`).bind(email, JSON.stringify({ role, isActive: true, link: !!code }), now)
-  ]);
-  return json(200, { ok: true, email, code });
-}
 Deno.serve(port ? { port, hostname: "127.0.0.1", onListen() {
 } } : {}, async (request) => {
-  const url = new URL(request.url), h = new Headers(request.headers);
+  const url = new URL(request.url);
   try {
-    if (!await fromProxy(h.get("x-mo-proxy") || "")) return json(404, { ok: false, error: { code: "NOT_FOUND", message: "not found" } });
-    await loadSecret();
+    if (!await fromProxy(request.headers.get("x-mo-proxy") || "")) return json(404, { ok: false, error: { code: "NOT_FOUND", message: "not found" } });
   } catch (e) {
     console.error("[admin] DB", e?.message);
     return json(503, { ok: false, error: { code: "NOT_READY", message: "DB에 연결하지 못했습니다" } });
   }
-  const path = url.pathname.replace(/^(?:\/functions\/v1)?\/admin(?=\/|$)/, "") || "/";
-  if (path === "/internal/admin-link" && request.method === "POST") return adminLink(request);
+  url.pathname = url.pathname.replace(/^(?:\/functions\/v1)?\/admin(?=\/|$)/, "") || "/";
   url.searchParams.delete("forceFunctionRegion");
-  let to;
-  try {
-    to = new URL(`${path}${url.search}`, h.get("x-mo-origin"));
-  } catch (e) {
-    return json(404, { ok: false });
-  }
-  h.set("cf-connecting-ip", h.get("x-mo-ip") || "local");
-  for (const k of ["x-mo-proxy", "x-mo-origin", "x-mo-ip", "x-forwarded-for"]) h.delete(k);
-  return admin_default.fetch(new Request(to, { method: request.method, headers: h, body: ["GET", "HEAD"].includes(request.method) ? void 0 : await request.arrayBuffer() }), env, { waitUntil });
+  const res = await admin_default.fetch(new Request(url, request), env, { waitUntil });
+  res.headers.set("x-mo-ready", "1");
+  return res;
 });

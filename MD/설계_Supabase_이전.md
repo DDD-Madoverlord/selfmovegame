@@ -24,7 +24,7 @@
 - 잠금: `anon` · `authenticated` 권한 회수 + 모든 표 행 보안(정책 없음). 나중에 만드는 표도 기본은 닫힘
 
 ## 설정 · 비밀 값
-- 손으로 넣는 비밀 값 없음. 대시보드의 `ADMIN_PROXY_SECRET`은 대시보드 git의 배포 도구가 만들어 Cloudflare에 넣고 DB에는 해시만 둠(`admin_settings`의 `admin.proxy`). 비밀번호 보호 키는 DB 금고의 `mo_admin_secret`. 새 프로젝트는 `supabase/sql/project_setup.sql`을 한 번 실행. 로그인 확인은 Supabase 공개키, DB 주소는 Supabase가 함수에 넣어 줌(`SUPABASE_DB_URL`), 예약 호출 확인 값은 DB 금고(vault)의 `mo_cron_secret`
+- 손으로 넣는 비밀 값 없음. 대시보드의 `MAD_OVERLORD_SECRET`은 대시보드 git의 배포 도구가 만들어 Cloudflare에 넣고 DB에는 해시만 둠(`admin_settings`의 `admin.proxy`). 관리자 로그인 · 계정은 대시보드의 D1에 있음(D-195). 새 프로젝트는 `supabase/sql/project_setup.sql`을 한 번 실행. 로그인 확인은 Supabase 공개키, DB 주소는 Supabase가 함수에 넣어 줌(`SUPABASE_DB_URL`), 예약 호출 확인 값은 DB 금고(vault)의 `mo_cron_secret`
 - 개발 · 운영 구분: `supabase/src/projects.js`. 목록에 없는 프로젝트는 운영 → 시험 결제가 실수로 켜지지 않음
 - Supabase 화면에서 필요한 것: Authentication → URL Configuration → Redirect URLs에 게임 주소
 - 운영 전에: DB 동시 연결을 아끼는 연결 묶음(pooler) 주소로 바꾸기, 브라우저가 미리 묻는 요청(OPTIONS)도 함수 호출로 세는 것 확인
