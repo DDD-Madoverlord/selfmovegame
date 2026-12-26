@@ -3,7 +3,7 @@
    로그인 토큰을 받고 · 새로 받고 · 버리는 일만 한다. 게임 기록은 api_v2.js(서버 함수)가 맡음.
      웹   startGoogle() → 구글 로그인 화면으로 이동 → 돌아오면 주소 끝의 ?code= 를 takeReturn()이 읽음 → exchange()
           (PKCE: 코드만 훔쳐서는 못 씀 — 확인 값 verifier는 이 기기에만 있음)
-     앱   window.madOverlordGoogleSignIn() 이 돌려준 구글 ID 토큰 → withIdToken()  (웹뷰 안에서는 구글이 로그인 화면을 막음)
+     앱   기기의 구글 계정 창(googleSignIn_v2.js)이 준 구글 ID 토큰 → withIdToken()  (웹뷰 안에서는 구글이 로그인 화면을 막음)
    ========================================================================== */
 
 const PKCE_KEY = 'mo_auth_pkce';

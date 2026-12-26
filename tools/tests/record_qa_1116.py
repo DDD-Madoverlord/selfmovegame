@@ -114,7 +114,7 @@ def open_game(browser, base, tmp):
     ctx = browser.new_context(viewport={'width': W, 'height': H}, record_video_dir=tmp, record_video_size={'width': W, 'height': H})
     page = ctx.new_page()
     t0 = time.time()
-    page.goto(f'{base}/index.html?openGroups=1&skipTitle=1&t={time.time()}')
+    page.goto(f'{base}/index.html?mode=select&openGroups=1&skipTitle=1&t={time.time()}')
     page.evaluate('() => localStorage.clear()')
     page.evaluate("() => localStorage.setItem('mo_v2_settings', JSON.stringify({ mute: true }))")
     page.reload()

@@ -24,7 +24,7 @@
 		"DEV_MOCK_IAP": "1",
 		// 게임 주소 (로컬 serve.py 8099 · Capacitor 앱 https://localhost) — 팀 시험 웹 주소가 생기면 추가
 		"ALLOWED_ORIGINS": "http://localhost:8099,http://127.0.0.1:8099,https://localhost,http://localhost",
-		"GOOGLE_CLIENT_IDS": ""
+		"GOOGLE_CLIENT_IDS": "175467045170-mdsc50oq9n4hcr5ggk2456j52sinrtpv.apps.googleusercontent.com"
 	},
 	"d1_databases": [
 		{
@@ -45,7 +45,7 @@
 				// 운영 웹 게임 주소 + Capacitor 앱 — 출시 전에 실제 주소로
 				"ALLOWED_ORIGINS": "https://localhost",
 				// 구글 콘솔의 웹 · 안드로이드 OAuth 클라이언트 ID (쉼표로)
-				"GOOGLE_CLIENT_IDS": ""
+				"GOOGLE_CLIENT_IDS": "175467045170-mdsc50oq9n4hcr5ggk2456j52sinrtpv.apps.googleusercontent.com"
 			},
 			"d1_databases": [
 				{

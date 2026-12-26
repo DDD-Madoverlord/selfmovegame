@@ -76,7 +76,8 @@ SKIP_PATHS = {'assets/audio/bgm/main', 'assets/audio/bgm/stage', 'assets/audio/s
 MODE_STYLE = '<style>#screen-mode-selector{display:none!important}</style>'
 APP_HEAD = MODE_STYLE + '<script>window.madOverlordApp = true;</script>'
 # 기존 모드 선택 스크립트(모듈) 뒤에 실행 → v2 버튼을 눌러 main_v2.js를 불러옴
-APP_BOOT = '<script type="module">document.getElementById("btn-select-v2").click();</script>'
+# (12-26부터 index.html이 스스로 v2로 들어가 선택 화면을 지움 — 단추가 없으면 아무것도 하지 않음. 주소에 ?mode=select가 붙어도 앱은 v2로)
+APP_BOOT = '<script type="module">document.getElementById("btn-select-v2")?.click();</script>'
 WEB_DESCRIPTION = '로봇·괴수·이형의 군단을 조립해 싸우는 자동 전투 게임'
 WEB_IMAGE = ''   # 미리보기 그림이 정해지면 전체 주소를 넣음
 WEB_HEADERS = '''/assets/*
@@ -318,6 +319,15 @@ def done(st, path, dst, far):
         st['count'] += 1
 
 
+def server_of(name):
+    """서버 이름 → { url, key }. 개발 서버 값은 게임 코드(js/engine_v2/supabase_v2.js)에 있는 것과 같은 것 — 둘 다 공개해도 되는 값"""
+    if name != 'dev':
+        sys.exit('--server는 지금 dev만 있습니다 (운영 프로젝트는 아직 없음).')
+    text = open(os.path.join(ROOT, 'js', 'engine_v2', 'supabase_v2.js'), encoding='utf-8').read()
+    pick = lambda k: re.search(rf"^\s*{k}: '([^']+)'", text, re.M).group(1)
+    return {'url': pick('url'), 'key': pick('publishableKey')}
+
+
 def main():
     web = '--web' in sys.argv
     review = '--review' in sys.argv   # 등급 심사용 (D-175 · 웹판은 D-177): 공개 웹판 폴더와 섞이지 않게 따로 둠
@@ -338,6 +348,12 @@ def main():
         head += '<script>window.madOverlordDevTools = true;</script>'
     if review:   # 등급 심사용 묶음: 잠금 해제(메뉴 아이콘 5번)만 엶 (js/engine_v2/devGate_v2.js reviewBuild, D-175). 플레이판 · 공개 웹판에는 넣지 않음
         head += '<script>window.madOverlordReview = true;</script>'
+    # 서버에 붙는 묶음 (D-194): --server dev = 개발용 Supabase 프로젝트 → 게임이 시작부터 서버를 씀(api_v2.js window.madOverlordSupabase).
+    # 없으면 서버 없이(연동은 '준비 중'). 내부 테스트용 플레이 묶음만 개발 서버로 — 정식 출시 묶음은 운영 프로젝트가 생긴 뒤 --server prod를 추가해서 (release.py가 이름에 표시)
+    if '--api' in sys.argv or '--google-real' in sys.argv:
+        sys.exit('--api · --google-real은 없어졌습니다. 서버가 Supabase로 바뀌어 --server dev를 씁니다 (D-194).')
+    if '--server' in sys.argv:
+        head += f'<script>window.madOverlordSupabase = {json.dumps(server_of(sys.argv[sys.argv.index("--server") + 1]))};</script>'
     feed = None if web else update_feed()
     if feed:   # 업데이트 정보 주소 (appUpdate_v2.js가 GitHub 대신 읽음)
         head += f'<script>window.madOverlordUpdateFeed = {json.dumps(feed)};</script>'

@@ -12,12 +12,14 @@
    구글 로그인:
      - 웹: 구글 화면으로 이동했다가 돌아옴 → linkGoogle()은 'redirecting'을 돌려주고 화면이 바뀜. 돌아오면 installCloud()가 { resume: true }
        → main_v2.js가 계정 화면을 열고 linkGoogle()을 이어서 부름
-     - 앱: window.madOverlordGoogleSignIn() (기기 구글 로그인 플러그인이 채움) — idToken 문자열을 돌려주고, 사용자가 취소하면 { reason: 'cancel' } 가 붙은 오류를 던진다.
+     - 앱: 기기의 구글 계정 창(googleSignIn_v2.js · GoogleSignInPlugin.java) → 구글 ID 토큰 → Supabase가 확인 (D-194).
+       window.madOverlordGoogleSignIn() 이 있으면 그것을 대신 씀 (검사용) — idToken 문자열을 돌려주고, 취소하면 { reason: 'cancel' } 가 붙은 오류를 던진다.
    ========================================================================== */
 
 import { auth, setAuthProvider } from './auth_v2.js';
 import { api, serverTarget, serverEnabled, hasSession, setSession, endSession, uuidv7, onSessionLost, onSessionCleared } from './api_v2.js';
 import { startGoogle, takeReturn, exchange, withIdToken } from './supabaseAuth_v2.js';
+import { isApp, googleSignIn, googleSignedOut } from './googleSignIn_v2.js';
 import { deviceSave, applyServerSave, bootstrap, takeNotice, leaveNotice, forgetCloud, startUploads, uploadNow,
     prepareSignOut, clearDeviceRecord, deviceIsFresh, canResume, restartAfterOtherTab } from './cloudSave_v2.js';
 import { saveIsolated } from './saveStore_v2.js';
@@ -41,7 +43,7 @@ async function googleLogin() {
         return exchange(target, back);
     }
     if (typeof globalThis.madOverlordGoogleSignIn === 'function') return withIdToken(target, await globalThis.madOverlordGoogleSignIn());
-    if (globalThis.Capacitor?.isNativePlatform?.()) throw Object.assign(new Error('앱 구글 로그인 준비 안 됨'), { reason: 'not_ready' });
+    if (isApp()) return withIdToken(target, await googleSignIn());
     await startGoogle(target);
     return null;
 }
@@ -130,6 +132,7 @@ export const cloudAuthProvider = {
             try { await endSession(); } catch (e) { /* 서버가 안 돼도 이 기기는 로그아웃 */ }
         }
         setSession(null);
+        googleSignedOut();   // 앱: 다음 로그인에서 계정을 다시 고를 수 있게 (기다리지 않음)
         if (!server) { forgetCloud(); return { status: 'guest' }; }   // 서버에 기록이 없을 수 있으므로 기기 기록을 지우지 않음
         clearDeviceRecord({ kind: 'signed_out' });
         return { status: 'guest', cleared: true, afterSignedOut: restart };

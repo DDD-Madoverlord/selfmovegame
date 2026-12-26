@@ -9,6 +9,13 @@
     <link rel="stylesheet" href="index.css">
     <link rel="stylesheet" href="ui_v2.css">
     <link rel="stylesheet" href="ui_v2_mobile.css">
+    <!-- 엔진 선택 화면(기존 오리지널 · v2 · 파츠 플레이그라운드)은 기본으로 건너뛰고 바로 v2로 들어간다 (12-26).
+         보려면 주소에 ?mode=select — 자동 검사는 window.madOverlordModeSelect = true 로 예전처럼 선택 화면에서 시작 (tools/tests/common.py) -->
+    <script>
+        window.madOverlordAutoV2 = !window.madOverlordModeSelect && !/[?&]mode=select(&|$)/.test(location.search);
+        if (window.madOverlordAutoV2) document.documentElement.classList.add('mo-auto-v2');
+    </script>
+    <style>.mo-auto-v2 #screen-mode-selector { display: none !important; }</style>
 </head>
 <body>
     <div id="app">
@@ -643,7 +650,11 @@
         const btnV2 = document.getElementById('btn-select-v2');
         const selector = document.getElementById('screen-mode-selector');
 
+        let started = false;   // 한 번만 시작 (자동 시작 뒤에 단추를 또 눌러도 다시 불러오지 않음)
+
         btnVanilla.addEventListener('click', () => {
+            if (started) return;
+            started = true;
             window.madOverlordGameMode = 'vanilla';
             selector.remove();
             
@@ -653,7 +664,9 @@
             });
         });
 
-        btnV2.addEventListener('click', () => {
+        function startV2() {
+            if (started) return;
+            started = true;
             window.madOverlordGameMode = 'v2';
             selector.remove();
             
@@ -661,7 +674,9 @@
             import('./js/main_v2.js').then(module => {
                 module.initGameRouterV2();
             });
-        });
+        }
+        btnV2.addEventListener('click', startV2);
+        if (window.madOverlordAutoV2) startV2();   // 선택 화면을 건너뜀 (기본)
     </script>
 </body>
 </html>
