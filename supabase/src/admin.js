@@ -1,6 +1,6 @@
 /* ==========================================================================
    PROJECT: MAD OVERLORD // 관리자 API (D-186 · D-187 · D-191) — Supabase 서버 함수 'admin' (/admin/v1/*)
-   화면은 Cloudflare 웹서버(admin-dashboard-v2/worker)가 주고, 요청만 여기로 전달됨 (entry_admin.js가 전달 확인).
+   화면은 대시보드 웹서버(따로 있는 대시보드 git, Cloudflare)가 주고, 요청만 여기로 전달됨 (entry_admin.js가 전달 확인).
    게임 서버(함수 'api')와 따로: 게임 서버에는 관리자 기능이 아예 없음.
    확인 순서: ① 로그인 쿠키(src/admin/auth.js) ② admins 표에 켜져 있음 ③ 역할(viewer < operator < owner)
    바꾸는 요청은 같은 화면에서 온 것만(X-Admin 헤더 · Origin — 다른 사이트는 CORS로 막힘) + admin_actions에 전 · 후 기록.

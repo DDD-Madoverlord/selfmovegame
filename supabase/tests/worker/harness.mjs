@@ -3,6 +3,7 @@
 import { spawn, execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, mkdtempSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -58,26 +59,34 @@ export async function startWorker({ port = 8787 + Math.floor(Math.random() * 500
     };
 }
 
-/** 관리자: 서버 함수 'admin'(Deno) + 대시보드 웹서버(실제 Cloudflare 실행 환경 — wrangler dev). WRANGLER_JS로 wrangler 위치를 바꿀 수 있음 */
-const WRANGLER = process.env.WRANGLER_JS || join(SERVER_DIR, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
+/** 관리자: 서버 함수 'admin'(Deno) + 대시보드 웹서버 흉내(전달만 함). 진짜 대시보드 화면 · 웹서버의 시험은 대시보드 git에 있음 (D-193) */
 export const PROXY_SECRET = 'test-proxy-secret-0123456789abcdef0123456789';
 async function startAdmin({ port, state, dir, out, ready, noSecret, supabaseUrl }) {
     await bundle('src/entry_admin.js', out);
     runSql(state, `INSERT INTO admin_settings (key, value, updated_at) VALUES ('admin.proxy', '{"hash":"${createHash('sha256').update(PROXY_SECRET).digest('hex')}"}', 0) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, 'file');
     const fnPort = port + 1000, logs = [], base = `http://127.0.0.1:${port}`, fn = `http://127.0.0.1:${fnPort}/functions/v1/admin`;
     const run = (file, args, opt) => { const p = spawn(file, args, { stdio: ['ignore', 'pipe', 'pipe'], ...opt }); for (const s of [p.stdout, p.stderr]) s.on('data', d => logs.push(d)); return p; };
-    const procs = [
-        run(DENO, ['run', '--allow-net', '--allow-env', '--allow-read', '--allow-sys', '--no-lock', out], { cwd: dir, env: { ...process.env, DB_URL: state, LOCAL_PORT: String(fnPort), ENVIRONMENT: 'dev', SUPABASE_URL: supabaseUrl, SUPABASE_SERVICE_ROLE_KEY: 'test-service-key', ADMIN_SECRET: noSecret ? 'short' : TEST_SECRET } }),
-        run(process.execPath, [WRANGLER, 'dev', '-c', 'wrangler.jsonc', '--local', '--port', String(port), '--ip', '127.0.0.1', '--var', `SUPABASE_URL:http://127.0.0.1:${fnPort}`, '--var', `ADMIN_PROXY_SECRET:${PROXY_SECRET}`, '--show-interactive-dev-session=false', '--persist-to', dir],
-            { cwd: join(SERVER_DIR, '..', 'admin-dashboard-v2', 'worker'), env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } })
-    ];
+    const procs = [run(DENO, ['run', '--allow-net', '--allow-env', '--allow-read', '--allow-sys', '--no-lock', out], { cwd: dir, env: { ...process.env, DB_URL: state, LOCAL_PORT: String(fnPort), ENVIRONMENT: 'dev', SUPABASE_URL: supabaseUrl, SUPABASE_SERVICE_ROLE_KEY: 'test-service-key', ADMIN_SECRET: noSecret ? 'short' : TEST_SECRET } })];
+    const web = createServer((req, res) => {
+        const parts = []; req.on('data', d => parts.push(d));
+        req.on('end', async () => {
+            const headers = { 'x-mo-proxy': PROXY_SECRET, 'x-mo-origin': base, 'x-mo-ip': req.headers['cf-connecting-ip'] || 'local' };
+            for (const k of ['content-type', 'cookie', 'x-admin', 'origin']) if (req.headers[k]) headers[k] = req.headers[k];
+            try {
+                const r = await fetch(`${fn}${req.url}`, { method: req.method, headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(parts) });
+                res.writeHead(r.status, { 'content-type': r.headers.get('content-type') || 'text/plain', ...(r.headers.getSetCookie().length ? { 'set-cookie': r.headers.getSetCookie() } : {}) });
+                res.end(Buffer.from(await r.arrayBuffer()));
+            } catch (e) { res.writeHead(502, { 'content-type': 'application/json' }); res.end('{"ok":false}'); }
+        });
+    });
+    await new Promise(r => web.listen(port, '127.0.0.1', r));
     for (let i = 0; ; i++) {
         try { if ((await fetch(`${base}${ready}`)).status && (await fetch(fn)).status) break; } catch (e) { /* 아직 */ }
         if (procs.some(p => p.exitCode != null) || i > 160) throw new Error('관리자 서버가 뜨지 않음:\n' + logs.join(''));
         await new Promise(r => setTimeout(r, 250));
     }
     for (let i = 0; i < 40 && (await fetch(`${base}/admin/v1/me`)).status === 502; i++) await new Promise(r => setTimeout(r, 250));
-    return { base, fn, state, log: () => logs.join(''), async stop() { for (const p of procs) p.kill('SIGTERM'); await new Promise(r => setTimeout(r, 300)); } };
+    return { base, fn, state, log: () => logs.join(''), async stop() { web.closeAllConnections(); web.close(); for (const p of procs) p.kill('SIGTERM'); await new Promise(r => setTimeout(r, 300)); } };
 }
 
 export function makeChecker() {

@@ -1,5 +1,5 @@
 /* Supabase 서버 함수 'admin'의 시작점 (D-191)
-   Cloudflare 웹서버(admin-dashboard-v2/worker)가 전달한 요청만 받음: x-mo-proxy = 웹서버만 아는 무작위 값. 틀리면 404 (있는지도 알려 주지 않음)
+   대시보드 웹서버(따로 있는 대시보드 git, Cloudflare)가 전달한 요청만 받음: x-mo-proxy = 웹서버만 아는 무작위 값. 틀리면 404 (있는지도 알려 주지 않음)
    비밀 값은 함수 설정(Secrets)이 아니라 DB에서 읽음 — Secrets 등록은 소유자 · 관리자 권한이 필요해서 (2026-12-26)
      전달 확인: admin_settings['admin.proxy'].hash = SHA-256 (원문은 Cloudflare에만) · 비밀번호 보호 키: 금고(vault)의 mo_admin_secret
    전달된 요청의 진짜 주소 · 접속 IP는 x-mo-origin · x-mo-ip (비밀 값이 맞을 때만 믿음)

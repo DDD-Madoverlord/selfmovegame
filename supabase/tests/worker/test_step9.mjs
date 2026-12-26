@@ -1,8 +1,7 @@
 // 9단계 검사 (D-186 · D-187): 관리자 로그인 · 비밀번호 · 역할 · 관리자 API · 환불 완료 처리 · 감사 · 게임 서버와 분리
-//   node tests/worker/test_step9.mjs   (server 폴더에서)
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { startWorker, makeChecker, SERVER_DIR, PROXY_SECRET } from './harness.mjs';
+//   node tests/worker/test_step9.mjs   (supabase 폴더에서)
+import { createHash } from 'node:crypto';
+import { startWorker, makeChecker, PROXY_SECRET } from './harness.mjs';
 import { seedSql, SETUP_CODE } from './admin_seed.mjs';
 
 const { check, done } = makeChecker();
@@ -10,8 +9,8 @@ const left = 86400000 - ((Date.now() + 9 * 3600000) % 86400000);
 if (left < 240000) { console.log(`한국 0시가 지날 때까지 ${Math.ceil(left / 1000)}초 기다림`); await new Promise(r => setTimeout(r, left + 2000)); }
 const game = await startWorker();
 let admin = null, open = null, code = 1;
-// 화면(key.js)과 같은 계산으로 비밀번호를 바꿈
-const { adminKey, passwordProblem } = new Function(`${readFileSync(join(SERVER_DIR, '../admin-dashboard-v2/dist/key.js'), 'utf8')}; return { adminKey, passwordProblem };`)();
+// 화면이 비밀번호를 바꿔서 보내는 값(64자리)만 흉내 — 진짜 계산(key.js)은 대시보드 git에서 시험
+const adminKey = async (mail, pw) => createHash('sha256').update(`${mail.trim().toLowerCase()}:${pw}`).digest('hex');
 const ME = 'local-admin@localhost', PW = '파란 고래가 춤춘다 77';
 try {
     game.sqlFile(seedSql());
@@ -27,8 +26,6 @@ try {
 
     console.log('[0] 비밀번호 · 로그인');
     const key = await adminKey(ME, PW), jarOf = x => x.set.split(';')[0];
-    check(key.length === 64 && key !== await adminKey(ME, PW + ' ') && key === await adminKey(' Local-Admin@LOCALHOST', PW), '비밀번호 → 보낼 값: 이메일 대소문자 · 앞뒤 빈칸은 무시, 비밀번호는 그대로');
-    check(passwordProblem(ME, 'short', 'short') && passwordProblem(ME, 'aaaaaaaaaaaaaa', 'aaaaaaaaaaaaaa') && passwordProblem(ME, 'xx-local-admin-xx', 'xx-local-admin-xx') && passwordProblem(ME, PW, PW + '1') && !passwordProblem(ME, PW, PW), '쉬운 비밀번호는 화면에서 막음');
     r = await get('/me'); check(r.status === 401 && (await call('POST', '/auth/login', { email: ME, key })).status === 401, '로그인 전 · 비밀번호를 정하기 전 → 막음', r);
     ip++;
     check((await call('POST', '/auth/setup', { email: ME, code: 'wrong-code-0123456789abcdef', key })).code === 'SETUP_EXPIRED', '틀린 링크 → 막음');
@@ -86,23 +83,13 @@ try {
     const gameAdmin = await fetch(`${game.base}/admin/v1/me`);
     check(gameAdmin.status === 404, '게임 서버 주소에는 관리자 API가 없음');
 
-    console.log('[2] 화면 파일');
-    const view = (path, jar = '') => fetch(`${admin.base}${path}`, { headers: jar ? { cookie: jar } : {} });
-    for (const [name, jar] of [['로그인 전', ''], ['로그인 뒤', cookie]]) {
-        const home = await view('/', jar), html = await home.text();
-        check(home.status === 200 && html.includes(jar ? 'id="page-content"' : 'id="password"') && /script-src 'self'/.test(home.headers.get('content-security-policy')) && home.headers.get('x-frame-options') === 'DENY' && home.headers.get('cache-control') === 'no-store', `${name}: 맞는 화면 + 보안 헤더`);
-        res = []; for (const f of [...html.matchAll(/(?:src|href)="((?!data:|http|#)[^"]+)"/g)].map(m => m[1])) { const x = await view('/' + f, jar); if (x.status !== 200) res.push([f, x.status]); }
-        check(!res.length && !/https?:\/\/(?!www\.w3\.org)/.test(html), `${name}: 화면이 부르는 파일이 모두 있음 · 바깥 주소 없음`, res);
-    }
-    check((await view('/dashboard.js')).status === 401 && (await view('/api.js')).status === 401 && (await view('/wrangler.jsonc', cookie)).status === 404, '로그인 전에는 대시보드 파일을 안 줌 · 정한 파일 말고는 없음');
-    open = await startWorker({ config: 'wrangler.admin.jsonc', sharedState: game.state, ready: '/', port: 9750 + Math.floor(Math.random() * 200), noSecret: true });
-    const a1 = await fetch(`${open.base}/`, { headers: { cookie } }), a2 = await fetch(`${open.base}/admin/v1/me`, { headers: { cookie } });
-    check(a1.status === 503 && a2.status === 503, '비밀 키가 없으면 로그인돼 있어도 열리지 않음', [a1.status, a2.status]);
+    console.log('[2] 대시보드 말고는 못 부름');
+    open = await startWorker({ config: 'wrangler.admin.jsonc', sharedState: game.state, ready: '/admin/v1/me', port: 9750 + Math.floor(Math.random() * 200), noSecret: true });
+    const a2 = await fetch(`${open.base}/admin/v1/me`, { headers: { cookie } });
+    check(a2.status === 503, '비밀 키가 없으면 로그인돼 있어도 열리지 않음', a2.status);
     // 웹서버를 거치지 않고 서버 함수를 바로 부르기 (D-191)
     const raw = (h, p = '/admin/v1/me', o = {}) => fetch(admin.fn + p, { ...o, headers: { cookie, ...h } }).then(x => x.status);
     check(await raw({}) === 404 && await raw({ 'x-mo-proxy': 'x'.repeat(44), 'x-mo-origin': admin.base }) === 404 && await raw({}, '/internal/admin-link', { method: 'POST', body: '{}' }) === 404, '서버 함수를 바로 부르면 로그인 쿠키가 있어도 404 (전달 값이 없거나 틀림)');
-    check((await fetch(`${admin.base}/admin/internal/admin-link`, { method: 'POST', headers: { 'x-admin': '1', cookie }, body: '{}' })).status === 404 && (await fetch(`${admin.base}/internal/admin-link`, { method: 'POST', headers: { cookie }, body: '{}' })).status === 404
-        && (await fetch(`${admin.base}/admin/v1/../../internal/admin-link`, { method: 'POST', headers: { 'x-admin': '1', cookie }, body: '{}' })).status === 404, '관리자 등록용 주소는 웹서버로는 못 부름');
     const mk = b => fetch(`${admin.fn}/internal/admin-link`, { method: 'POST', headers: { 'x-mo-proxy': PROXY_SECRET }, body: JSON.stringify(b) }).then(async x => ({ s: x.status, ...await x.json() }));
     const l1 = await mk({ email: 'New@Example.com', name: '새 관리자' }), l3 = await mk({ email: "a'b@c.d" });
     check(l1.code?.length === 32 && l1.email === 'new@example.com' && l3.s === 400, '배포 도구: 새 관리자는 링크 코드, 틀린 이메일 거부', [l1.s, l3.s]);

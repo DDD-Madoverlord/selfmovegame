@@ -13,7 +13,7 @@
 | 2 | 서버 코드를 서버 함수로 (`supabase/src` → `functions/api/index.js`) | **끝** (12-26 배포) |
 | 3 | 구글 로그인을 Supabase 로그인으로 (`users.id` = `auth.users.id`, 자체 로그인 표 삭제, D-190) | **끝** (12-26 실제 구글 로그인 확인) |
 | 4 | 게임의 서버 주소 · 로그인 연결 바꾸기 (`js/engine_v2/api_v2.js` 등, `?server=dev`) | **끝** (웹). 앱은 구글 로그인 플러그인 필요 |
-| 5 | 대시보드 = Cloudflare 웹서버 + 서버 함수 `admin` (D-191) | **끝** (12-26 실제 로그인 · 유저 확인) |
+| 5 | 대시보드 = Cloudflare 웹서버 + 서버 함수 `admin` (D-191). 화면 · 웹서버는 별도 git `game-admin-dashboard` (D-193) | **끝** (12-26 실제 로그인 · 유저 확인) |
 | 6 | 자동 집계 예약(pg_cron) · 1주일마다 기록을 파일로 저장한 뒤 정리 (D-192) | **끝** (12-26 배포. 첫 주별 파일은 12-28 새벽) |
 | 7 | 전체 검사 · 문서 → 커밋 → 옛 Cloudflare 게임 서버 · D1 · `server/` 정리 | 검사 · 문서 · 커밋 **끝** · 옛 서버 삭제는 확인받고 |
 
@@ -24,7 +24,7 @@
 - 잠금: `anon` · `authenticated` 권한 회수 + 모든 표 행 보안(정책 없음). 나중에 만드는 표도 기본은 닫힘
 
 ## 설정 · 비밀 값
-- 손으로 넣는 비밀 값 없음. 대시보드의 `ADMIN_PROXY_SECRET`은 배포 도구가 만들어 Cloudflare에 넣고 DB에는 해시만 둠(`admin_settings`의 `admin.proxy`). 비밀번호 보호 키는 DB 금고의 `mo_admin_secret`. 새 프로젝트는 `supabase/sql/project_setup.sql`을 한 번 실행. 로그인 확인은 Supabase 공개키, DB 주소는 Supabase가 함수에 넣어 줌(`SUPABASE_DB_URL`), 예약 호출 확인 값은 DB 금고(vault)의 `mo_cron_secret`
+- 손으로 넣는 비밀 값 없음. 대시보드의 `ADMIN_PROXY_SECRET`은 대시보드 git의 배포 도구가 만들어 Cloudflare에 넣고 DB에는 해시만 둠(`admin_settings`의 `admin.proxy`). 비밀번호 보호 키는 DB 금고의 `mo_admin_secret`. 새 프로젝트는 `supabase/sql/project_setup.sql`을 한 번 실행. 로그인 확인은 Supabase 공개키, DB 주소는 Supabase가 함수에 넣어 줌(`SUPABASE_DB_URL`), 예약 호출 확인 값은 DB 금고(vault)의 `mo_cron_secret`
 - 개발 · 운영 구분: `supabase/src/projects.js`. 목록에 없는 프로젝트는 운영 → 시험 결제가 실수로 켜지지 않음
 - Supabase 화면에서 필요한 것: Authentication → URL Configuration → Redirect URLs에 게임 주소
 - 운영 전에: DB 동시 연결을 아끼는 연결 묶음(pooler) 주소로 바꾸기, 브라우저가 미리 묻는 요청(OPTIONS)도 함수 호출로 세는 것 확인
