@@ -8,6 +8,7 @@ import checkpointSql from '../sql/balance_checkpoint.sql';
 import { kstDayKey, kstWeekKey } from '../../js/engine_v2/kstTime_v2.js';
 import { recordServerError } from './lib/logs.js';
 import { archiveStep, prune } from './archive.js';
+import { backupStep } from './backup.js';
 
 const MIN = 60000, HOUR = 3600000, DAY = 86400000;
 const CHUNK = 20000;        // 한 번에 집계할 원장 행 (id 범위)
@@ -53,7 +54,7 @@ export async function economy(db, now) {
         db.prepare(`${into} SELECT t.day, coalesce(t.platform, 'web'), j.key, ${flow}, 'BATTLE_' || upper(t.mode), 0, sum(abs(j.value::bigint)), count(*), ?1
             FROM battle_logs t, jsonb_each_text(t.currency_delta) j WHERE t.id > ?2 AND t.id <= ?3 AND j.value::bigint <> 0 AND j.key <> 'star_count' GROUP BY 1, 2, 3, 4, 5 ${add}`).bind(now, cur.battle_logs, next.battle_logs),
         db.prepare(`${into} SELECT t.day, coalesce(t.platform, 'web'), j.key, ${flow}, t.action, t.is_paid, sum(abs(j.value::bigint)), count(*), ?1
-            FROM asset_ledger t, jsonb_each_text(t.currency_delta) j WHERE t.id > ?2 AND t.id <= ?3 AND t.action NOT IN ('SAVE_SYNC', 'MIGRATION') AND j.value::bigint <> 0 AND j.key <> 'star_count' GROUP BY 1, 2, 3, 4, 5, 6 ${add}`)
+            FROM asset_ledger t, jsonb_each_text(t.currency_delta) j WHERE t.id > ?2 AND t.id <= ?3 AND t.action NOT IN ('SAVE_SYNC', 'MIGRATION', 'ADMIN_RESTORE') AND j.value::bigint <> 0 AND j.key <> 'star_count' GROUP BY 1, 2, 3, 4, 5, 6 ${add}`)
             .bind(now, cur.asset_ledger, next.asset_ledger),
         // 저장 올리기: 소모 경로마다 나눠서 (detail.totals = { '경로:재화': 양 }, 별은 spent_stars)
         db.prepare(`${into} SELECT t.day, coalesce(t.platform, 'web'), CASE split_part(j.key, ':', 2) WHEN 'stars' THEN 'spent_stars' ELSE split_part(j.key, ':', 2) END,
@@ -162,7 +163,11 @@ export async function runCron(env, now = Date.now(), force = null) {
         await step('daily', () => daily(db, now, day));
         if (eco && !done[0].more) next.hourlyAt = now;   // 밀린 행이 남았으면 10분 뒤 이어서
     }
-    else await step('archive', () => archiveStep(env, now));   // 끝난 주의 기록을 파일로 (다른 큰 일이 없을 때)
+    else {   // 다른 큰 일이 없을 때: 끝난 주의 기록을 파일로 → 없으면 오늘 백업
+        let busy = null;
+        await step('archive', async () => (busy = await archiveStep(env, now)));
+        if (!busy) await step('backup', () => backupStep(env, now));
+    }
     await step('alerts', () => alerts(db, now));
     if (JSON.stringify(next) !== JSON.stringify(st)) await saveStmt(db, 'cron.state', next, now).run();
     return done;

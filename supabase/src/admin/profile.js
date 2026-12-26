@@ -13,7 +13,7 @@ const PROFILE = {
         action: {
             BATTLE_STAGE: '스테이지', BATTLE_BOSS: '보스 러시', BATTLE_TOWER: '무한의 탑', BATTLE_SMASH: '파괴 작전', OFFLINE: '방치 보상', DISPATCH_START: '파견 보냄', DISPATCH_COLLECT: '파견 보상', PASS_DAILY: '패스 보상', IAP_GRANT: '구매 지급',
             TUTORIAL: '튜토리얼 보상', LINK_REWARD: '연동 보상', MIGRATION: '기록 연동', SAVE_SYNC: '강화 · 구매', STAMINA_BUY: '피로도 충전', PET_GRANT: '펫 지급', PART_BUY: '파츠 구매', PART_UPGRADE: '파츠 강화', GRADE_UP: '등급 올리기', CRAFT: '제작',
-            SKILL_UP: '스킬 강화', MODULE_BUY: '모듈 구매', MODULE_UP: '모듈 강화', RESEARCH: '연구', CHAR_UNLOCK: '캐릭터 해금', TRAIT: '특성', SKIN: '외형', PET_UP: '펫 강화', ADMIN_GRANT: '운영 지급', ADMIN_RECLAIM: '운영 회수', REFUND_RECLAIM: '환불 회수'
+            SKILL_UP: '스킬 강화', MODULE_BUY: '모듈 구매', MODULE_UP: '모듈 강화', RESEARCH: '연구', CHAR_UNLOCK: '캐릭터 해금', TRAIT: '특성', SKIN: '외형', PET_UP: '펫 강화', ADMIN_GRANT: '운영 지급', ADMIN_RECLAIM: '운영 회수', REFUND_RECLAIM: '환불 회수', ADMIN_RESTORE: '백업 되살리기'
         },
         result: { win: '클리어', lose: '패배', quit: '포기', timeout: '시간 초과' },
         difficulty: { normal: '노말', hard: '하드', hell: '헬', nightmare: '나이트메어' }

@@ -12,7 +12,7 @@ export const LIMITS = { battleDays: 60, suspiciousDays: 180, ledgerDays: 90, min
 
 const CUR = { dark_matter: 'DM', shards: '조각', cores: '코어', stones: '승급석', spent_stars: '별(사용)', star_count: '별(획득)' };
 const MODE = { stage: '스테이지', boss: '보스 러시', tower: '무한의 탑', smash: '파괴 작전' }, DIFF = { normal: '노말', hard: '하드', hell: '헬', nightmare: '나이트메어' }, RESULT = { win: '클리어', lose: '패배', quit: '포기', timeout: '시간 초과' };
-const ACTION = { OFFLINE: '방치 보상', DISPATCH_START: '파견 보냄', DISPATCH_COLLECT: '파견 보상', PASS_DAILY: '패스 보상', IAP_GRANT: '구매 지급', TUTORIAL: '튜토리얼 보상', LINK_REWARD: '연동 보상', MIGRATION: '기록 연동', SAVE_SYNC: '강화 · 구매', STAMINA_BUY: '피로도 충전', PET_GRANT: '펫 지급' };
+const ACTION = { OFFLINE: '방치 보상', DISPATCH_START: '파견 보냄', DISPATCH_COLLECT: '파견 보상', PASS_DAILY: '패스 보상', IAP_GRANT: '구매 지급', TUTORIAL: '튜토리얼 보상', LINK_REWARD: '연동 보상', MIGRATION: '기록 연동', SAVE_SYNC: '강화 · 구매', STAMINA_BUY: '피로도 충전', PET_GRANT: '펫 지급', ADMIN_RESTORE: '백업 되살리기' };
 const SPEND = { PART_BUY: '파츠 구매', PART_UPGRADE: '파츠 강화', GRADE_UP: '등급 올리기', CRAFT: '제작', SKILL_UP: '스킬 강화', MODULE_BUY: '모듈 구매', MODULE_UP: '모듈 강화', RESEARCH: '연구', CHAR_UNLOCK: '캐릭터 해금', TRAIT: '특성', SKIN: '외형', PET_UP: '펫 강화' };
 const obj = s => { try { return JSON.parse(s) || {}; } catch (e) { return {}; } };
 const flow = s => Object.entries(obj(s)).filter(([, v]) => v).map(([k, v]) => `${CUR[k] || k} ${v > 0 ? '+' : ''}${v}`).join(' / ');
@@ -42,8 +42,8 @@ export const kindOf = k => (Object.hasOwn(KINDS, k) ? KINDS[k] : null);
 /** 모든 칸을 따옴표로. 엑셀이 계산식으로 읽지 않게 = + - @ 로 시작하는 글 앞에 ' */
 const cell = v => { const s = String(v ?? '').replace(/[\r\n]+/g, ' '); return `"${(typeof v !== 'number' && /^[=+\-@\t]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`; };
 const line = a => `${a.map(cell).join(',')}\r\n`;
-const gzip = async text => new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
-const hex = async bytes => [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(b => b.toString(16).padStart(2, '0')).join('');
+export const gzip = async text => new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+export const hex = async bytes => [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(b => b.toString(16).padStart(2, '0')).join('');
 const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 
 /** 다음에 저장할 주 (없으면 null) */
@@ -111,7 +111,7 @@ export async function archiveStep(env, now) {
 /** 지금 쓰는 양. 지운 자리는 DB 크기에 바로 반영되지 않아 살아 있는 줄 수로 어림 */
 export async function usage(db) {
     const r = await db.prepare(`SELECT pg_database_size(current_database()) AS db, pg_total_relation_size('battle_logs') AS b, pg_total_relation_size('asset_ledger') AS l,
-        (SELECT n_live_tup FROM pg_stat_user_tables WHERE relid = 'battle_logs'::regclass) AS bn, (SELECT n_live_tup FROM pg_stat_user_tables WHERE relid = 'asset_ledger'::regclass) AS ln, (SELECT coalesce(sum(bytes), 0) FROM archive_files) AS files`).first();
+        (SELECT n_live_tup FROM pg_stat_user_tables WHERE relid = 'battle_logs'::regclass) AS bn, (SELECT n_live_tup FROM pg_stat_user_tables WHERE relid = 'asset_ledger'::regclass) AS ln, (SELECT coalesce(sum(bytes), 0) FROM archive_files) + (SELECT coalesce(sum(bytes), 0) FROM backup_files) AS files`).first();
     return { dbMb: r.db / MB, liveMb: (r.db - r.b - r.l + Math.min(r.b, r.bn * ROW_BYTES.battle) + Math.min(r.l, r.ln * ROW_BYTES.ledger)) / MB, fileMb: r.files / MB };
 }
 export async function limitsOf(db) {

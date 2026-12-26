@@ -5,7 +5,7 @@ var __export = (target, all) => {
     __defProp(target, name, { get: all[name], enumerable: true });
 };
 
-// src/lib/router.js
+// supabase/src/lib/router.js
 var Router = class {
   constructor() {
     this.routes = [];
@@ -36,7 +36,7 @@ var Router = class {
   }
 };
 
-// src/lib/http.js
+// supabase/src/lib/http.js
 var ApiError = class extends Error {
   /** @param {number} status HTTP 상태 · @param {string} code 오류 코드(설계_API 1-2) · @param {object} [extra] 응답 error에 더할 값 */
   constructor(status, code, message = code, extra = void 0) {
@@ -91,19 +91,19 @@ async function readJson(request, maxBytes = 256 * 1024) {
   }
 }
 
-// ../js/engine_v2/clock_v2.js
+// js/engine_v2/clock_v2.js
 var offsetMs = 0;
 function gameNow() {
   return Date.now() + offsetMs;
 }
 
-// ../js/engine_v2/kstTime_v2.js
+// js/engine_v2/kstTime_v2.js
 var DAY_MS = 24 * 60 * 60 * 1e3;
 function kstDayKey(now = gameNow()) {
   return new Date(now + 9 * 60 * 60 * 1e3).toISOString().slice(0, 10);
 }
 
-// src/admin/auth.js
+// supabase/src/admin/auth.js
 var RANK = { viewer: 1, operator: 2, owner: 3 };
 function adminFrom(request) {
   try {
@@ -120,84 +120,142 @@ var logStmt = (ctx, action, type, id, before, after, memo = null) => ctx.env.DB.
   "INSERT INTO admin_actions (actor, action, target_type, target_id, before_json, after_json, memo, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
 ).ifChanged().bind(ctx.admin.email, action, type, String(id), JSON.stringify(before ?? null), JSON.stringify(after ?? null), memo ? String(memo).slice(0, 500) : null, ctx.now);
 
-// src/admin/stats.js
+// supabase/src/admin/stats.js
 var stats_exports = {};
 __export(stats_exports, {
   mainKpis: () => mainKpis,
-  register: () => register3,
+  register: () => register4,
   retentionSummary: () => retentionSummary
 });
 
-// src/admin/profile.js
-var profile_exports = {};
-__export(profile_exports, {
-  CURRENCIES: () => CURRENCIES,
-  archiveNote: () => archiveNote,
-  register: () => register
+// supabase/src/admin/backups.js
+var backups_exports = {};
+__export(backups_exports, {
+  LIMIT: () => LIMIT,
+  register: () => register,
+  storageIssues: () => storageIssues
 });
-var CURRENCIES = { dark_matter: "DM", shards: "조각", cores: "코어", stones: "승급석", spent_stars: "별(사용)" };
-var PROFILE = {
-  userPrefix: "MO",
-  pages: ["overview", "users", "payments", "errors", "audit", "economy", "retention", "archive", "settings"],
-  currencies: Object.entries(CURRENCIES).map(([id, name]) => ({ id, name })),
-  wallet: [["dm", "보유 DM"], ["shards", "조각"], ["cores", "코어"], ["stones", "승급석"], ["stars", "별"]].map(([id, name]) => ({ id, name })),
-  archives: [{ id: "battle", name: "판 기록" }, { id: "ledger", name: "습득 · 소모 내역" }],
-  labels: {
-    currency: { stars: "별(사용)", star_count: "별(획득)" },
-    action: {
-      BATTLE_STAGE: "스테이지",
-      BATTLE_BOSS: "보스 러시",
-      BATTLE_TOWER: "무한의 탑",
-      BATTLE_SMASH: "파괴 작전",
-      OFFLINE: "방치 보상",
-      DISPATCH_START: "파견 보냄",
-      DISPATCH_COLLECT: "파견 보상",
-      PASS_DAILY: "패스 보상",
-      IAP_GRANT: "구매 지급",
-      TUTORIAL: "튜토리얼 보상",
-      LINK_REWARD: "연동 보상",
-      MIGRATION: "기록 연동",
-      SAVE_SYNC: "강화 · 구매",
-      STAMINA_BUY: "피로도 충전",
-      PET_GRANT: "펫 지급",
-      PART_BUY: "파츠 구매",
-      PART_UPGRADE: "파츠 강화",
-      GRADE_UP: "등급 올리기",
-      CRAFT: "제작",
-      SKILL_UP: "스킬 강화",
-      MODULE_BUY: "모듈 구매",
-      MODULE_UP: "모듈 강화",
-      RESEARCH: "연구",
-      CHAR_UNLOCK: "캐릭터 해금",
-      TRAIT: "특성",
-      SKIN: "외형",
-      PET_UP: "펫 강화",
-      ADMIN_GRANT: "운영 지급",
-      ADMIN_RECLAIM: "운영 회수",
-      REFUND_RECLAIM: "환불 회수"
-    },
-    result: { win: "클리어", lose: "패배", quit: "포기", timeout: "시간 초과" },
-    difficulty: { normal: "노말", hard: "하드", hell: "헬", nightmare: "나이트메어" }
+
+// supabase/src/archive.js
+var HOUR = 36e5;
+var MB = 1048576;
+var ROW_BYTES = { battle: 850, ledger: 650 };
+var LIMITS = { battleDays: 60, suspiciousDays: 180, ledgerDays: 90, minDays: 14, maxMb: 350 };
+var CUR = { dark_matter: "DM", shards: "조각", cores: "코어", stones: "승급석", spent_stars: "별(사용)", star_count: "별(획득)" };
+var MODE = { stage: "스테이지", boss: "보스 러시", tower: "무한의 탑", smash: "파괴 작전" };
+var DIFF = { normal: "노말", hard: "하드", hell: "헬", nightmare: "나이트메어" };
+var RESULT = { win: "클리어", lose: "패배", quit: "포기", timeout: "시간 초과" };
+var ACTION = { OFFLINE: "방치 보상", DISPATCH_START: "파견 보냄", DISPATCH_COLLECT: "파견 보상", PASS_DAILY: "패스 보상", IAP_GRANT: "구매 지급", TUTORIAL: "튜토리얼 보상", LINK_REWARD: "연동 보상", MIGRATION: "기록 연동", SAVE_SYNC: "강화 · 구매", STAMINA_BUY: "피로도 충전", PET_GRANT: "펫 지급", ADMIN_RESTORE: "백업 되살리기" };
+var SPEND = { PART_BUY: "파츠 구매", PART_UPGRADE: "파츠 강화", GRADE_UP: "등급 올리기", CRAFT: "제작", SKILL_UP: "스킬 강화", MODULE_BUY: "모듈 구매", MODULE_UP: "모듈 강화", RESEARCH: "연구", CHAR_UNLOCK: "캐릭터 해금", TRAIT: "특성", SKIN: "외형", PET_UP: "펫 강화" };
+var obj = (s) => {
+  try {
+    return JSON.parse(s) || {};
+  } catch (e) {
+    return {};
   }
 };
-var n = (v) => Number(v || 0).toLocaleString("ko-KR");
-var archiveNote = (kind, rows, s) => rows ? [`유저 ${n(s.users)}명`, ...kind === "battle" ? [`클리어 ${Math.round((s.wins || 0) / rows * 100)}%`, `DM ${n(s.dm)}`, s.suspicious && `의심 ${n(s.suspicious)}건`] : [`강화·구매 ${n(s.upgrades)}건`, s.paid && `유료 ${n(s.paid)}건`]].filter(Boolean).join(" · ") : "";
-function register(router2) {
-  router2.add("GET", "/admin/v1/profile", async () => PROFILE);
+var flow = (s) => Object.entries(obj(s)).filter(([, v]) => v).map(([k, v]) => `${CUR[k] || k} ${v > 0 ? "+" : ""}${v}`).join(" / ");
+var wallet = (s) => Object.entries(obj(s)).map(([k, v]) => `${CUR[k] || k} ${v}`).join(" / ");
+var items = (s) => {
+  const a = obj(s);
+  return Array.isArray(a) ? a.map((i) => `${i.id}${i.grade ? `(${i.grade})` : ""}${i.op && i.op !== "add" ? ` ${i.op}` : ""}`).join(" / ") : "";
+};
+var spends = (s) => Object.entries(obj(s).totals || {}).map(([k, v]) => {
+  const [a, c] = k.split(":");
+  return `${SPEND[a] || a} ${CUR[c === "stars" ? "spent_stars" : c] || c} -${v}`;
+}).join(" / ");
+var when = (ms) => new Date(ms + 9 * HOUR).toISOString().slice(0, 19).replace("T", " ");
+var no = (n3) => `MO-${String(n3).padStart(6, "0")}`;
+var KINDS = {
+  battle: {
+    table: "battle_logs",
+    cols: "t.*",
+    head: ["번호", "유저", "시각(한국)", "종류", "스테이지", "단계", "난이도", "캐릭터", "결과", "시간(초)", "처치 수", "별(요새)", "별(기지)", "별(체력)", "새로 얻은 별", "점수", "기기가 보고한 DM", "서버가 준 DM", "재화 변화", "받은 아이템", "판 뒤 잔고", "의심", "플랫폼", "앱 버전", "요청 키", "유저 번호(UUID)", "상세(JSON)"],
+    row: (r) => [
+      r.id,
+      no(r.user_no),
+      when(r.created_at),
+      MODE[r.mode] || r.mode,
+      r.stage_id,
+      r.step,
+      DIFF[r.difficulty] || r.difficulty,
+      r.character_id,
+      RESULT[r.result] || r.result,
+      Math.round(r.clear_time_ms / 100) / 10,
+      r.kill_count,
+      r.stars_mask & 1 ? "O" : "",
+      r.stars_mask & 2 ? "O" : "",
+      r.stars_mask & 4 ? "O" : "",
+      r.new_stars,
+      r.score,
+      r.claimed_dm,
+      r.granted_dm,
+      flow(r.currency_delta),
+      items(r.items),
+      wallet(r.balances_after),
+      r.suspicious ? "의심" : "",
+      r.platform,
+      r.app_version,
+      r.request_key,
+      r.user_id,
+      r.detail
+    ],
+    summary: `count(*) AS n, count(DISTINCT user_id) AS users, count(*) FILTER (WHERE result = 'win') AS wins, coalesce(sum(granted_dm), 0) AS dm, count(*) FILTER (WHERE suspicious = 1) AS suspicious`
+  },
+  ledger: {
+    table: "asset_ledger",
+    cols: "t.*",
+    head: ["번호", "유저", "시각(한국)", "행동", "유료", "재화 변화", "소모 내역", "아이템", "뒤 잔고", "출처", "연결 종류", "연결 번호", "플랫폼", "앱 버전", "요청 키", "유저 번호(UUID)", "상세(JSON)"],
+    row: (r) => [r.id, no(r.user_no), when(r.created_at), ACTION[r.action] || r.action, r.is_paid ? "유료" : "", flow(r.currency_delta), r.action === "SAVE_SYNC" ? spends(r.detail) : "", items(r.items), wallet(r.balances_after), r.source, r.ref_type, r.ref_id, r.platform, r.app_version, r.request_key, r.user_id, r.detail],
+    summary: `count(*) AS n, count(DISTINCT user_id) AS users, count(*) FILTER (WHERE action = 'SAVE_SYNC') AS upgrades, count(*) FILTER (WHERE is_paid = 1) AS paid`
+  }
+};
+var kindOf = (k) => Object.hasOwn(KINDS, k) ? KINDS[k] : null;
+async function usage(db) {
+  const r = await db.prepare(`SELECT pg_database_size(current_database()) AS db, pg_total_relation_size('battle_logs') AS b, pg_total_relation_size('asset_ledger') AS l,
+        (SELECT n_live_tup FROM pg_stat_user_tables WHERE relid = 'battle_logs'::regclass) AS bn, (SELECT n_live_tup FROM pg_stat_user_tables WHERE relid = 'asset_ledger'::regclass) AS ln, (SELECT coalesce(sum(bytes), 0) FROM archive_files) + (SELECT coalesce(sum(bytes), 0) FROM backup_files) AS files`).first();
+  return { dbMb: r.db / MB, liveMb: (r.db - r.b - r.l + Math.min(r.b, r.bn * ROW_BYTES.battle) + Math.min(r.l, r.ln * ROW_BYTES.ledger)) / MB, fileMb: r.files / MB };
+}
+async function limitsOf(db) {
+  const r = await db.prepare(`SELECT value FROM admin_settings WHERE key = 'cleanup.limits'`).first();
+  try {
+    return { ...LIMITS, ...JSON.parse(r.value) };
+  } catch (e) {
+    return LIMITS;
+  }
 }
 
-// src/admin/settings.js
-var settings_exports = {};
-__export(settings_exports, {
-  load: () => load,
-  register: () => register2
-});
+// supabase/src/backup.js
+var START_HOUR = 3;
+var POLICY = { daily: 7, weekly: 4, startHour: START_HOUR };
+var SECRET = ["encrypted_password", "confirmation_token", "recovery_token", "email_change_token_new", "email_change_token_current", "phone_change_token", "reauthentication_token", "confirmed_at"];
+var MINE = ["user_state", "purchases", "refund_requests", "pass_claims", "ad_rewards", "consent_logs", "installs", "audit_flags", "bug_reports"];
+var row = (t, from, where, json2 = "row_to_json(x)::text") => `SELECT '${t}' AS t, ${json2} AS r FROM ${from} x WHERE ${where}`;
+var USERS_SQL = `WITH u AS MATERIALIZED (SELECT user_no, id FROM users WHERE user_no > ? ORDER BY user_no LIMIT ?)
+    ${[
+  row("users", "users", "x.id IN (SELECT id FROM u)"),
+  row("auth_users", "auth.users", "x.id IN (SELECT id FROM u)", `(to_jsonb(x)${SECRET.map((c) => ` - '${c}'`).join("")})::text`),
+  row("auth_identities", "auth.identities", "x.user_id IN (SELECT id FROM u)", `(to_jsonb(x) - 'email')::text`),
+  ...MINE.map((t) => row(t, t, "x.user_id IN (SELECT id FROM u)"))
+].join("\n    UNION ALL ")}`;
+var COMMON_SQL = [
+  row("products", "products", "true"),
+  row("link_reward_claims", "link_reward_claims", "true"),
+  row("admin_actions", "admin_actions", "true"),
+  row("stats_daily", "stats_daily", "true"),
+  row("stats_economy_daily", "stats_economy_daily", "true"),
+  row("stats_retention", "stats_retention", "true"),
+  row("archive_weeks", "archive_weeks", "true"),
+  row("archive_files", "archive_files", "true"),
+  row("admin_settings", "admin_settings", `x.key ~ '^(alert|cleanup|rules|migration)[.]'`),
+  ...["purchases", "refund_requests", "consent_logs", "bug_reports"].map((t) => row(t, t, "x.user_id IS NULL"))
+].join("\n    UNION ALL ");
 
-// src/admin/query.js
+// supabase/src/admin/query.js
 var DAY = 864e5;
 var PAID = `('verified', 'fulfilled', 'refunded')`;
 var dayStart = (day) => Date.parse(`${day}T00:00:00+09:00`);
-var pad = (p, id, n2) => `${p}-${String(id).padStart(n2, "0")}`;
+var pad = (p, id, n3) => `${p}-${String(id).padStart(n3, "0")}`;
 var NO = { user: (id) => pad("MO", id, 6), pay: (id) => pad("PAY", id, 6), ref: (id) => pad("REF", id, 4), bug: (id) => pad("BUG", id, 4), err: (id) => pad("ERR", id, 4), aud: (id) => pad("AUD", id, 4) };
 function idOf(prefix, v) {
   const m = new RegExp(`^${prefix}-(\\d{1,12})$`).exec(v || "");
@@ -206,20 +264,20 @@ function idOf(prefix, v) {
 }
 function rangeOf(ctx) {
   const p = ctx.url.searchParams.get("period") || "7";
-  const n2 = { today: 1, 7: 7, 30: 30 }[p];
-  if (!n2) throw badInput("period는 today · 7 · 30", { field: "period" });
+  const n3 = { today: 1, 7: 7, 30: 30 }[p];
+  if (!n3) throw badInput("period는 today · 7 · 30", { field: "period" });
   const at = (i) => kstDayKey(ctx.now - i * DAY);
   return {
     period: p,
-    n: n2,
-    from: at(n2 - 1),
+    n: n3,
+    from: at(n3 - 1),
     to: at(0),
-    prevFrom: at(2 * n2 - 1),
-    prevTo: at(n2),
-    t0: dayStart(at(n2 - 1)),
+    prevFrom: at(2 * n3 - 1),
+    prevTo: at(n3),
+    t0: dayStart(at(n3 - 1)),
     t1: dayStart(at(0)) + DAY,
-    days: Array.from({ length: n2 }, (_, i) => at(n2 - 1 - i)),
-    prevDays: Array.from({ length: n2 }, (_, i) => at(2 * n2 - 1 - i))
+    days: Array.from({ length: n3 }, (_, i) => at(n3 - 1 - i)),
+    prevDays: Array.from({ length: n3 }, (_, i) => at(2 * n3 - 1 - i))
   };
 }
 var rangeView = (r) => ({ from: r.from, to: r.to, prevFrom: r.prevFrom, prevTo: r.prevTo });
@@ -261,14 +319,111 @@ var parse = (s, d) => {
   }
 };
 
-// src/admin/settings.js
+// supabase/src/admin/backups.js
+var HOUR2 = 36e5;
+var LATE_HOURS = 30;
+var LIMIT = { dbMb: 500, dbWarnMb: 400, fileMb: 1e3, fileWarnMb: 800 };
+var n = (v) => Math.round(v).toLocaleString("ko-KR");
+var late = (b, now) => (b?.at || b?.first) && now - (b.at || b.first) > LATE_HOURS * HOUR2;
+async function storageIssues(db, now) {
+  const [u, b] = await Promise.all([usage(db), db.prepare(`SELECT max(done_at) FILTER (WHERE status = 'done') AS at, min(started_at) AS first FROM backups`).first()]), out = [];
+  if (late(b, now)) out.push({ kind: "error", page: "archive", title: "매일 백업이 멈춤", desc: b.at ? "마지막 백업이 하루 넘게 지났습니다" : "끝까지 된 백업이 아직 없습니다", badge: "높음", at: b.at });
+  if (u.dbMb >= LIMIT.dbWarnMb) out.push({ kind: "error", page: "archive", title: "DB 용량이 한도에 가까움", desc: `${n(LIMIT.dbMb)}MB를 넘으면 새 기록을 저장하지 못할 수 있습니다`, badge: `${n(u.dbMb)}MB`, at: null });
+  if (u.fileMb >= LIMIT.fileWarnMb) out.push({ kind: "error", page: "archive", title: "파일 저장소가 한도에 가까움", desc: `한도 ${n(LIMIT.fileMb)}MB · 넘으면 백업과 기록 파일을 저장하지 못합니다`, badge: `${n(u.fileMb)}MB`, at: null });
+  return out;
+}
+function register(router2) {
+  router2.add("GET", "/admin/v1/backups", async (ctx) => {
+    const db = ctx.env.DB;
+    const { results } = await db.prepare(`SELECT b.day, b.status, b.rows, b.bytes, b.done_at, (SELECT count(*) FROM backup_files f WHERE f.day = b.day) AS parts FROM backups b ORDER BY b.day DESC LIMIT 60`).all();
+    return { policy: POLICY, items: results.map((b) => {
+      const r = parse(b.rows, {});
+      return { day: b.day, status: b.status, users: r.users || 0, states: r.user_state || 0, purchases: r.purchases || 0, lines: Object.values(r).reduce((a, x) => a + x, 0), bytes: b.bytes, parts: b.parts, at: b.done_at };
+    }) };
+  });
+  router2.add("GET", "/admin/v1/backups/file", async (ctx) => {
+    const q = ctx.url.searchParams, day = q.get("day") || "", part = Number(q.get("part") || NaN);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isInteger(part) || part < 0 || part > 99999) throw badInput("백업을 찾을 수 없습니다", { field: "day" });
+    const f = await ctx.env.DB.prepare(`SELECT f.path FROM backup_files f JOIN backups b ON b.day = f.day AND b.status = 'done' WHERE f.day = ? AND f.part = ?`).bind(day, part).first();
+    if (!f) throw new ApiError(404, "NOT_FOUND", "백업을 찾지 못했습니다");
+    const bytes = await ctx.env.STORAGE.get(f.path);
+    if (part === 0) await ctx.env.DB.prepare(`INSERT INTO admin_actions (actor, action, target_type, target_id, created_at) VALUES (?, 'backup.download', 'backup', ?, ?)`).bind(ctx.admin.email, day, ctx.now).run();
+    return new Response(bytes, { headers: { "content-type": "application/gzip", "cache-control": "no-store" } });
+  }, { auth: "owner" });
+}
+
+// supabase/src/admin/profile.js
+var profile_exports = {};
+__export(profile_exports, {
+  CURRENCIES: () => CURRENCIES,
+  archiveNote: () => archiveNote,
+  register: () => register2
+});
+var CURRENCIES = { dark_matter: "DM", shards: "조각", cores: "코어", stones: "승급석", spent_stars: "별(사용)" };
+var PROFILE = {
+  userPrefix: "MO",
+  pages: ["overview", "users", "payments", "errors", "audit", "economy", "retention", "archive", "settings"],
+  currencies: Object.entries(CURRENCIES).map(([id, name]) => ({ id, name })),
+  wallet: [["dm", "보유 DM"], ["shards", "조각"], ["cores", "코어"], ["stones", "승급석"], ["stars", "별"]].map(([id, name]) => ({ id, name })),
+  archives: [{ id: "battle", name: "판 기록" }, { id: "ledger", name: "습득 · 소모 내역" }],
+  labels: {
+    currency: { stars: "별(사용)", star_count: "별(획득)" },
+    action: {
+      BATTLE_STAGE: "스테이지",
+      BATTLE_BOSS: "보스 러시",
+      BATTLE_TOWER: "무한의 탑",
+      BATTLE_SMASH: "파괴 작전",
+      OFFLINE: "방치 보상",
+      DISPATCH_START: "파견 보냄",
+      DISPATCH_COLLECT: "파견 보상",
+      PASS_DAILY: "패스 보상",
+      IAP_GRANT: "구매 지급",
+      TUTORIAL: "튜토리얼 보상",
+      LINK_REWARD: "연동 보상",
+      MIGRATION: "기록 연동",
+      SAVE_SYNC: "강화 · 구매",
+      STAMINA_BUY: "피로도 충전",
+      PET_GRANT: "펫 지급",
+      PART_BUY: "파츠 구매",
+      PART_UPGRADE: "파츠 강화",
+      GRADE_UP: "등급 올리기",
+      CRAFT: "제작",
+      SKILL_UP: "스킬 강화",
+      MODULE_BUY: "모듈 구매",
+      MODULE_UP: "모듈 강화",
+      RESEARCH: "연구",
+      CHAR_UNLOCK: "캐릭터 해금",
+      TRAIT: "특성",
+      SKIN: "외형",
+      PET_UP: "펫 강화",
+      ADMIN_GRANT: "운영 지급",
+      ADMIN_RECLAIM: "운영 회수",
+      REFUND_RECLAIM: "환불 회수",
+      ADMIN_RESTORE: "백업 되살리기"
+    },
+    result: { win: "클리어", lose: "패배", quit: "포기", timeout: "시간 초과" },
+    difficulty: { normal: "노말", hard: "하드", hell: "헬", nightmare: "나이트메어" }
+  }
+};
+var n2 = (v) => Number(v || 0).toLocaleString("ko-KR");
+var archiveNote = (kind, rows, s) => rows ? [`유저 ${n2(s.users)}명`, ...kind === "battle" ? [`클리어 ${Math.round((s.wins || 0) / rows * 100)}%`, `DM ${n2(s.dm)}`, s.suspicious && `의심 ${n2(s.suspicious)}건`] : [`강화·구매 ${n2(s.upgrades)}건`, s.paid && `유료 ${n2(s.paid)}건`]].filter(Boolean).join(" · ") : "";
+function register2(router2) {
+  router2.add("GET", "/admin/v1/profile", async () => PROFILE);
+}
+
+// supabase/src/admin/settings.js
+var settings_exports = {};
+__export(settings_exports, {
+  load: () => load,
+  register: () => register3
+});
 var ALERTS = { errorSpike: "alert.error_spike", unfulfilled: "alert.unfulfilled", auditHigh: "alert.audit_high" };
 async function load(db) {
   const { results } = await db.prepare(`SELECT key, value FROM admin_settings WHERE key LIKE 'alert.%'`).all();
   const m = Object.fromEntries(results.map((r) => [r.key, parse(r.value, {})]));
   return Object.fromEntries(Object.entries(ALERTS).map(([k, key]) => [k, m[key] || { on: true }]));
 }
-function register2(router2) {
+function register3(router2) {
   router2.add("GET", "/admin/v1/settings", async (ctx) => ({ alerts: await load(ctx.env.DB) }));
   router2.add("PUT", "/admin/v1/settings", async (ctx) => {
     const body = await readJson(ctx.request, 4096), db = ctx.env.DB, cur = await load(db), stmts = [];
@@ -287,10 +442,10 @@ function register2(router2) {
   });
 }
 
-// src/admin/stats.js
+// supabase/src/admin/stats.js
 var sum = (rows, days, key = "value") => {
   const m = Object.fromEntries(rows.map((r) => [r.day, r[key] || 0]));
-  return days.reduce((n2, d) => n2 + (m[d] || 0), 0);
+  return days.reduce((n3, d) => n3 + (m[d] || 0), 0);
 };
 var series = (rows, days, key = "value") => {
   const m = Object.fromEntries(rows.map((r) => [r.day, r[key] || 0]));
@@ -323,8 +478,8 @@ async function mainKpis(ctx, r, p) {
 async function retentionSummary(db, p, now) {
   const { results } = await db.prepare(`SELECT cohort_day, cohort_size, d1, d7, d30 FROM stats_retention WHERE platform = ? ORDER BY cohort_day DESC LIMIT 60`).bind(p).all();
   const avg = (rows, k) => {
-    const ok2 = rows.filter((x) => x[k] != null), n2 = ok2.reduce((a, x) => a + x.cohort_size, 0);
-    return n2 ? Math.round(ok2.reduce((a, x) => a + x[k] * x.cohort_size, 0) / n2 * 1e3) / 10 : null;
+    const ok2 = rows.filter((x) => x[k] != null), n3 = ok2.reduce((a, x) => a + x.cohort_size, 0);
+    return n3 ? Math.round(ok2.reduce((a, x) => a + x[k] * x.cohort_size, 0) / n3 * 1e3) / 10 : null;
   };
   const cur = results.slice(0, 30), prev = results.slice(30);
   const d1 = avg(cur, "d1"), p1 = avg(prev, "d1");
@@ -343,12 +498,13 @@ async function openIssues(ctx) {
     db.prepare(`SELECT (SELECT count(*) FROM error_groups WHERE status IN ('new', 'investigating')) + (SELECT count(*) FROM bug_reports WHERE status IN ('received', 'investigating', 'need_info')) AS errors,
             (SELECT count(*) FROM audit_flags WHERE status IN ('open', 'reviewing')) AS audits, (SELECT count(*) FROM refund_requests WHERE status IN ('received', 'reviewing', 'store_processing')) AS refunds`)
   ]);
-  const list = [], p = pay.results[0], a = audit.results[0], spikes = on.errorSpike.on ? parse(al.results[0]?.value, {}).errorSpikes || [] : [], n2 = nav.results[0];
+  const list = [], p = pay.results[0], a = audit.results[0], spikes = on.errorSpike.on ? parse(al.results[0]?.value, {}).errorSpikes || [] : [], n3 = nav.results[0];
   if (p.n && on.unfulfilled.on) list.push({ kind: "payment", title: "결제 후 상품 미지급", desc: "결제는 끝났지만 상품이 지급되지 않았습니다", badge: `${p.n}건`, at: p.at });
   for (const s of spikes) list.push({ kind: "error", id: NO.err(s.id), title: "오류 증가", desc: `${s.title} · 최근 1시간 ${s.affected}명`, badge: "높음", at: al.results[0].updated_at });
   if (a.n && on.auditHigh.on) list.push({ kind: "audit", title: "고위험 의심 계정", desc: a.reason, badge: `${a.n}건`, at: a.at });
-  if (n2.refunds) list.push({ kind: "refund", title: "처리할 환불 요청", desc: "접수 · 검토 · 스토어 처리 중", badge: `${n2.refunds}건`, at: null });
-  return { list, unfulfilled: on.unfulfilled.on ? p.n : 0, navCounts: { errors: n2.errors, audits: n2.audits, refunds: n2.refunds } };
+  list.push(...await storageIssues(db, ctx.now));
+  if (n3.refunds) list.push({ kind: "refund", title: "처리할 환불 요청", desc: "접수 · 검토 · 스토어 처리 중", badge: `${n3.refunds}건`, at: null });
+  return { list, unfulfilled: on.unfulfilled.on ? p.n : 0, navCounts: { errors: n3.errors, audits: n3.audits, refunds: n3.refunds } };
 }
 async function hourly(db, day, p) {
   const all = p === "all";
@@ -392,7 +548,7 @@ var PATHS = {
   ADMIN_RECLAIM: "운영 지급 · 회수",
   REFUND_RECLAIM: "운영 지급 · 회수"
 };
-function register3(router2) {
+function register4(router2) {
   router2.add("GET", "/admin/v1/notifications", async (ctx) => {
     const i = await openIssues(ctx);
     return { items: i.list, navCounts: i.navCounts };
@@ -439,7 +595,7 @@ function register3(router2) {
       db.prepare(`SELECT count(*) AS n FROM audit_flags WHERE rule LIKE 'economy.%' AND created_at >= ? AND created_at < ?`).bind(r.t0, r.t1).first(),
       generatedAt(db)
     ]);
-    const tot = (c, d) => e.results.filter((x) => x.cur === c && x.direction === d).reduce((n2, x) => n2 + x.n, 0);
+    const tot = (c, d) => e.results.filter((x) => x.cur === c && x.direction === d).reduce((n3, x) => n3 + x.n, 0);
     const earned = tot(1, "earn"), spent = tot(1, "spend"), pe = tot(0, "earn"), ps = tot(0, "spend");
     const g = /* @__PURE__ */ new Map();
     for (const x of e.results) {
@@ -464,10 +620,10 @@ function register3(router2) {
   });
 }
 
-// src/admin/people.js
+// supabase/src/admin/people.js
 var people_exports = {};
 __export(people_exports, {
-  register: () => register4
+  register: () => register5
 });
 var USER_STATUS = ["active", "review", "restricted", "banned"];
 var AUDIT_STATUS = ["open", "reviewing", "normal", "sanction_review", "sanctioned"];
@@ -477,10 +633,10 @@ async function userByNo(ctx) {
   if (!u) throw notFound();
   return u;
 }
-async function history(db, uid, n2) {
+async function history(db, uid, n3) {
   const [b, l] = await db.batch([
-    db.prepare(`SELECT request_key, created_at, mode, stage_id, step, difficulty, result, clear_time_ms, currency_delta, items, suspicious FROM battle_logs WHERE user_id = ? ORDER BY request_key DESC LIMIT ?`).bind(uid, n2),
-    db.prepare(`SELECT request_key, created_at, action, is_paid, currency_delta, items, detail, ref_id FROM asset_ledger WHERE user_id = ? ORDER BY request_key DESC LIMIT ?`).bind(uid, n2)
+    db.prepare(`SELECT request_key, created_at, mode, stage_id, step, difficulty, result, clear_time_ms, currency_delta, items, suspicious FROM battle_logs WHERE user_id = ? ORDER BY request_key DESC LIMIT ?`).bind(uid, n3),
+    db.prepare(`SELECT request_key, created_at, action, is_paid, currency_delta, items, detail, ref_id FROM asset_ledger WHERE user_id = ? ORDER BY request_key DESC LIMIT ?`).bind(uid, n3)
   ]);
   return [
     ...b.results.map((x) => ({
@@ -509,9 +665,9 @@ async function history(db, uid, n2) {
         ref: x.ref_id
       };
     })
-  ].sort((a, c) => c.at - a.at).slice(0, n2);
+  ].sort((a, c) => c.at - a.at).slice(0, n3);
 }
-function register4(router2) {
+function register5(router2) {
   router2.add("GET", "/admin/v1/users", async (ctx) => {
     const r = rangeOf(ctx), p = platformOf(ctx), pg2 = paging(ctx), s = searchOf(ctx), st = statusOf(ctx, USER_STATUS);
     const [k, { results }, total] = await Promise.all([
@@ -632,16 +788,16 @@ function register4(router2) {
   }, { auth: "operator" });
 }
 
-// src/admin/money.js
+// supabase/src/admin/money.js
 var money_exports = {};
 __export(money_exports, {
-  register: () => register5
+  register: () => register6
 });
 
-// ../js/engine_v2/shopCatalog_v2.js
+// js/engine_v2/shopCatalog_v2.js
 var PASS_HOURS = 168;
 
-// src/admin/money.js
+// supabase/src/admin/money.js
 var PAY_STATUS = ["pending", "verified", "fulfilled", "failed", "refunded", "canceled"];
 var REF_STATUS = ["received", "reviewing", "store_processing", "refunded", "rejected"];
 var USAGE = ["none_granted", "checking", "unused_pending_reclaim", "reclaimed", "partially_used"];
@@ -649,7 +805,7 @@ var OPEN = `('received', 'reviewing', 'store_processing')`;
 var notFound2 = () => new ApiError(404, "NOT_FOUND", "찾지 못했습니다");
 var payRow = (p) => ({ id: NO.pay(p.id), user: userRef(p), product: p.product, productId: p.product_id, amount: p.amount_krw, status: p.status, platform: p.platform, isTest: !!p.is_test, at: p.created_at });
 var refRow = (r) => ({ id: NO.ref(r.id), paymentId: NO.pay(r.purchase_id), user: userRef(r), product: r.product, reason: r.reason, amount: r.amount_krw, status: r.status, usageState: r.usage_state, usageNote: r.usage_note, platform: r.platform, isTest: !!r.is_test, at: r.created_at });
-function register5(router2) {
+function register6(router2) {
   router2.add("GET", "/admin/v1/payments/summary", async (ctx) => {
     const r = rangeOf(ctx), p = platformOf(ctx), db = ctx.env.DB, span = r.t1 - r.t0;
     const [m, f, u, q] = await db.batch([
@@ -754,17 +910,17 @@ function register5(router2) {
   }, { auth: "owner" });
 }
 
-// src/admin/issues.js
+// supabase/src/admin/issues.js
 var issues_exports = {};
 __export(issues_exports, {
-  register: () => register6
+  register: () => register7
 });
 var ERR = ["new", "investigating", "resolved", "ignored"];
 var BUG = ["received", "investigating", "need_info", "resolved", "closed"];
 var LEVEL = ["high", "medium", "low"];
 var notFound3 = () => new ApiError(404, "NOT_FOUND", "찾지 못했습니다");
 var guest = (r) => userRef(r) || { no: null, nickname: `게스트 · ${String(r.install_id || "").slice(-6)}` };
-function register6(router2) {
+function register7(router2) {
   router2.add("GET", "/admin/v1/monitoring", async (ctx) => {
     const r = rangeOf(ctx), p = platformOf(ctx), pg2 = paging(ctx), s = searchOf(ctx), st = statusOf(ctx, [.../* @__PURE__ */ new Set([...ERR, ...BUG])]), db = ctx.env.DB;
     const source = oneOf(ctx.url.searchParams.get("source") || "all", ["all", "automatic", "user"], "source");
@@ -864,104 +1020,13 @@ function register6(router2) {
   patch("/admin/v1/bug-reports/:id", "BUG", "bug_reports", "bug", BUG, "admin_note", ", updated_at = ?");
 }
 
-// src/admin/archives.js
+// supabase/src/admin/archives.js
 var archives_exports = {};
 __export(archives_exports, {
-  register: () => register7
+  register: () => register8
 });
-
-// src/archive.js
-var HOUR = 36e5;
-var MB = 1048576;
-var ROW_BYTES = { battle: 850, ledger: 650 };
-var LIMITS = { battleDays: 60, suspiciousDays: 180, ledgerDays: 90, minDays: 14, maxMb: 350 };
-var CUR = { dark_matter: "DM", shards: "조각", cores: "코어", stones: "승급석", spent_stars: "별(사용)", star_count: "별(획득)" };
-var MODE = { stage: "스테이지", boss: "보스 러시", tower: "무한의 탑", smash: "파괴 작전" };
-var DIFF = { normal: "노말", hard: "하드", hell: "헬", nightmare: "나이트메어" };
-var RESULT = { win: "클리어", lose: "패배", quit: "포기", timeout: "시간 초과" };
-var ACTION = { OFFLINE: "방치 보상", DISPATCH_START: "파견 보냄", DISPATCH_COLLECT: "파견 보상", PASS_DAILY: "패스 보상", IAP_GRANT: "구매 지급", TUTORIAL: "튜토리얼 보상", LINK_REWARD: "연동 보상", MIGRATION: "기록 연동", SAVE_SYNC: "강화 · 구매", STAMINA_BUY: "피로도 충전", PET_GRANT: "펫 지급" };
-var SPEND = { PART_BUY: "파츠 구매", PART_UPGRADE: "파츠 강화", GRADE_UP: "등급 올리기", CRAFT: "제작", SKILL_UP: "스킬 강화", MODULE_BUY: "모듈 구매", MODULE_UP: "모듈 강화", RESEARCH: "연구", CHAR_UNLOCK: "캐릭터 해금", TRAIT: "특성", SKIN: "외형", PET_UP: "펫 강화" };
-var obj = (s) => {
-  try {
-    return JSON.parse(s) || {};
-  } catch (e) {
-    return {};
-  }
-};
-var flow = (s) => Object.entries(obj(s)).filter(([, v]) => v).map(([k, v]) => `${CUR[k] || k} ${v > 0 ? "+" : ""}${v}`).join(" / ");
-var wallet = (s) => Object.entries(obj(s)).map(([k, v]) => `${CUR[k] || k} ${v}`).join(" / ");
-var items = (s) => {
-  const a = obj(s);
-  return Array.isArray(a) ? a.map((i) => `${i.id}${i.grade ? `(${i.grade})` : ""}${i.op && i.op !== "add" ? ` ${i.op}` : ""}`).join(" / ") : "";
-};
-var spends = (s) => Object.entries(obj(s).totals || {}).map(([k, v]) => {
-  const [a, c] = k.split(":");
-  return `${SPEND[a] || a} ${CUR[c === "stars" ? "spent_stars" : c] || c} -${v}`;
-}).join(" / ");
-var when = (ms) => new Date(ms + 9 * HOUR).toISOString().slice(0, 19).replace("T", " ");
-var no = (n2) => `MO-${String(n2).padStart(6, "0")}`;
-var KINDS = {
-  battle: {
-    table: "battle_logs",
-    cols: "t.*",
-    head: ["번호", "유저", "시각(한국)", "종류", "스테이지", "단계", "난이도", "캐릭터", "결과", "시간(초)", "처치 수", "별(요새)", "별(기지)", "별(체력)", "새로 얻은 별", "점수", "기기가 보고한 DM", "서버가 준 DM", "재화 변화", "받은 아이템", "판 뒤 잔고", "의심", "플랫폼", "앱 버전", "요청 키", "유저 번호(UUID)", "상세(JSON)"],
-    row: (r) => [
-      r.id,
-      no(r.user_no),
-      when(r.created_at),
-      MODE[r.mode] || r.mode,
-      r.stage_id,
-      r.step,
-      DIFF[r.difficulty] || r.difficulty,
-      r.character_id,
-      RESULT[r.result] || r.result,
-      Math.round(r.clear_time_ms / 100) / 10,
-      r.kill_count,
-      r.stars_mask & 1 ? "O" : "",
-      r.stars_mask & 2 ? "O" : "",
-      r.stars_mask & 4 ? "O" : "",
-      r.new_stars,
-      r.score,
-      r.claimed_dm,
-      r.granted_dm,
-      flow(r.currency_delta),
-      items(r.items),
-      wallet(r.balances_after),
-      r.suspicious ? "의심" : "",
-      r.platform,
-      r.app_version,
-      r.request_key,
-      r.user_id,
-      r.detail
-    ],
-    summary: `count(*) AS n, count(DISTINCT user_id) AS users, count(*) FILTER (WHERE result = 'win') AS wins, coalesce(sum(granted_dm), 0) AS dm, count(*) FILTER (WHERE suspicious = 1) AS suspicious`
-  },
-  ledger: {
-    table: "asset_ledger",
-    cols: "t.*",
-    head: ["번호", "유저", "시각(한국)", "행동", "유료", "재화 변화", "소모 내역", "아이템", "뒤 잔고", "출처", "연결 종류", "연결 번호", "플랫폼", "앱 버전", "요청 키", "유저 번호(UUID)", "상세(JSON)"],
-    row: (r) => [r.id, no(r.user_no), when(r.created_at), ACTION[r.action] || r.action, r.is_paid ? "유료" : "", flow(r.currency_delta), r.action === "SAVE_SYNC" ? spends(r.detail) : "", items(r.items), wallet(r.balances_after), r.source, r.ref_type, r.ref_id, r.platform, r.app_version, r.request_key, r.user_id, r.detail],
-    summary: `count(*) AS n, count(DISTINCT user_id) AS users, count(*) FILTER (WHERE action = 'SAVE_SYNC') AS upgrades, count(*) FILTER (WHERE is_paid = 1) AS paid`
-  }
-};
-var kindOf = (k) => Object.hasOwn(KINDS, k) ? KINDS[k] : null;
-async function usage(db) {
-  const r = await db.prepare(`SELECT pg_database_size(current_database()) AS db, pg_total_relation_size('battle_logs') AS b, pg_total_relation_size('asset_ledger') AS l,
-        (SELECT n_live_tup FROM pg_stat_user_tables WHERE relid = 'battle_logs'::regclass) AS bn, (SELECT n_live_tup FROM pg_stat_user_tables WHERE relid = 'asset_ledger'::regclass) AS ln, (SELECT coalesce(sum(bytes), 0) FROM archive_files) AS files`).first();
-  return { dbMb: r.db / MB, liveMb: (r.db - r.b - r.l + Math.min(r.b, r.bn * ROW_BYTES.battle) + Math.min(r.l, r.ln * ROW_BYTES.ledger)) / MB, fileMb: r.files / MB };
-}
-async function limitsOf(db) {
-  const r = await db.prepare(`SELECT value FROM admin_settings WHERE key = 'cleanup.limits'`).first();
-  try {
-    return { ...LIMITS, ...JSON.parse(r.value) };
-  } catch (e) {
-    return LIMITS;
-  }
-}
-
-// src/admin/archives.js
 var round = (v) => Math.round(v * 10) / 10;
-function register7(router2) {
+function register8(router2) {
   router2.add("GET", "/admin/v1/archives", async (ctx) => {
     const db = ctx.env.DB;
     const [{ results }, u, limits] = await Promise.all([db.prepare(`SELECT w.kind, w.week, (w.week + 6) AS "end", w.status, w.rows, w.summary, w.done_at, coalesce(sum(f.bytes), 0) AS bytes, count(f.part) AS parts
@@ -983,9 +1048,9 @@ function register7(router2) {
   }, { auth: "operator" });
 }
 
-// src/admin.js
+// supabase/src/admin.js
 var router = new Router();
-for (const m of [stats_exports, people_exports, money_exports, issues_exports, settings_exports, archives_exports, profile_exports]) m.register(router);
+for (const m of [stats_exports, people_exports, money_exports, issues_exports, settings_exports, archives_exports, backups_exports, profile_exports]) m.register(router);
 var admin_default = {
   async fetch(request, env2, execCtx) {
     const now = Date.now(), url = new URL(request.url);
@@ -1008,7 +1073,7 @@ var admin_default = {
   }
 };
 
-// src/lib/db.js
+// supabase/src/lib/db.js
 import pg from "npm:pg@8.16.3";
 var PARSE = { 20: Number, 1700: Number, 1082: String, 114: String, 3802: String };
 var types = { getTypeParser: (oid, format) => PARSE[oid] || pg.types.getTypeParser(oid, format) };
@@ -1017,8 +1082,8 @@ var cache = /* @__PURE__ */ new Map();
 function toPg(sql) {
   let out = cache.get(sql);
   if (out) return out;
-  let n2 = 0;
-  out = sql.replace(/'(?:[^']|'')*'|\?(\d*)/g, (m, d) => m[0] === "'" ? m : `$${d || ++n2}`);
+  let n3 = 0;
+  out = sql.replace(/'(?:[^']|'')*'|\?(\d*)/g, (m, d) => m[0] === "'" ? m : `$${d || ++n3}`);
   if (cache.size > 500) cache.clear();
   cache.set(sql, out);
   return out;
@@ -1095,7 +1160,7 @@ function openDb(connectionString, { max = 3, ssl } = {}) {
   return makeDb(pool);
 }
 
-// src/lib/storage.js
+// supabase/src/lib/storage.js
 var BUCKET = "archives";
 function makeStorage(url, key) {
   const call = async (method, path, body) => {
@@ -1112,11 +1177,19 @@ function makeStorage(url, key) {
     put: async (path, bytes) => {
       await (await call("POST", path, bytes)).text();
     },
+    del: async (path) => {
+      try {
+        await (await call("DELETE", path)).text();
+      } catch (e) {
+        if (!/ (?:404|400): .*not.?found/i.test(e.message)) throw e;
+      }
+    },
+    // 이미 없으면 지운 것으로 침
     get: async (path) => new Uint8Array(await (await call("GET", path)).arrayBuffer())
   };
 }
 
-// src/projects.js
+// supabase/src/projects.js
 var GAME_DEV = "http://localhost:8099,http://127.0.0.1:8099,https://localhost,http://localhost,http://127.0.0.1";
 var PROJECTS = {
   zbprmbooxbymihwdhijn: { ENVIRONMENT: "dev", DEV_MOCK_IAP: "1", ALLOWED_ORIGINS: GAME_DEV }
@@ -1128,14 +1201,14 @@ function settingsOf(supabaseUrl) {
   return Object.hasOwn(PROJECTS, ref || "") ? PROJECTS[ref] : PROD;
 }
 
-// src/lib/crypto.js
+// supabase/src/lib/crypto.js
 var enc = new TextEncoder();
 async function sha256Hex(text) {
   const d = await crypto.subtle.digest("SHA-256", enc.encode(text));
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-// src/entry_admin.js
+// supabase/src/entry_admin.js
 var get = (k) => Deno.env.get(k) || "";
 var port = Number(get("LOCAL_PORT"));
 var DB = openDb(port ? get("DB_URL") : get("SUPABASE_DB_URL"), { max: 2 });

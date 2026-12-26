@@ -59,6 +59,12 @@ try {
     check(week('battle', '2026-12-21').status === 'failed', '건수가 세 번 다르면 멈추고 실패로 표시');
     await clean(far);
     check(one(`SELECT count(*) AS n FROM battle_logs WHERE day = '2026-12-22'`).n === 10, '실패한 주도 지우지 않음');
+    // DB가 한도를 넘어도: 아직 저장 전인 주(끝난 지 오래됨 · 이번 주) + 저장이 실패한 주
+    battles(30, '2026-12-29'); battles(20, '2027-01-05'); setting('cleanup.limits', { battleDays: 0, minDays: 0, maxMb: 0 });
+    const before = count('battle_logs');
+    await clean(far); await clean(kst('2027-01-06T12:00:00'));
+    check(before === 60 && count('battle_logs') === before, 'DB가 꽉 차도 파일로 저장되지 않은 기록은 한 건도 지우지 않음', [before, count('battle_logs')]);
+    w.sql("DELETE FROM battle_logs WHERE day >= '2026-12-29'"); w.sql("DELETE FROM admin_settings WHERE key = 'cleanup.limits'");
 
     console.log('[3] 보관 기간');
     w.sql('DELETE FROM archive_files'); w.sql('DELETE FROM archive_weeks'); w.sql('DELETE FROM battle_logs');

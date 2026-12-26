@@ -1,4 +1,5 @@
 /* 운영 현황 · 알림 · 경제 · 유지율 (설계_대시보드_데이터 2장의 계산식) — 읽기만 */
+import { storageIssues } from './backups.js';
 import { CURRENCIES } from './profile.js';
 import { load as loadAlerts } from './settings.js';
 import { rangeOf, rangeView, platformOf, deltaPct, PAID, NO, parse, userRef } from './query.js';
@@ -58,6 +59,7 @@ async function openIssues(ctx) {
     if (p.n && on.unfulfilled.on) list.push({ kind: 'payment', title: '결제 후 상품 미지급', desc: '결제는 끝났지만 상품이 지급되지 않았습니다', badge: `${p.n}건`, at: p.at });
     for (const s of spikes) list.push({ kind: 'error', id: NO.err(s.id), title: '오류 증가', desc: `${s.title} · 최근 1시간 ${s.affected}명`, badge: '높음', at: al.results[0].updated_at });
     if (a.n && on.auditHigh.on) list.push({ kind: 'audit', title: '고위험 의심 계정', desc: a.reason, badge: `${a.n}건`, at: a.at });
+    list.push(...await storageIssues(db, ctx.now));
     if (n.refunds) list.push({ kind: 'refund', title: '처리할 환불 요청', desc: '접수 · 검토 · 스토어 처리 중', badge: `${n.refunds}건`, at: null });
     return { list, unfulfilled: on.unfulfilled.on ? p.n : 0, navCounts: { errors: n.errors, audits: n.audits, refunds: n.refunds } };
 }

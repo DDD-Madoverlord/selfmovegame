@@ -33,7 +33,7 @@ export async function startWorker({ port = 8787 + Math.floor(Math.random() * 500
     if (config) return startAdmin({ port, state, dir, out, ready, supabaseUrl });
     await bundle('src/entry_edge.js', out);
     const fake = await startFake(state, port);
-    const env = { ...process.env, SUPABASE_URL: fake.url, SUPABASE_SERVICE_ROLE_KEY: 'test-service-key', ARCHIVE_CHUNK: String(chunk || ''), DB_URL: state, LOCAL_PORT: String(port), ENVIRONMENT: 'dev', CRON_SECRET: TEST_SECRET,
+    const env = { ...process.env, SUPABASE_URL: fake.url, SUPABASE_SERVICE_ROLE_KEY: 'test-service-key', ARCHIVE_CHUNK: String(chunk || ''), BACKUP_CHUNK: String(chunk || ''), DB_URL: state, LOCAL_PORT: String(port), ENVIRONMENT: 'dev', CRON_SECRET: TEST_SECRET,
         DEV_MOCK_IAP: '1', ALLOWED_ORIGINS: origins };
     const proc = spawn(DENO, ['run', '--allow-net', '--allow-env', '--allow-read', '--allow-sys', '--no-lock', out], { cwd: dir, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let log = '';

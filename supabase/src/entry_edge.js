@@ -9,7 +9,7 @@ const get = k => Deno.env.get(k) || '';
 const port = Number(get('LOCAL_PORT'));   // 이 컴퓨터에서 검사할 때만
 const DB = openDb(port ? get('DB_URL') : get('SUPABASE_DB_URL'), { max: 2 });
 const SUPABASE_URL = get('SUPABASE_URL');
-const env = { DB, LIMITER: makeLimiter(DB, 30), SUPABASE_URL, STORAGE: makeStorage(SUPABASE_URL, get('SUPABASE_SERVICE_ROLE_KEY')), ARCHIVE_CHUNK: port ? Number(get('ARCHIVE_CHUNK')) || 0 : 0,
+const env = { DB, LIMITER: makeLimiter(DB, 30), SUPABASE_URL, STORAGE: makeStorage(SUPABASE_URL, get('SUPABASE_SERVICE_ROLE_KEY')), ARCHIVE_CHUNK: port ? Number(get('ARCHIVE_CHUNK')) || 0 : 0, BACKUP_CHUNK: port ? Number(get('BACKUP_CHUNK')) || 0 : 0,
     ...(port ? { ENVIRONMENT: get('ENVIRONMENT'), ALLOWED_ORIGINS: get('ALLOWED_ORIGINS'), DEV_MOCK_IAP: get('DEV_MOCK_IAP') } : settingsOf(SUPABASE_URL)) };
 /** 예약 호출 확인 값: DB의 금고(vault)에만 있음 — DB 예약과 서버 함수가 같은 곳에서 읽으므로 따로 넣을 비밀 값이 없음 */
 let cronSecret = port ? get('CRON_SECRET') : null;

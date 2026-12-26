@@ -10,6 +10,7 @@ export function makeStorage(url, key) {
     };
     return {
         put: async (path, bytes) => { await (await call('POST', path, bytes)).text(); },
+        del: async path => { try { await (await call('DELETE', path)).text(); } catch (e) { if (!/ (?:404|400): .*not.?found/i.test(e.message)) throw e; } },   // 이미 없으면 지운 것으로 침
         get: async path => new Uint8Array(await (await call('GET', path)).arrayBuffer())
     };
 }

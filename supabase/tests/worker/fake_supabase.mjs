@@ -60,6 +60,7 @@ export async function startFake(dbUrl, fnPort, port = 0) {
             if (u.pathname.startsWith('/storage/v1/object/archives/')) {   // 비공개 파일 저장소
                 if (req.headers.authorization !== 'Bearer test-service-key' || down.storage) return send(down.storage ? 500 : 400, { message: 'denied' });
                 if (req.method === 'POST') { files.set(u.pathname, down.corrupt ? body.subarray(1) : body); return send(200, { Key: u.pathname }); }
+                if (req.method === 'DELETE') return files.delete(u.pathname) ? send(200, { message: 'Successfully deleted' }) : send(400, { statusCode: '404', error: 'not_found', message: 'Object not found' });
                 const f = files.get(u.pathname);
                 if (!f) return send(404, { message: 'Object not found' });
                 res.writeHead(200, { 'content-type': 'application/gzip' });
