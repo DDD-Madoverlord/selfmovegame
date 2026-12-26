@@ -367,7 +367,7 @@ def run(out, part, zones, cap, smoke, audio=True):
             page.expose_function('__recAudioStart', lambda: snd_info.setdefault('start', time.time() - t0) and None)
             page.add_init_script(AUDIO_TAP)
         r = Rec(page, t0)
-        page.goto(f'{base}/index.html')
+        page.goto(f'{base}/index.html?mode=select')
         page.click('#btn-select-v2')
         r.mark('게임 시작', '제작 로고 → 시작 화면')
         page.wait_for_selector('.v2-title', timeout=30000)

@@ -139,7 +139,7 @@ def capture_set(pw, base, out, size, touch, results):
                                         has_touch=True, is_mobile=True,
                                         device_scale_factor=math.ceil(1920 / size[0]))
         # 각 장면을 새 저장으로 시작하고 앱 출시판과 같이 시험 기능을 끈다.
-        g.page.add_init_script('window.madOverlordDevTools = false; localStorage.clear();')
+        g.page.add_init_script('window.madOverlordModeSelect = true; window.madOverlordDevTools = false; localStorage.clear();')
         g.page.set_default_timeout(15000)
         for name, prepare in SCENES:
             path = out / f'{name}.png'

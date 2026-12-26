@@ -18,6 +18,7 @@ public class MainActivity extends BridgeActivity {
         FlavorPlugins.register(this);   // 개발판만 앱 업데이트 내려받기·설치
         registerPlugin(AppBackPlugin.class);       // 뒤로 단추 → 게임이 처리 (12-15, 두 판 모두)
         registerPlugin(RemoteFilesPlugin.class);   // 앱 밖에 둔 게임 파일 받기 (D-162, 두 판 모두)
+        registerPlugin(GoogleSignInPlugin.class);  // 구글 로그인 — 기기의 구글 계정으로 ID 토큰 받기 (D-189, 두 판 모두)
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getBridge().getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);

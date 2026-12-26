@@ -81,6 +81,8 @@ class Game:
         self.page = self.browser.new_page(viewport={'width': viewport[0], 'height': viewport[1]}, has_touch=touch, is_mobile=touch)
         self.page.on('pageerror', lambda e: self.errors.append('pageerror: ' + (e.stack or str(e))[:400]))
         self.page.on('console', self._console)
+        # 엔진 선택 화면에서 시작 (12-26부터 기본은 바로 v2 — index.html). 검사는 예전처럼 준비를 마친 뒤 enter_v2()로 들어감
+        self.page.add_init_script('window.madOverlordModeSelect = true;')
         # openGroups=1: 숨김 그룹(구역 7~10·캐릭터 4명, D-119)을 열고 검사 — 숨김 자체는 test_groups.py가 끄고 확인
         # features=nightmare: 1차 오픈에서 잠근 나이트메어 난이도(D-168)를 켜고 검사 — 잠금 자체는 test_decisions_1216.py
         # skipTitle=1: 시작 화면·1-5 뒤 계정 안내를 건너뜀 (D-119 — 확인은 test_title.py)
@@ -95,7 +97,8 @@ class Game:
             self.errors.append('console: ' + msg.text[:300])
 
     def enter_v2(self):
-        self.page.click('#btn-select-v2')
+        if self.page.locator('#screen-mode-selector').count():   # 선택 화면이 없으면 이미 v2로 들어가는 중 (index.html 자동 시작)
+            self.page.click('#btn-select-v2')
         self.page.wait_for_selector('#screen-menu-v2.active', timeout=30000)
         self.page.wait_for_selector('.v2-loading', state='detached', timeout=30000)
         # 스토리 인트로(1-1·2-1·3-1 첫 출격, D-100)는 출격 단추를 누르는 검사마다 끼어들므로 끔 — test_story_intro.py만 다시 켬

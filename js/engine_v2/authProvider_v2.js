@@ -10,9 +10,11 @@
    연동 · 고르기가 끝나면 서버가 돌려준 기록을 기기 저장에 넣고 게임을 다시 시작 (cloudSave_v2.js) → 시작 뒤 계정 화면에 결과 안내.
 
    구글 ID 토큰:
-     - window.madOverlordGoogleSignIn() 이 있으면 그것 (구글 콘솔 작업 뒤 웹 = Google Identity Services, 앱 = 기기 구글 로그인 플러그인이 채움).
+     - window.madOverlordGoogleSignIn() 이 있으면 그것 (검사 · 다른 로그인 방법을 끼울 때).
        idToken 문자열을 돌려주고, 사용자가 취소하면 { reason: 'cancel' } 가 붙은 오류를 던진다.
-     - 없으면 개발 환경에서만 가짜 토큰 'dev:<이름>:<이름>@example.com' (서버가 DEV_FAKE_GOOGLE=1인 개발 서버일 때만 받음).
+     - 실제 구글 로그인 (googleSignIn_v2.js, D-189 — 웹 = Google Identity Services, 앱 = 기기 구글 계정):
+       공개 환경은 항상, 개발 환경은 주소에 ?google=real 을 붙여 켰을 때만.
+     - 그 밖에는 개발 환경에서만 가짜 토큰 'dev:<이름>:<이름>@example.com' (서버가 DEV_FAKE_GOOGLE=1인 개발 서버일 때만 받음).
        이름은 이 기기에 기억(처음엔 무작위 tester-xxxxxx), ?devGoogle=<이름> 으로 바꿈 — 두 기기에 같은 이름이면 '기록이 둘' 흐름 시험.
    ========================================================================== */
 
@@ -25,6 +27,7 @@ import { flushPendingBattles, recoverRunningBattle } from './cloudBattle_v2.js';
 import './cloudRewards_v2.js';   // 방치 · 튜토리얼 · 상점 · 피로도 충전 고리를 채움 (cloudHooks_v2.js)
 import { isMockCommerce } from './commerceDev_v2.js';
 import { devToolsAllowed } from './devGate_v2.js';
+import { realGoogleEnabled, googleSignIn, googleSignedOut } from './googleSignIn_v2.js';
 
 const DEV_NAME_KEY = 'mo_dev_google';
 // 첫 실행 동의 창 · 계정 화면에서 동의한 문서 버전 (이용약관 · 처리방침 초안 12-16 — 올린 주소가 생기면 그 판 번호로)
@@ -46,6 +49,7 @@ function devFakeToken() {
 
 async function googleIdToken() {
     if (typeof globalThis.madOverlordGoogleSignIn === 'function') return globalThis.madOverlordGoogleSignIn();
+    if (realGoogleEnabled()) return googleSignIn();
     if (devToolsAllowed()) return devFakeToken();
     throw Object.assign(new Error('구글 로그인 준비 안 됨'), { reason: 'not_ready' });
 }
@@ -133,6 +137,7 @@ export const cloudAuthProvider = {
             try { await api('POST', '/v1/auth/signout', { body: {}, auth: true }); } catch (e) { /* 서버가 안 돼도 이 기기는 로그아웃 */ }
         }
         setSession(null);
+        googleSignedOut();   // 다음 로그인에서 계정을 다시 고를 수 있게 (기다리지 않음)
         if (!server) { forgetCloud(); return { status: 'guest' }; }   // 서버에 기록이 없을 수 있으므로 기기 기록을 지우지 않음
         clearDeviceRecord({ kind: 'signed_out' });
         return { status: 'guest', cleared: true, afterSignedOut: restart };

@@ -76,7 +76,8 @@ SKIP_PATHS = {'assets/audio/bgm/main', 'assets/audio/bgm/stage', 'assets/audio/s
 MODE_STYLE = '<style>#screen-mode-selector{display:none!important}</style>'
 APP_HEAD = MODE_STYLE + '<script>window.madOverlordApp = true;</script>'
 # 기존 모드 선택 스크립트(모듈) 뒤에 실행 → v2 버튼을 눌러 main_v2.js를 불러옴
-APP_BOOT = '<script type="module">document.getElementById("btn-select-v2").click();</script>'
+# (12-26부터 index.html이 스스로 v2로 들어가 선택 화면을 지움 — 단추가 없으면 아무것도 하지 않음. 주소에 ?mode=select가 붙어도 앱은 v2로)
+APP_BOOT = '<script type="module">document.getElementById("btn-select-v2")?.click();</script>'
 WEB_DESCRIPTION = '로봇·괴수·이형의 군단을 조립해 싸우는 자동 전투 게임'
 WEB_IMAGE = ''   # 미리보기 그림이 정해지면 전체 주소를 넣음
 WEB_HEADERS = '''/assets/*
