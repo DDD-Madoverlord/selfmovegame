@@ -1,4 +1,4 @@
-/* 운영 대시보드 화면 (D-159 샘플 → D-186 실제 데이터). 서버 호출 · 문구 표는 api.js, 서버는 server/src/admin.js.
+/* 운영 대시보드 화면 (D-159 샘플 → D-186 실제 데이터). 서버 호출 · 문구 표는 api.js, 서버는 supabase/src/admin.js.
    화면에 넣는 글은 모두 esc()를 거친다 — 닉네임 · 제보 · 환불 사유는 유저가 쓴 글이다. */
 'use strict';
 const icons={
@@ -27,6 +27,7 @@ const icons={
  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/>',
  crown:'<path d="m3 6 4 4 5-6 5 6 4-4-2 12H5L3 6Zm2 15h14"/>',
  up:'<path d="m4 16 6-6 4 4 6-9m-5 0h5v5"/>',
+ box:'<path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"/>',
  log:'<path d="M6 3h9l4 4v14H6V3Zm8 0v5h5M9 12h7m-7 4h7"/>'
 };
 const icon=(name)=>`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${icons[name]||icons.grid}</svg>`;
@@ -37,7 +38,7 @@ const fmt=(value)=>Math.round(value).toLocaleString('ko-KR');
 const money=(value)=>'₩'+fmt(value);
 const DASH='–';
 const state={page:'overview',period:'7',platform:'all',chart:'users',search:'',status:'all',paymentView:'transactions',errorSource:'all',currency:'dark_matter',me:null,counts:{},data:null,list:null,seq:0};
-const pages=[['overview','grid','대시보드'],['users','users','유저 관리'],['payments','wallet','상품 · 결제','refunds'],['errors','pulse','오류 모니터링','errors'],['audit','shield','이상행위 감사','audits'],['economy','diamond','게임 경제'],['retention','chart','유지율 분석'],['settings','settings','관리자 설정']];
+const pages=[['overview','grid','대시보드'],['users','users','유저 관리'],['payments','wallet','상품 · 결제','refunds'],['errors','pulse','오류 모니터링','errors'],['audit','shield','이상행위 감사','audits'],['economy','diamond','게임 경제'],['retention','chart','유지율 분석'],['archive','box','기록 보관함'],['settings','settings','관리자 설정']];
 const RANK={viewer:1,operator:2,owner:3};
 const can=role=>(RANK[state.me?.role]||0)>=RANK[role];
 // ---- 표시 ----
@@ -56,7 +57,7 @@ const listParams=extra=>params({q:state.search,status:state.status,...extra});
 function hydrate(root=document){$$('[data-icon]',root).forEach(el=>el.innerHTML=icon(el.dataset.icon));}
 function nav(){
  $('#navigation').innerHTML=pages.map(([id,ic,text,count],i)=>`${i===5?'<div class="nav-divider"></div><p class="nav-caption">INSIGHTS & SETTINGS</p>':''}<button class="nav-item ${state.page===id?'active':''}" data-page="${id}" ${state.page===id?'aria-current="page"':''}>${icon(ic)}<span>${text}</span>${state.counts[count]?`<span class="nav-count">${fmt(state.counts[count])}</span>`:''}</button>`).join('');
- $('#mobile-navigation').innerHTML=pages.filter(p=>['overview','users','payments','errors'].includes(p[0])).map(([id,ic])=>`<button data-page="${id}" class="${state.page===id?'active':''}" ${state.page===id?'aria-current="page"':''}>${icon(ic)}<span>${{overview:'홈',users:'유저',payments:'결제',errors:'오류'}[id]}</span></button>`).join('')+`<button id="more-menu" class="${['audit','economy','retention','settings'].includes(state.page)?'active':''}">${icon('grid')}<span>더보기</span></button>`;
+ $('#mobile-navigation').innerHTML=pages.filter(p=>['overview','users','payments','errors'].includes(p[0])).map(([id,ic])=>`<button data-page="${id}" class="${state.page===id?'active':''}" ${state.page===id?'aria-current="page"':''}>${icon(ic)}<span>${{overview:'홈',users:'유저',payments:'결제',errors:'오류'}[id]}</span></button>`).join('')+`<button id="more-menu" class="${['audit','economy','retention','archive','settings'].includes(state.page)?'active':''}">${icon('grid')}<span>더보기</span></button>`;
 }
 function sparkline(values){
  if(!values||values.length<2||!values.some(Boolean))return '<svg class="sparkline" viewBox="0 0 90 30" aria-hidden="true"></svg>';
@@ -105,6 +106,15 @@ const views={
  audit(d){const k=d.kpis;return `${kpis([{label:'감사 대기',text:num(k.open),unit:'건',icon:'shield',foot:'지금 상태'},{label:'고위험 의심',text:num(k.high),unit:'건',icon:'alert',foot:'지금 상태'},{label:'오늘 검토 완료',text:num(k.reviewedToday),unit:'건',icon:'check',foot:'오늘'},{label:'정상 판정',text:num(k.normalToday),unit:'건',icon:'users',foot:'오늘'}])}<div class="insight-banner">${icon('shield')}<div>탐지 결과는 검토를 위한 신호입니다.<p>자동으로 제재하지 않습니다. 관측값과 기준, 유저의 최근 기록을 함께 본 뒤 판정해 주세요.</p></div></div>${listToolbar('유저, MO 번호 또는 탐지 사유 검색','audit',Object.keys(LABELS.audit))}<section class="panel"><div class="panel-header table-header"><h2>의심행위 검토</h2><span class="panel-subtitle">끝나지 않은 건은 기간과 상관없이 표시</span></div><div class="table-scroll"><table class="data-table"><thead><tr><th>유저</th><th>탐지 사유</th><th>위험도</th><th>검토 상태</th><th class="hide-mobile">탐지 시각</th></tr></thead><tbody id="list-body"></tbody></table></div>${moreButton}</section>`;},
  economy(d){const k=d.kpis,c=label('currency',d.currency);return `${kpis([{label:`${c} 획득량`,text:num(k.earned.value),kpi:k.earned,icon:'diamond'},{label:`${c} 소모량`,text:num(k.spent.value),kpi:k.spent,icon:'refresh'},{label:'획득 대비 소모율',text:pct(k.spendRatio.value),unit:k.spendRatio.value==null?'':'%',kpi:k.spendRatio,icon:'chart'},{label:'이상 증가 의심',text:num(k.suspicious.value),unit:'건',icon:'alert',foot:'선택 기간'}])}<section class="panel"><div class="panel-header table-header"><div><h2>재화 획득 · 소모</h2><p class="panel-subtitle">연동 유저만 · 1시간마다 집계 · 연동 때 옮긴 잔고는 획득으로 세지 않습니다</p></div><select id="currency" aria-label="재화">${['dark_matter','shards','cores','stones','spent_stars'].map(x=>`<option value="${x}" ${d.currency===x?'selected':''}>${label('currency',x)}</option>`).join('')}</select></div><div class="table-scroll"><table class="data-table"><thead><tr><th>구분</th><th>경로</th><th class="number">수량</th><th class="number">비중</th><th class="number hide-mobile">횟수</th><th>분류</th></tr></thead><tbody>${d.rows.map(x=>`<tr><td>${x.direction==='earn'?tag('획득','green'):tag('소모','purple')}</td><td>${esc(x.path)}</td><td class="number money">${fmt(x.amount)}</td><td class="number">${x.sharePct}%</td><td class="number hide-mobile">${fmt(x.count)}</td><td>${x.paid?tag('유료 재화','orange'):tag('무료 재화')}</td></tr>`).join('')||empty(6,'아직 집계된 기록이 없습니다.')}</tbody></table></div></section>`;},
  retention(d){const s=d.summary;return `<div class="insight-banner">${icon('users')}<div>처음 온 유저가 계속 돌아오는지 확인하세요.<p>첫 실행한 날짜별로 1일 · 7일 · 30일 뒤에 다시 온 비율입니다. 아직 날짜가 안 지난 칸은 ‘집계 중’으로 표시합니다. 매일 0시 30분 뒤에 집계합니다.</p></div></div><div class="cohort-summary">${[['D1 유지율',s.d1],['D7 유지율',s.d7],['D30 유지율',s.d30]].map(([l,v])=>`<div>${l}<strong>${v==null?'집계 중':v+'%'}</strong></div>`).join('')}</div><section class="panel"><div class="panel-header table-header"><h2>가입일별 유지율</h2><span class="panel-subtitle">최근 가입일 30개 · 게스트 포함</span></div><div class="table-scroll"><table class="data-table cohort-table"><thead><tr><th>가입일</th><th class="number">가입 유저</th><th>D1</th><th>D7</th><th>D30</th></tr></thead><tbody>${d.cohorts.map(c=>`<tr><td>${dayText(c.day)}</td><td class="number">${fmt(c.size)}</td>${[c.d1,c.d7,c.d30].map(v=>`<td>${v==null?tag('집계 중'):`<span class="cohort-cell" style="background:rgba(150,188,102,${Math.min(1,v/75)})">${v}%</span>`}</td>`).join('')}</tr>`).join('')||empty(5,'아직 집계된 가입일이 없습니다.')}</tbody></table></div></section>`;},
+ archive(d){
+  const u=d.usage,l=d.limits,weeks=[...new Set(d.items.map(x=>x.week))],size=b=>b>=1048576?`${(b/1048576).toFixed(1)}MB`:`${Math.max(1,Math.round(b/1024))}KB`,part=(a,b)=>`${pct(a/b*100,0)}% 사용`;
+  const box=(w,kind)=>{const x=d.items.find(i=>i.week===w&&i.kind===kind);if(!x)return DASH;
+   if(x.status!=='done')return x.status==='failed'?tag('저장 실패','red')+'<small class="user-id">이 주의 기록은 DB에서 지우지 않습니다</small>':tag('저장 중','orange');
+   if(!x.rows)return '<span class="user-id">기록 없음</span>';
+   const s=x.summary,t=kind==='battle'?`유저 ${fmt(s.users)}명 · 클리어 ${Math.round(s.wins/x.rows*100)}% · DM ${fmt(s.dm)}${s.suspicious?` · 의심 ${fmt(s.suspicious)}건`:''}`:`유저 ${fmt(s.users)}명 · 강화·구매 ${fmt(s.upgrades)}건${s.paid?` · 유료 ${fmt(s.paid)}건`:''}`;
+   return `<strong>${fmt(x.rows)}건</strong><small class="user-id">${t}</small>${can('operator')?`<button class="button" data-archive="${kind}" data-week="${x.week}" data-parts="${x.parts}">${icon('download')} 엑셀용 파일 (압축 ${size(x.bytes)})</button>`:''}`;};
+  return `${kpis([{label:'DB 사용량',text:u.dbMb.toFixed(0),unit:'MB',icon:'server',foot:`무료 한도 500MB의 ${part(u.dbMb,500)}`},{label:'보관 파일',text:u.fileMb.toFixed(1),unit:'MB',icon:'box',foot:`무료 한도 1,000MB의 ${part(u.fileMb,1000)}`},{label:'저장한 주',text:fmt(new Set(d.items.filter(x=>x.status==='done').map(x=>x.week)).size),unit:'주',icon:'calendar',foot:'월요일 ~ 일요일'},{label:'DB 보관 기간',text:fmt(l.battleDays),unit:'일',icon:'clock',foot:`판 기록 · 습득 내역은 ${fmt(l.ledgerDays)}일`}])}<div class="insight-banner">${icon('info')}<div>월요일 새벽마다 지난 한 주의 기록을 파일로 저장합니다.<p>파일로 저장되고 건수가 맞는 것을 확인한 기록만, 보관 기간이 지나면 DB에서 지웁니다. DB가 ${fmt(l.maxMb)}MB를 넘으면 저장된 오래된 기록부터 먼저 지웁니다(최근 ${fmt(l.minDays)}일은 남김). 결제 내역과 계정 · 진행 상태는 지우지 않습니다.</p></div></div><div class="list-toolbar"><label class="search-input">${icon('search')}<input id="archive-user" placeholder="한 명만 받으려면 유저 번호 (예: MO-000001)" aria-label="유저 번호로 골라 받기" maxlength="12"></label></div><section class="panel"><div class="panel-header table-header"><div><h2>주별 보관 파일</h2><p class="panel-subtitle">엑셀에서 바로 열 수 있습니다 · 이메일과 닉네임은 들어 있지 않습니다</p></div></div><div class="table-scroll"><table class="data-table support-table archive-table"><thead><tr><th>주</th><th>판 기록</th><th>습득 · 소모 내역</th></tr></thead><tbody>${weeks.map(w=>`<tr><td><strong>${dayText(w)}</strong><small class="user-id">~ ${dayText(d.items.find(x=>x.week===w).end)}</small></td><td>${box(w,'battle')}</td><td>${box(w,'ledger')}</td></tr>`).join('')||empty(3,'아직 저장한 파일이 없습니다. 첫 파일은 이번 주가 끝난 뒤 월요일 새벽에 만들어집니다.')}</tbody></table></div></section>`;
+ },
  settings(d){
   const alerts=[['errorSpike','오류 급증 알림',`1시간 안에 새로 ${d.alerts.errorSpike.minAffected||20}명 넘게 같은 오류를 겪으면`],['unfulfilled','미지급 결제 알림',`결제 뒤 ${d.alerts.unfulfilled.afterMinutes||5}분이 지나도 상품이 지급되지 않으면`],['auditHigh','고위험 감사 알림','고위험 의심 건이 검토를 기다리면']];
   const what=a=>{const v=a.after||{},t=v.status?(LABELS.audit[v.status]||LABELS.refund[v.status]||LABELS.user[v.status]||LABELS.error[v.status]||LABELS.bug[v.status]||[v.status])[0]:v.role?label('role',v.role):v.isActive===false?'끔':v.isActive===true?'켬':v.on===false?'끔':v.on===true?'켬':'';return [a.target,t].filter(Boolean).map(esc).join(' → ');};
@@ -134,16 +144,17 @@ const loaders={
  audit:async()=>{state.list=await fetchList();return state.list;},
  economy:()=>AdminApi.get('/economy',params({currency:state.currency})),
  retention:()=>AdminApi.get('/retention',{platform:state.platform}),
+ archive:()=>AdminApi.get('/archives'),
  settings:async()=>{const [s,a,m]=await Promise.all([AdminApi.get('/settings'),AdminApi.get('/admin-actions'),can('owner')?AdminApi.get('/admins'):null]);return {alerts:s.alerts,actions:a.items,admins:m?.items};}
 };
-const descriptions={overview:['운영 현황','오늘의 게임을 한눈에. 중요한 변화부터 확인하세요.'],users:['유저 관리','한 명의 플레이어부터 전체 유저의 흐름까지.'],payments:['상품 · 결제','모든 거래를 결제부터 상품 지급까지 연결합니다.'],errors:['오류 모니터링','문제의 크기와 영향받은 유저를 함께 확인하세요.'],audit:['이상행위 감사','의심 신호를 살펴보고, 근거를 바탕으로 검토하세요.'],economy:['게임 경제','재화의 흐름에서 성장과 밸런스를 확인하세요.'],retention:['유지율 분석','유저가 다시 찾아오는 게임을 만들어갑니다.'],settings:['관리자 설정','운영 알림과 관리자 작업을 확인하세요.']};
+const descriptions={overview:['운영 현황','오늘의 게임을 한눈에. 중요한 변화부터 확인하세요.'],users:['유저 관리','한 명의 플레이어부터 전체 유저의 흐름까지.'],payments:['상품 · 결제','모든 거래를 결제부터 상품 지급까지 연결합니다.'],errors:['오류 모니터링','문제의 크기와 영향받은 유저를 함께 확인하세요.'],audit:['이상행위 감사','의심 신호를 살펴보고, 근거를 바탕으로 검토하세요.'],economy:['게임 경제','재화의 흐름에서 성장과 밸런스를 확인하세요.'],retention:['유지율 분석','유저가 다시 찾아오는 게임을 만들어갑니다.'],archive:['기록 보관함','1주일마다 파일로 저장한 기록을 내려받으세요.'],settings:['관리자 설정','운영 알림과 관리자 작업을 확인하세요.']};
 function rangeText(){const n={today:1,7:7,30:30}[state.period],d=i=>dayText(new Date(Date.now()+9*3600000-i*86400000).toISOString().slice(0,10));return n===1?d(0):`${d(n-1)} – ${d(0).slice(5)}`;}
 function frame(){
  nav();const [title,desc]=descriptions[state.page];$('#page-title').innerHTML=title+(state.page==='overview'?'<span class="title-dot"></span>':'');$('#page-description').textContent=desc;$('#breadcrumb').textContent=state.page==='overview'?'대시보드':title;
  $('#date-range').textContent=rangeText();
  $$('[data-period]').forEach(b=>{b.classList.toggle('selected',b.dataset.period===state.period);b.setAttribute('aria-pressed',String(b.dataset.period===state.period));});
- $('.toolbar').hidden=state.page==='settings';$('.period-control').hidden=$('.date-label').hidden=state.page==='retention';
- $('#export').hidden=state.page==='settings';
+ $('.toolbar').hidden=['settings','archive'].includes(state.page);$('.period-control').hidden=$('.date-label').hidden=state.page==='retention';
+ $('#export').hidden=['settings','archive'].includes(state.page);
 }
 function problem(e){
  const login=e.code==='LOGIN';
@@ -268,6 +279,31 @@ async function exportCsv(){
  }catch(e){toast(e.message);}finally{b.disabled=false;}
 }
 
+// ---- 기록 보관함: 압축 파일을 받아 풀고 (나눠 저장했으면 이어서) CSV로 저장. 유저 번호를 적으면 그 유저의 줄만 ----
+async function downloadArchive(el){
+ const {archive:kind,week,parts}=el.dataset,raw=$('#archive-user').value.trim().toUpperCase(),m=/^(?:MO-?)?0*(\d{1,9})$/.exec(raw),old=el.innerHTML;
+ if(raw&&!m){toast('유저 번호는 MO-000001 모양으로 적어 주세요.');return;}
+ const user=m?`MO-${m[1].padStart(6,'0')}`:'';
+ el.disabled=true;
+ try{
+  const out=[];let found=0;
+  for(let p=1;p<=Number(parts);p++){
+   el.textContent=Number(parts)>1?`받는 중… ${p}/${parts}`:'받는 중…';
+   let r;try{r=await fetch(`/admin/v1/archives/file?kind=${kind}&week=${week}&part=${p}`,{headers:{'x-admin':'1'}});}catch(e){throw new Error('서버에 연결하지 못했습니다.');}
+   if(r.status===401)throw new Error('로그인 시간이 끝났습니다. 새로 고침한 뒤 다시 로그인해 주세요.');
+   if(!r.ok)throw new Error((await r.json().catch(()=>null))?.error?.message||'파일을 받지 못했습니다.');
+   const text=new Response(r.body.pipeThrough(new DecompressionStream('gzip')));
+   if(!user){out.push(await text.blob());continue;}
+   const lines=(await text.text()).split('\r\n');
+   if(p===1)out.push('\ufeff'+lines.shift().replace(/^\ufeff/,'')+'\r\n');
+   for(const l of lines)if(l.split(',',2)[1]===`"${user}"`){out.push(l+'\r\n');found++;}
+  }
+  if(user&&!found){toast(`${user}의 기록이 이 주에는 없습니다.`);return;}
+  const url=URL.createObjectURL(new Blob(out,{type:'text/csv;charset=utf-8;'})),a=document.createElement('a'),end=new Date(Date.parse(week)+6*86400000).toISOString().slice(0,10);
+  a.href=url;a.download=`${kind==='battle'?'판기록':'습득내역'}_${week}_${end}${user?'_'+user:''}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);toast(user?`${user} 기록 ${fmt(found)}건을 내려받았습니다.`:'내려받았습니다.');
+ }catch(e){toast(e.message);}finally{el.disabled=false;el.innerHTML=old;}
+}
+
 // ---- 동작 ----
 document.addEventListener('click',async event=>{
  const el=event.target.closest('button');if(!el)return;const d=el.dataset;
@@ -275,6 +311,7 @@ document.addEventListener('click',async event=>{
  if(d.page){if($('#detail-dialog').open)$('#detail-dialog').close();if(location.hash.slice(1)===d.page)navigate(d.page);else location.hash=d.page;return;}
  if(d.period){state.period=d.period;render();}
  if(d.chart){state.chart=d.chart;draw();}
+ if(d.archive)downloadArchive(el);
  if(d.user)openUser(d.user);
  if(d.payment)openPayment(d.payment);
  if(d.error)openError(d.error);
@@ -293,7 +330,7 @@ document.addEventListener('click',async event=>{
  if(el.id==='save-password')savePassword(el);
  if(el.id==='logout'){el.disabled=true;try{await AdminApi.send('POST','/auth/logout',{});}catch(e){if(e.code!=='LOGIN'){toast(e.message);el.disabled=false;return;}}location.href='/';}
  if(el.id==='copy-setup'){try{await navigator.clipboard.writeText($('#setup-link').value);toast('복사했습니다.');}catch(e){$('#setup-link').select();toast('글자를 선택했습니다. Ctrl+C로 복사해 주세요.');}}
- if(el.id==='more-menu')detail('전체 메뉴','추가 운영 메뉴',`<div class="more-menu-list">${pages.filter(([id])=>['audit','economy','retention','settings'].includes(id)).map(([id,ic,l])=>`<button class="settings-row" data-page="${id}"><span>${icon(ic)} ${l}</span>${icon('chevron')}</button>`).join('')}</div>`);
+ if(el.id==='more-menu')detail('전체 메뉴','추가 운영 메뉴',`<div class="more-menu-list">${pages.filter(([id])=>['audit','economy','retention','archive','settings'].includes(id)).map(([id,ic,l])=>`<button class="settings-row" data-page="${id}"><span>${icon(ic)} ${l}</span>${icon('chevron')}</button>`).join('')}</div>`);
  if(el.id==='export')exportCsv();
  if(el.id==='operator')location.hash='settings';
  if(el.id==='refresh'){await render();loadNotifications();if(state.data)toast('새로 불러왔습니다.');}

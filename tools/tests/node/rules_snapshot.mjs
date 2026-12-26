@@ -12,7 +12,7 @@ if (!fromData) {
     ({ progress } = await import('../../../js/engine_v2/progress_v2.js'));
 } else {
     const { readFileSync } = await import('node:fs');
-    const data = JSON.parse(readFileSync(new URL('../../../server/src/generated/game_data.json', import.meta.url), 'utf8'));
+    const data = JSON.parse(readFileSync(new URL('../../../supabase/src/generated/game_data.json', import.meta.url), 'utf8'));
     const { applyGameData } = await import('../../../js/engine_v2/rules/gameData_v2.js');
     applyGameData(data);
     const { RulesState } = await import('../../../js/engine_v2/rules/rulesState_v2.js');

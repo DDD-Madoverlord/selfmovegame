@@ -1,4 +1,4 @@
-/* 관리자 API 호출 + 화면 문구 표 (D-186) — 서버: server/src/admin.js */
+/* 관리자 API 호출 + 화면 문구 표 (D-186) — 서버: supabase/src/admin.js (웹서버 admin-dashboard-v2/worker가 전달) */
 'use strict';
 const AdminApi={
  async call(method,path,params,body){
@@ -34,7 +34,7 @@ const LABELS={
   TUTORIAL:['튜토리얼 보상'],LINK_REWARD:['연동 보상'],MIGRATION:['기록 연동'],SAVE_SYNC:['강화 · 구매'],STAMINA_BUY:['피로도 충전'],PET_GRANT:['펫 지급'],PART_BUY:['파츠 구매'],PART_UPGRADE:['파츠 강화'],GRADE_UP:['등급 올리기'],CRAFT:['제작'],
   SKILL_UP:['스킬 강화'],MODULE_BUY:['모듈 구매'],MODULE_UP:['모듈 강화'],RESEARCH:['연구'],CHAR_UNLOCK:['캐릭터 해금'],TRAIT:['특성'],SKIN:['외형'],PET_UP:['펫 강화']},
  admin:{'user.status':['유저 상태 변경','purple'],'audit.status':['감사 검토','purple'],'refund.update':['환불 요청 처리','orange'],'product.active':['상품 판매 상태','orange'],'error.update':['오류 처리','purple'],'bug.update':['제보 처리','purple'],
-  'settings.alert':['알림 설정','gray'],'admin.set':['관리자 등록 · 권한','red'],'admin.password':['비밀번호 변경','gray'],'cron.daily':['하루 집계 완료','green']},
+  'settings.alert':['알림 설정','gray'],'admin.set':['관리자 등록 · 권한','red'],'admin.password':['비밀번호 변경','gray'],'cron.daily':['하루 집계 완료','green'],'archive.download':['기록 파일 받음','gray']},
  result:{win:['클리어'],lose:['패배'],quit:['포기'],timeout:['시간 초과']},
  difficulty:{normal:['노말'],hard:['하드'],hell:['헬'],nightmare:['나이트메어']}
 };

@@ -4,11 +4,11 @@
    연동 보상 DM 5,000(구글 계정마다 한 번 — 서버가 판단). 이미 기록이 있는 구글 계정이면 두 기록 중 하나를 고름(합치지 않음).
 
    화면(js/ui_v2/account_v2.js)은 아래 auth의 함수 네 개만 부른다:
-     linkGoogle() → { status: 'linked' | 'conflict' | 'error', email?, server?, reason? }
+     linkGoogle() → { status: 'linked' | 'conflict' | 'error' | 'redirecting'(구글 화면으로 이동 중), email?, server?, reason? }
      chooseRecord('device' | 'server') → { status: 'linked' }
      signOut({ force }) → { status: 'guest' | 'unsynced' | 'error' } · deleteAccount()
      로그아웃하면 이 기기의 진행 사본도 지움(서버 기록은 그대로, D-184). 못 올린 변화가 있으면 'unsynced' — 한 번 더 확인받고 force로
-   ★ 서버 연결은 authProvider_v2.js(Cloudflare, D-161 · D-179)가 setAuthProvider로 끼움 — 서버를 켠 환경에서만
+   ★ 서버 연결은 authProvider_v2.js(Supabase, D-179 · D-190)가 setAuthProvider로 끼움 — 서버를 켠 환경에서만
      (api_v2.js: 개발 환경 ?server=… · 운영은 빌드가 넣는 주소). 서버가 꺼져 있으면 지금처럼 '준비 중' 응답.
      서버 공급자의 결과에는 serverApplied(연동 보상은 서버가 이미 지급 — 화면이 DM을 더하지 않음) · afterLinked(다시 시작)가 붙는다.
    로컬 시험: ?mockAuth=linked | conflict | error-net | error-cancel | error-server (localhost만) — 화면 흐름 검사용 가짜 결과

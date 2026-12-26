@@ -1,7 +1,7 @@
 /* ==========================================================================
    PROJECT: MAD OVERLORD // 서버용 게임 데이터 채우기 (D-165)
    게임은 시작할 때 registerAllSets2() · registerV2Parts()로 파츠 · 세트 표를 채운다(전투 코드 포함).
-   서버(Worker)는 그 결과를 내보낸 JSON(tools/data/export_game_data.mjs → server/src/generated/game_data.json)으로
+   서버(supabase)는 그 결과를 내보낸 JSON(tools/data/export_game_data.mjs → supabase/src/generated/game_data.json)으로
    같은 표를 채운 뒤, 게임과 같은 규칙 코드(rules/*, progressGrowth_v2.js)로 계산한다. 게임은 이 파일을 쓰지 않는다.
    ========================================================================== */
 

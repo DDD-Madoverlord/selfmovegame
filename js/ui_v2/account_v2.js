@@ -56,6 +56,7 @@ export function openAccount(entry = 'settings', opts = {}) {
         el.addEventListener('change', onChange);
         document.body.appendChild(el);
     }
+    if (opts.resume) { runLink(); return; }
     render();
 }
 
@@ -142,6 +143,19 @@ function onChange(e) {
     render();
 }
 
+/** 구글 연동 (단추 · 구글 화면에서 돌아왔을 때) */
+async function runLink() {
+    view.state = 'linking';
+    render();
+    const r = await auth.linkGoogle();
+    if (!el || r.status === 'redirecting') return;   // 구글 화면으로 이동 중 — 돌아오면 openAccount(…, { resume: true })로 이어짐
+    track('account_link', { result: r.status, reason: r.reason || '' });
+    if (r.status === 'conflict') { view.state = 'conflict'; view.server = r.server; }
+    else if (r.status === 'linked') { grant(r); view.state = 'linked'; }
+    else { view.state = 'error'; view.err = r.reason; }
+    render();
+}
+
 async function onClick(e) {
     if (e.target === el) return closeAccount();   // 바깥 어두운 곳
     const b = e.target.closest('[data-act]');
@@ -152,17 +166,7 @@ async function onClick(e) {
     if (act === 'retry') { view.state = 'guest'; return render(); }
     if (act === 'back') { view.state = 'guest'; view.pick = null; view.confirm = false; return render(); }
     if (act === 'pick') { view.pick = b.dataset.side; view.confirm = false; return render(); }
-    if (act === 'link') {
-        view.state = 'linking';
-        render();
-        const r = await auth.linkGoogle();
-        if (!el) return;
-        track('account_link', { result: r.status, reason: r.reason || '' });
-        if (r.status === 'conflict') { view.state = 'conflict'; view.server = r.server; }
-        else if (r.status === 'linked') { grant(r); view.state = 'linked'; }
-        else { view.state = 'error'; view.err = r.reason; }
-        return render();
-    }
+    if (act === 'link') return runLink();
     if (act === 'choose') {
         if (!view.confirm) { view.confirm = true; return render(); }
         const r = await auth.chooseRecord(view.pick);

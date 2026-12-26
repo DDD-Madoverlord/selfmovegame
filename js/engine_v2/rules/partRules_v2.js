@@ -1,6 +1,6 @@
 /* ==========================================================================
    PROJECT: MAD OVERLORD // 게임 규칙 — 기록 · 강화 레벨 · 강화 한도 · 강화 비용 · 등급 잠금 · 별 보너스 (v2, D-165)
-   게임(progress_v2.js)과 서버(server/, Cloudflare Worker)가 같은 코드를 쓰도록 progress_v2.js에서 옮김.
+   게임(progress_v2.js)과 서버(supabase/, 서버 함수)가 같은 코드를 쓰도록 progress_v2.js에서 옮김.
    화면 · 저장소 · 구버전 gameState를 쓰지 않는 순수 규칙만 둔다 (this = progress 또는 서버의 RulesState).
    필요한 필드: owned(Set) · levels · stages · diffStages · difficulty · grades(GrowthMethods.gradeOf)
    ========================================================================== */

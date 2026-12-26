@@ -2,9 +2,10 @@
 'use strict';
 const $=id=>document.getElementById(id);
 let setup=null;
+const ready=typeof adminKey==='function'&&typeof passwordProblem==='function';   // key.js를 못 받으면(배포 직후 등) 아무 반응이 없던 문제 (2026-12-26)
 function read(){
  const m=/^#setup=([^:]+):([\w-]{20,60})$/.exec(location.hash);
- if(!m)return;
+ if(!m||!ready)return;   // 화면을 다 못 받았으면 코드를 주소에 남겨 둠 → 새로 고침하면 이어짐
  setup={email:decodeURIComponent(m[1]),code:m[2]};
  history.replaceState(null,'',location.pathname);   // 주소창 · 방문 기록에 코드를 남기지 않음
  $('title').textContent='비밀번호 정하기';
@@ -22,6 +23,7 @@ async function send(path,body){
 }
 $('form').addEventListener('submit',async e=>{
  e.preventDefault();
+ if(!ready){$('error').textContent='화면을 다 받지 못했습니다. 새로 고침(F5)한 뒤 다시 해 주세요.';return;}
  const email=$('email').value.trim(),pw=$('password').value,b=$('submit'),text=b.textContent;
  $('error').textContent=setup?passwordProblem(email,pw,$('again').value):'';
  if($('error').textContent)return;
@@ -33,5 +35,6 @@ $('form').addEventListener('submit',async e=>{
  }catch(err){$('error').textContent=err.message;b.disabled=false;b.textContent=text;$('password').select();}
 });
 read();
+if(!ready)$('error').textContent='화면을 다 받지 못했습니다. 새로 고침(F5)해 주세요.';
 window.addEventListener('hashchange',()=>{if(!setup)read();});
 $(setup||$('email').value?'password':'email').focus();

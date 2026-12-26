@@ -85,3 +85,5 @@
 .login .button.primary{width:100%;min-height:46px;font-size:15px}
 .login-help{color:#a0afa5;font-size:13px;line-height:1.7;margin:16px 4px 0}
 .setup-link{display:block;width:100%;min-height:84px;padding:12px;border:1px solid #dfe6d8;border-radius:7px;background:#f3f6ee;font-size:13px;line-height:1.6;word-break:break-all;resize:none}
+.archive-table td{vertical-align:top}.archive-table .button{margin-top:8px;white-space:nowrap}
+#archive-user{width:100%;text-overflow:ellipsis}.search-input:has(#archive-user){flex-basis:440px!important;width:440px;max-width:100%}
