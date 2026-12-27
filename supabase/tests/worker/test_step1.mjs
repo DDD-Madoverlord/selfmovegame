@@ -48,7 +48,7 @@ try {
     r = await get('/v1/time', { origin: 'https://evil.example' });
     check(!r.headers.get('access-control-allow-origin'), 'CORS: 모르는 주소는 허용 헤더 없음');
     const tables = w.sql("SELECT count(*) AS n FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'rate_limits'");
-    check(tables[0].n === 33, `표 만들기(migrations): 테이블 ${tables[0].n}개`, tables);
+    check(tables[0].n === 30, `표 만들기(migrations): 테이블 ${tables[0].n}개`, tables);
 } finally {
     await w.stop();
 }

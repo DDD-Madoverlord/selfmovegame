@@ -33,7 +33,7 @@ export async function startWorker({ port = 8787 + Math.floor(Math.random() * 500
     const state = sharedState || mkdtempSync(join(tmpdir(), 'mo-d1-'));
     if (!sharedState) wrangler(['d1', 'migrations', 'apply', 'mad-overlord-dev', '--local', '--persist-to', state]);
     const proc = spawn(process.execPath, [wranglerJs(), 'dev', ...(config ? ['-c', config, '--env='] : []), '--local', '--port', String(port), '--ip', '127.0.0.1', '--persist-to', state,
-        '--var', `JWT_SECRET:${TEST_SECRET}`, ...(config ? ['--var', `ADMIN_SECRET:${noSecret ? 'short' : TEST_SECRET}`] : []), '--show-interactive-dev-session=false'],
+        '--var', `JWT_SECRET:${TEST_SECRET}`, '--var', 'DEV_FAKE_GOOGLE:1', ...(config ? ['--var', `ADMIN_SECRET:${noSecret ? 'short' : TEST_SECRET}`] : []), '--show-interactive-dev-session=false'],
         { cwd: SERVER_DIR, env: ENV, stdio: ['ignore', 'pipe', 'pipe'] });
     let log = '';
     proc.stdout.on('data', d => { log += d; });

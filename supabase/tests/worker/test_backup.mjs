@@ -57,6 +57,7 @@ try {
 
     console.log('[2] 잘못되면 끝난 것으로 치지 않음');
     const T2 = dayOf(now + D), t2 = m => at(m, T2);
+    for (let i = 0; i < 40; i++) await tick(t2('01:00') + i * 60000);   // 이날이 월요일이면 끝난 주의 기록 보관부터 끝냄 (어느 요일에 돌려도 같게)
     w.fake.down.corrupt = true; await tick(t2('03:00'));
     check(backup(T2)?.status === 'open' && one(`SELECT count(*) AS n FROM backup_files WHERE day = '${T2}'`).n === 0, '저장소에 깨져 들어가면 다시');
     w.fake.down.corrupt = false; w.fake.down.storage = true; await tick(t2('03:10')); w.fake.down.storage = false;
@@ -69,11 +70,13 @@ try {
 
     console.log('[3] 오래된 백업 정리');
     for (let i = 3; i < 60; i++) await night(dayOf(now + i * D));
+    const stray = `/storage/v1/object/archives/backup/${dayOf(now + 53 * D)}/part-009.jsonl.gz`; w.fake.files.set(stray, Buffer.from('x'));   // 올리다 실패해서 목록에 없는 파일
     const last = dayOf(now + 59 * D), left = w.sql('SELECT day, status FROM backups ORDER BY day DESC').map(r => r.day), age = d => Math.round((Date.parse(last) - Date.parse(d)) / D);
     check(left.slice(0, 7).every((d, i) => age(d) === i) && left.slice(7).length === 4 && left.slice(7).every(d => new Date(d).getUTCDay() === 1 && age(d) < 35), '최근 7일 + 월요일 것 4개만 남음', left);
     check(new Set(files().map(f => f.split('/')[1])).size === left.length && files().every(f => left.includes(f.split('/')[1])), '저장소의 파일도 같이 지워짐');
     await night(dayOf(now + 200 * D));
     check(count("backups WHERE status = 'done'") === 3, '오래 멈췄다 다시 돌아도 끝난 백업 3개는 남김');
+    check(!w.fake.files.has(stray), '올리다 실패해서 목록에 없는 파일도 기간이 지나면 지움');
 
     console.log('[4] 대시보드');
     w.sql('DELETE FROM backup_files'); w.sql('DELETE FROM backups'); w.fake.files.clear();
