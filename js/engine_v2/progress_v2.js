@@ -21,16 +21,16 @@
 import { gameState } from '../engine/state.js';
 import { PARTS_DB } from '../data/parts.js';
 import { ROSTER, SLOTS, DEFAULT_CHARACTER, rosterOf, characterOfPart, partsOfCharacter, lateBonusOf } from './roster_v2.js';
-import { DIFFICULTIES, DEFAULT_DIFFICULTY, difficultyOf, difficultyUnlocked, highestDifficulty, assistOf } from './difficulty_v2.js';
+import { DIFFICULTIES, DEFAULT_DIFFICULTY, difficultyOf, difficultyUnlocked, assistOf } from './difficulty_v2.js';
 import { GrowthMethods, emptyGrowth } from './progressGrowth_v2.js';
 import { CommerceMethods, emptyCommerce } from './progressCommerce_v2.js';
 import { PetMethods } from './progressPets_v2.js';
 import { OfflineMethods, emptyOffline } from './offlineReward_v2.js';
 import { TutorialMethods, emptyTutorial } from './tutorial_v2.js';
 import { track } from './analytics_v2.js';
-import { gradeOf, TIER_UNLOCK, UP_EXP, LEG, GRADE_TRAIT } from './growth_v2.js';
-import { isDropOnly, dropGroupOf } from './sets_v2.js';
-import { allStagesUnlocked, isUnlockedNormally, GROUP_FIRST } from './stages_v2.js';
+import { gradeOf, LEG, GRADE_TRAIT } from './growth_v2.js';
+import { isDropOnly } from './sets_v2.js';
+import { allStagesUnlocked, isUnlockedNormally } from './stages_v2.js';
 import { revealAllTemp, isCharacterReleased } from './contentSchedule_v2.js';
 import { unlockCheatAllowed, reviewBuild } from './devGate_v2.js';
 import { roleOfArm, roleMods, armorOf } from './role_v2.js';
@@ -40,21 +40,15 @@ import { settings } from './settings_v2.js';
 import { SupportProgressMethods } from './support_v2.js';
 import { SpecialMethods, emptySpecial } from './progressSpecial_v2.js';
 import { StaminaMethods } from './progressStamina_v2.js';
+import { PartRuleMethods, partOf, slotOf, mergeStageRecord, starBonusDm, STAR_BONUS_DM } from './rules/partRules_v2.js';
 import { emptyStamina } from './stamina_v2.js';
 import { gameNow } from './clock_v2.js';
 
 const KEY = 'mo_v2_save';
+export { STAR_BONUS_DM };   // 예전 import 자리 호환
 export const MAX_LEVEL = 5;           // 노말 강화 한도 — 높은 난이도를 열면 올라감 (progress.maxLevel(), D-063)
 export const LEVEL_BONUS = 0.12;      // 강화 1레벨마다 그 파츠의 HP·DPS +12%
-export const STAR_BONUS_DM = 300;     // 새로 얻은 별 하나마다 보너스
 
-function partOf(slot, id) {
-    return (PARTS_DB[slot] || []).find(p => p.id === id) || null;
-}
-
-function slotOf(id) {
-    return SLOTS.find(s => partOf(s, id));
-}
 
 class Progress {
     constructor() {
@@ -312,19 +306,6 @@ class Progress {
             .filter(p => p && p.id !== 'none' && !this.owned.has(p.id) && isDropOnly(p));
     }
 
-    /** 등급 단계 잠김 (growth_v2.js TIER_UNLOCK): 안 가진 파츠가 아직 못 여는 등급이면 { tier, from, need, have }, 열렸으면 null.
-     *  그 등급 파츠가 need개보다 적은 캐릭터는 그 등급을 전부 가지면 열림 */
-    tierLock(part) {
-        if (!part || part.id === 'none' || this.owned.has(part.id)) return null;
-        const tierOf = p => (dropGroupOf(p) === 'base' ? 'common' : dropGroupOf(p));
-        const tier = tierOf(part), rule = TIER_UNLOCK[tier];
-        if (!rule) return null;
-        const pool = SLOTS.flatMap(slot => partsOfCharacter(characterOfPart(part), slot)).filter(p => tierOf(p) === rule.from);
-        const need = Math.min(rule.need, pool.length);
-        const have = pool.filter(p => this.owned.has(p.id)).length;
-        return have >= need ? null : { tier, from: rule.from, need, have };
-    }
-
     tierLockText(lock) {
         return `${gradeOf(lock.tier).name} 파츠는 이 캐릭터의 ${gradeOf(lock.from).name} 파츠를 ${lock.need}개 가지면 열립니다 (지금 ${lock.have}개)`;
     }
@@ -354,47 +335,9 @@ class Progress {
         return { success: true, cost };
     }
 
-    // ---- 파츠 강화 ----
-    /** 강화 레벨: 저장된 레벨과 그 파츠 등급의 시작 레벨(GRADES startLevel — 레어 3 · 유니크 5 · 레전더리 6, 회의 ⑦) 중 큰 쪽.
-     *  세트 파츠는 안 가졌어도 등급 바닥이 있어 연구소 카드·비교에 시작 레벨 능력치로 보임. 예전 저장의 Lv1 세트 파츠도 그대로 올라감 */
-    levelOf(id) {
-        const start = id && id !== 'none' ? gradeOf(this.gradeOf(id)).startLevel || 1 : 1;
-        return Math.max(this.levels[id] || 1, start);
-    }
-
-    /** 강화 한도: 열린 난이도 중 가장 높은 난이도의 한도 (노말 Lv5 → 하드 Lv7 → 헬 Lv9 → 나이트메어 Lv10)
-     *  + 숨김 그룹 첫 판(7-1 · 9-1)이 노말에서 열릴 때마다 +2 (D-119 8번, Q-043 임시 — 그룹 노말이 이미 헬 수준) */
-    maxLevel() {
-        const groups = [2, 3].filter(g => this.groupReached(g)).length;
-        return highestDifficulty(this).maxLevel + 2 * groups;
-    }
-
-    /** 숨김 그룹 첫 판이 노말에서 열렸는지 (고른 난이도와 상관없이) */
-    groupReached(group) {
-        const diff = this.difficulty;
-        this.difficulty = DEFAULT_DIFFICULTY;
-        try { return isUnlockedNormally(GROUP_FIRST[group], this); } finally { this.difficulty = diff; }
-    }
-
     /** 장착한 파츠 중 지금 DM으로 강화할 수 있는 것이 있는지 (연구소 강화 안내 — main_v2.js) */
     canUpgradeEquipped() {
         return SLOTS.some(slot => { const c = this.upgradeCost(gameState.equippedParts[slot]); return c != null && c <= gameState.darkMatter; });
-    }
-
-    /** 이 파츠의 강화 한도: 계정 한도(열린 난이도 + 숨김 그룹)와 등급 한도 중 작은 쪽 (D-124) */
-    partMaxLevel(id) {
-        return Math.min(this.maxLevel(), gradeOf(this.gradeOf(id)).maxLevel);
-    }
-
-    /** 다음 레벨 강화 비용 (한도면 null) */
-    upgradeCost(id) {
-        const lv = this.levelOf(id);
-        if (lv >= this.partMaxLevel(id) || id === 'none') return null;
-        const p = partOf(slotOf(id), id);
-        // 강화 기준값 = 가격 (가격 없는 유니크 세트는 1200 — 레어 세트 부위 값보다 조금 위, 레전더리 세트는 1600)
-        const base = Math.max(p ? p.cost || ({ unique: 1200, legendary: 1600 }[dropGroupOf(p)] || 0) : 0, 200);
-        const grade = gradeOf(this.gradeOf(id)).upCost;   // 등급 배율 (growth_v2.js GRADES upCost, 11-03)
-        return Math.round((base * 0.6 * Math.pow(lv, UP_EXP) * grade) / 10) * 10;   // 레벨^1.6 (D-124)
     }
 
     upgrade(id) {
@@ -483,26 +426,10 @@ class Progress {
         return true;
     }
 
-    /** 그 난이도의 기록 저장소 (노말 = stages) */
-    recordsOf(diff = this.difficulty) {
-        if (diff === DEFAULT_DIFFICULTY) return this.stages;
-        return (this.diffStages[diff] ||= {});
-    }
-
-    /** 스테이지 기록. diff를 안 주면 지금 고른 난이도 */
-    stage(id, diff = this.difficulty) {
-        const rec = diff === DEFAULT_DIFFICULTY ? this.stages[id] : this.diffStages[diff] && this.diffStages[diff][id];
-        return rec || { stars: [false, false, false], cleared: false, bestTime: null };
-    }
-
     /** 연패 보정 비율 (0 ~ 0.4) — 깬 판은 0 (difficulty_v2.js ASSIST) */
     assist(id, diff = this.difficulty) {
         const rec = this.stage(id, diff);
         return rec.cleared ? 0 : assistOf(rec.losses);
-    }
-
-    starCount(id, diff = this.difficulty) {
-        return this.stage(id, diff).stars.filter(Boolean).length;
     }
 
     /**
@@ -512,17 +439,9 @@ class Progress {
     recordStage(id, { stars, cleared, time }, diff = this.difficulty) {
         // 시험용 전체 해제로 연 판(원래 잠긴 판)은 기록하지 않음 — 다시 켜면 이전 진행 그대로
         if (allStagesUnlocked() && !isUnlockedNormally(id, this)) return { newStars: 0, bonus: 0, pets: [], skipped: true };
-        const prev = this.stage(id, diff);
-        const merged = prev.stars.map((had, i) => had || !!stars[i]);
-        const newStars = merged.filter(Boolean).length - prev.stars.filter(Boolean).length;
-        const rec = {
-            stars: merged,
-            cleared: prev.cleared || !!cleared,
-            bestTime: cleared ? Math.min(prev.bestTime ?? Infinity, time) : prev.bestTime
-        };
-        if (!rec.cleared) rec.losses = (prev.losses || 0) + 1;   // 못 깬 판에서 짐 → 연패 +1 (연패 보정), 깨면 지움
+        const { rec, newStars } = mergeStageRecord(this.stage(id, diff), { stars, cleared, time });   // rules/partRules_v2.js
         this.recordsOf(diff)[id] = rec;
-        const bonus = Math.round(newStars * STAR_BONUS_DM * difficultyOf(diff).reward);
+        const bonus = starBonusDm(newStars, diff);
         if (bonus) gameState.darkMatter += bonus;
         gameState.notify();
         const pets = this.checkPetRewards();
@@ -535,6 +454,7 @@ class Progress {
     }
 }
 
+Object.assign(Progress.prototype, PartRuleMethods);   // 기록 · 강화 레벨 · 한도 · 비용 · 등급 잠금 (서버와 같은 코드)
 Object.assign(Progress.prototype, GrowthMethods);
 Object.assign(Progress.prototype, CommerceMethods);
 Object.assign(Progress.prototype, PetMethods);

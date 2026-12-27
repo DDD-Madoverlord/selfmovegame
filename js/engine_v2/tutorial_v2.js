@@ -6,6 +6,7 @@ import { stageById } from './stages_v2.js';
 import { DIFFICULTIES } from './difficulty_v2.js';
 import { characterOfPart } from './roster_v2.js';
 import { track } from './analytics_v2.js';
+import { cloudHooks } from './cloudHooks_v2.js';
 
 export const TUTORIAL_STEPS = ['sortie', 'combat', 'result', 'lab', 'compare', 'equip', 'resortie'];
 export const TUTORIAL_INTROS = ['offline', 'pet', 'shop'];
@@ -146,8 +147,25 @@ export const TutorialMethods = {
         if (this.tutorial.status === 'skipped') { this.tutorial.status = 'active'; this.save(); }
     },
     claimTutorialReward() {
-        if (this._tutorialReplay || this.tutorial.status !== 'complete' || this.tutorial.rewardClaimed
+        if (this._tutorialReplay || this.tutorial.status !== 'complete' || this.tutorial.rewardClaimed || this._tutorialClaiming
             || this.offlineStorageCurrent?.() === false) return false;
+        // 연동 계정: 서버가 지급 (cloudRewards_v2.js, D-182) — 게스트 · 서버 꺼짐이면 지금처럼 바로 기기에서
+        if (cloudHooks.on?.()) {
+            this._tutorialClaiming = true;
+            return cloudHooks.tutorialReward().then(r => {
+                if (r === null) return this.grantTutorialRewardLocal();
+                this.tutorial.rewardClaimed = true;
+                gameState.darkMatter += r.dm;
+                this.save();
+                gameState.notify();
+                return true;
+            }).catch(e => { console.warn('[서버] 튜토리얼 보상:', e.code, e.message); return false; })
+                .finally(() => { this._tutorialClaiming = false; });
+        }
+        return this.grantTutorialRewardLocal();
+    },
+    /** 기기에서 지급 (게스트 · 서버 꺼짐) */
+    grantTutorialRewardLocal() {
         this.tutorial.rewardClaimed = true;
         gameState.darkMatter += 200;
         this.save();

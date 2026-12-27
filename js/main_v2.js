@@ -16,10 +16,12 @@ import { registerAllSets2 } from './engine_v2/sets2/index.js';
 import { runLoading } from './ui_v2/loading_v2.js';
 import { showTitle, skipTitle } from './ui_v2/title_v2.js';
 import { playLogoIntro } from './ui_v2/logoIntro_v2.js';
-import { maybePromptAccount } from './ui_v2/account_v2.js';
+import { maybePromptAccount, openAccount } from './ui_v2/account_v2.js';
 import { mountTuneTab } from './ui_v2/tunePanel_v2.js';
 import { initBackButton } from './ui_v2/backButton_v2.js';
 import { initErrorLog } from './engine_v2/errorLog_v2.js';
+import { startServerLog } from './engine_v2/serverLog_v2.js';
+import { onAccountRestricted } from './engine_v2/api_v2.js';
 
 // 오류 기록 (12-16): 가장 먼저 켬 — 전투가 살아 있는데 1.2초 넘게 프레임이 안 돌면 '멈춤'으로 봄 (화면이 가려진 때 · 일시정지는 뺌)
 initErrorLog({
@@ -37,8 +39,8 @@ import { initAnalytics, track } from './engine_v2/analytics_v2.js';
 import { initCommerceDev } from './engine_v2/commerceDev_v2.js';
 import { TutorialUi } from './ui_v2/tutorialUi_v2.js';
 import { staminaGate, staminaReady } from './ui_v2/staminaUi_v2.js';
-import { getSupabaseClient, checkSupabaseHealth } from './engine_v2/supabase_v2.js';
-import { devToolsAllowed } from './engine_v2/devGate_v2.js';
+import { installCloud } from './engine_v2/authProvider_v2.js';
+import { uploadNow } from './engine_v2/cloudSave_v2.js';
 import { prefetchRemote } from './engine_v2/remoteAssets_v2.js';
 
 class GameRouterV2 {
@@ -65,19 +67,12 @@ class GameRouterV2 {
     init() {
         // 사운드: 첫 입력에서 켜짐 (모드 선택 클릭으로 들어왔으면 바로)
         sound.listenForUnlock();
-        // Supabase 클라이언트 초기화 및 연결 확인
-        // 연결 확인은 개발 환경에서만: 플레이 묶음 · 공개 웹판은 아직 서버를 쓰는 기능이 없는데, 동의 창보다 먼저 바깥으로 요청이 나가던 것 (D-174).
-        // 로그인 · 서버 저장이 붙으면 그 기능에서 연결하고, 처리방침 · 데이터 안전 양식도 같이 고친다.
-        const supabase = devToolsAllowed() ? getSupabaseClient() : null;
-        if (supabase) {
-            checkSupabaseHealth().then(res => {
-                if (res.ok) {
-                    console.log(`[Supabase] 연결 성공: Mad Overlord (${res.latencyMs}ms, GoTrue ${res.version})`);
-                } else {
-                    console.warn('[Supabase] 헬스체크 응답 이상:', res.error);
-                }
-            });
-        }
+        // 서버 연결 (Supabase — D-188 · D-190). 켤 때만: 개발 환경 ?server=dev · 운영은 빌드가 넣는 주소 (api_v2.js, D-179).
+        // 플레이 묶음 · 공개 웹판은 그대로 꺼짐 — 동의 창보다 먼저 바깥으로 요청이 나가지 않음 (D-174)
+        const cloud = installCloud();
+        if (cloud) onAccountRestricted(() => { if (this.currentScreen !== 'battle') openAccount('settings'); });   // 이용 제한: 저장되지 않는다는 안내 (전투 중이면 계정 화면을 열 때 보임, D-186)
+        if (cloud && cloud.resume) setTimeout(() => openAccount('settings', { resume: true }), 0);   // 구글 로그인 화면에서 돌아옴 → 연동을 이어서
+        else if (cloud && cloud.notice) setTimeout(() => openAccount('settings', { notice: cloud.notice }), 0);   // 연동 · 고르기 뒤 다시 시작 → 결과 안내
         // 메뉴/연구소/선택창 버튼 클릭음 (연구소 장착 확정·캐릭터 카드는 소리를 따로 냄)
         document.addEventListener('click', e => {
             const t = e.target.closest('#screen-menu-v2 button, #screen-lab-v2 button, #screen-lab-v2 .part-card, #screen-select-v2 button');
@@ -188,7 +183,7 @@ class GameRouterV2 {
         }
         // 떠나는 화면의 애니메이션 루프 정지 (메인 레이더, 연구소 미리보기)
         if (this.currentScreen === 'menu' && screenName !== 'menu') this.menuController.onLeave();
-        if (this.currentScreen === 'lab' && screenName !== 'lab') this.labController.onLeave();
+        if (this.currentScreen === 'lab' && screenName !== 'lab') { this.labController.onLeave(); uploadNow('lab'); }   // 연구소에서 산 · 강화한 것을 서버에 (로그인 상태만, D-180)
         if (this.currentScreen === 'select' && screenName !== 'select') this.selectController.onLeave();
 
         const screens = document.querySelectorAll('.screen-v2');
@@ -280,6 +275,7 @@ export function initGameRouterV2() {
         if (dismissLogo) dismissLogo();
         return title;
     }).then(() => {
+        startServerLog();   // 사용 기록 · 오류를 서버로 (서버를 켠 환경 · 동의 뒤에만, D-185)
         if (isApp()) checkForUpdate({ silent: true });
         // 앱 밖에 둔 파일(구역 곡 · 인트로 컷, D-162)을 뒤에서 하나씩 받아 둠 — 고른 판의 구역 곡부터
         const zone = Number(String(progress.selectedStage || '').split('-')[0]) || 1;

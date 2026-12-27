@@ -33,7 +33,7 @@ export class TutorialUi {
         this.row.hidden = true;
         this.row.innerHTML = '<span role="status"></span><button data-tutorial="skip">건너뛰기</button><button data-tutorial="claim">200 DM 받기</button>';
         this.row.querySelector('[data-tutorial="skip"]').addEventListener('click', () => { progress.skipTutorial(); this.update(); });
-        this.row.querySelector('[data-tutorial="claim"]').addEventListener('click', () => { progress.claimTutorialReward(); this.update(); });
+        this.row.querySelector('[data-tutorial="claim"]').addEventListener('click', () => { Promise.resolve(progress.claimTutorialReward()).then(() => this.update()); });   // 연동 계정은 서버 응답 뒤 (D-182)
         this.timer = setInterval(() => this.update(), 250);
         this.update();
     }

@@ -34,6 +34,7 @@ import { BattleDirector } from '../ui_v2/battleDirector_v2.js';
 import { coach } from '../ui_v2/coach_v2.js';
 import { sound, battleBgmOf } from './audio/sound_v2.js';
 import { progress } from './progress_v2.js';
+import { settleOnServer, settleSpecialOnServer, cloudBattleOn, beginCloudBattle, leaveCloudBattle, cancelCloudBattle } from './cloudBattle_v2.js';
 import { stageById, defaultStage, nextStageOf, isUnlocked } from './stages_v2.js';
 import { stageFor, assistStage, difficultyOf, difficultyUnlocked, nextDifficultyOf, FINAL_STAGE_ID, DEFAULT_DIFFICULTY } from './difficulty_v2.js';
 import { aimAt as aimOf } from './bases_v2.js';
@@ -330,6 +331,7 @@ export class BattleEngine {
         });
         sound.playBgm(battleBgmOf(this.stage));   // 구역마다 다른 전투곡 (sound_v2.js ZONE_BGM, 2026-12-05)
 
+        beginCloudBattle(this);   // 연동 계정: 도중에 꺼지거나 나가도 이 판을 서버에 보고 (D-183)
         this.lastTime = performance.now();
         this.loopId = requestAnimationFrame((t) => this.loop(t));
     }
@@ -337,6 +339,7 @@ export class BattleEngine {
     // 전투 정지 및 퇴각
     /** keepDirector: 결과 화면으로 이어질 때(finishBattle·finishSpecial) — 남은 연출을 그대로 둠 */
     stopBattle(keepDirector = false) {
+        if (this.isActive && !keepDirector) leaveCloudBattle(this);   // 결과 화면 없이 나감 → 서버에 작전 포기(또는 이미 정해진 승리)로 보고 (D-183)
         // 피로도: 맡긴 채 끝나기 전에 나감(작전 포기·메인으로) → 시작 10초 안이면 전부 돌려받고, 그 뒤면 진 것과 같음 (Q-049)
         // (승리가 정해진 뒤에 나가면 lockVictory가 이미 '이김'으로 정리해서 맡긴 것이 없음)
         if (progress.stamina?.pending) progress.settleStamina('quit');
@@ -518,10 +521,23 @@ export class BattleEngine {
     }
 
     finishSpecial(victory) {
-        const result = this.pendingResult || this.settleSpecial(victory);   // 승리는 lockVictory가 이미 정리해 둠
-        const mode = result.special.mode;
+        const local = this.pendingResult || this.settleSpecial(victory);   // 승리는 lockVictory가 이미 정리해 둠
+        const mode = local.special.mode;
+        const run = this.runId;
         this.stopBattle(true);
         this.menuBgmTimer = setTimeout(() => { if (!this.isActive) sound.playBgm('menu', 2.5); }, 1200);
+        // 연동 계정: 서버 정산 뒤 결과 화면 (보상 · 횟수 · 최고 단계는 서버 값, D-182)
+        if (cloudBattleOn()) {
+            settleSpecialOnServer(this, local).catch(() => ({ ...local, loot: { pending: true } }))
+                .then(result => { if (this.runId === run && !this.isActive) this.showSpecialResult(result, mode); });
+            return;
+        }
+        cancelCloudBattle();
+        this.showSpecialResult(local, mode);
+    }
+
+    /** 스페셜맵 결과 화면 + 단추 (finishSpecial) */
+    showSpecialResult(result, mode) {
         this.director.showResult(result, act => {
             if (act === 'retry') {   // 같은 모드 한 번 더 (횟수가 남았으면) · 탑은 다음 층 / 같은 층 다시
                 clearTimeout(this.menuBgmTimer);
@@ -547,10 +563,23 @@ export class BattleEngine {
     // 전투 종료 → 결과 화면 (승리: 최종 기지 파괴 연출 뒤 / 패배: 시간 초과·목숨 소진 연출 뒤)
     finishBattle(victory) {
         if (this.stage.special) return this.finishSpecial(victory);   // 스페셜맵: 보통 판 기록·드랍 없이 (D-123)
-        const result = this.pendingResult || this.settleBattle(victory);   // 승리는 lockVictory가 이미 정리해 둠
-        const { next, advance, clearedId } = result.nav;
+        const local = this.pendingResult || this.settleBattle(victory);   // 승리는 lockVictory가 이미 정리해 둠
+        const run = this.runId;
         this.stopBattle(true);
         this.menuBgmTimer = setTimeout(() => { if (!this.isActive) sound.playBgm('menu', 2.5); }, 1200);
+        // 연동 계정: 서버 정산(보상 · 드랍)을 받은 뒤 결과 화면 (최대 6초 — 넘으면 '서버 반영 대기', D-181)
+        if (local.loot && local.loot.server) {
+            settleOnServer(this, local).catch(() => ({ ...local, loot: { ...local.loot, pending: true } }))
+                .then(result => { if (this.runId === run && !this.isActive) this.showBattleResult(result); });
+            return;
+        }
+        cancelCloudBattle();
+        this.showBattleResult(local);
+    }
+
+    /** 결과 화면 + 단추 (finishBattle) */
+    showBattleResult(result) {
+        const { next, advance, clearedId } = result.nav;
         this.director.showResult(result, act => {
             // 바로 다음 전투로 가면 메뉴 배경음을 틀지 않음 — 1.2초 안에 [다음 N-1]을 누르면 스토리 인트로 음악을 메뉴 음악이 덮었음 (11-14 버그 점검 L8)
             if (act === 'retry' || act === 'next') clearTimeout(this.menuBgmTimer);

@@ -1,0 +1,62 @@
+// MAD OVERLORD API 서버 설정 (D-161 ~ D-167)
+// 개발(기본): Worker 'mad-overlord-api-dev' · DB mad-overlord-dev   → npm run dev (PC) · npm run deploy (Cloudflare)
+// 운영(--env prod): Worker 'mad-overlord-api' · DB mad-overlord-prod → npm run deploy:prod  (출시 전에 운영 DB · 도메인 · 값 채우기)
+// 주의: vars · d1_databases · 비밀 키는 환경으로 물려받지 않음 — 운영 칸에 빠짐없이 따로 적고, 비밀 키도 --env prod로 따로 등록
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "mad-overlord-api-dev",
+	"main": "src/index.js",
+	"compatibility_date": "2026-12-01",
+	"observability": { "enabled": true },
+	// 자동 집계 · 정리: 10분마다 하나만 (무료 플랜은 계정 전체 5개 — 개발 1 + 운영 1). 할 일은 src/cron.js가 고름
+	"triggers": { "crons": ["*/10 * * * *"] },
+	// 로그인 없는 API(활동 · 오류 · 버그 제보)의 IP마다 1분 제한
+	"ratelimits": [{ "name": "LIMITER", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }],
+	// 이벤트 원본(선택): 대시보드 Workers > Analytics Engine을 켠 뒤 아래 줄을 살리면 세션 요약이 쌓임 (안 켜고 배포하면 오류)
+	// "analytics_engine_datasets": [{ "binding": "EVENTS", "dataset": "mad_overlord_dev" }],
+
+	// ---- 개발 (기본) ----
+	"vars": {
+		"ENVIRONMENT": "dev",
+		// 가짜 구글 토큰: 검사할 때만 이 컴퓨터에서 켬 (tests/worker/harness.mjs)
+		"DEV_FAKE_GOOGLE": "0",
+		// 개발 서버에서만 시험 결제 (실제 청구 없음, is_test=1 — 운영에서 1이면 서버가 시작하지 않음)
+		"DEV_MOCK_IAP": "1",
+		// 게임 주소 (로컬 serve.py 8099 · Capacitor 앱 https://localhost) — 팀 시험 웹 주소가 생기면 추가
+		"ALLOWED_ORIGINS": "http://localhost:8099,http://127.0.0.1:8099,https://localhost,http://localhost",
+		"GOOGLE_CLIENT_IDS": "175467045170-mdsc50oq9n4hcr5ggk2456j52sinrtpv.apps.googleusercontent.com"
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "mad-overlord-dev",
+			"database_id": "500e7226-e620-468f-a28f-4e76c792df45",
+			"migrations_dir": "migrations"
+		}
+	],
+
+	// ---- 운영 ----
+	"env": {
+		"prod": {
+			"name": "mad-overlord-api",
+			"ratelimits": [{ "name": "LIMITER", "namespace_id": "1002", "simple": { "limit": 30, "period": 60 } }],
+			"vars": {
+				"ENVIRONMENT": "prod",
+				// 운영 웹 게임 주소 + Capacitor 앱 — 출시 전에 실제 주소로
+				"ALLOWED_ORIGINS": "https://localhost",
+				// 구글 콘솔의 웹 · 안드로이드 OAuth 클라이언트 ID (쉼표로)
+				"GOOGLE_CLIENT_IDS": "175467045170-mdsc50oq9n4hcr5ggk2456j52sinrtpv.apps.googleusercontent.com"
+			},
+			"d1_databases": [
+				{
+					"binding": "DB",
+					"database_name": "mad-overlord-prod",
+					// npx wrangler d1 create mad-overlord-prod 가 알려주는 값으로
+					"database_id": "00000000-0000-0000-0000-000000000000",
+					"migrations_dir": "migrations"
+				}
+			]
+			// 자체 도메인이 생기면: "routes": [{ "pattern": "api.<도메인>", "custom_domain": true }]
+		}
+	}
+}

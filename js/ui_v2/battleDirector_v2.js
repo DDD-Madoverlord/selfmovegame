@@ -53,6 +53,10 @@ function specialHtml(r) {
 const starLabels = stage => ['중간 요새', '최종 기지', `${stage.starTime}초 안에`];
 // 전리품 (Q-006): 파츠 드랍(새로 얻음·등급 상승·중복 환급) + 스킬 코어
 const lootHtml = loot => {
+    // 연동 계정: 서버 정산이 늦거나 안 되면 (cloudBattle_v2.js, D-181) — 드랍 · 코어는 서버가 받는 대로 들어옴
+    if (loot && (loot.pending || loot.rejected)) {
+        return `<div class="v2-result__loot"><div class="v2-loot__chip">${icon('gem', 14)} ${loot.pending ? '보상 서버 반영 대기 — 연결되면 드랍 · 코어가 들어옵니다' : '서버가 이 판 보상을 받지 않았어요'}</div></div>`;
+    }
     if (!loot || (!loot.drop && !loot.cores)) return '';
     const d = loot.drop;
     let card = '';

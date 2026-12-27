@@ -198,7 +198,7 @@ def run(ctx):
     # 백업 실제 왕복과 손상된 선택 필드 거부. 체크섬도 새로 만들어 내부 검사를 검증한다.
     code = g.js("const {exportSave}=await import('/js/engine_v2/progress_v2.js');return exportSave();")
     g.js('gameState.darkMatter=7;progress.save();')
-    g.js(f"const {{importSave}}=await import('/js/engine_v2/progress_v2.js');importSave({json.dumps(code)});")
+    g.js(f"const {{importSave}}=await import('/js/engine_v2/progress_v2.js');setTimeout(() => importSave({json.dumps(code)}), 0);")   # 가져오면 바로 새로 고침 → 이 호출이 끝난 뒤에
     g.page.wait_for_load_state('load')
     g.enter_v2()
     ctx.check(g.js("return gameState.darkMatter!==7 && progress.tutorial.rewardClaimed && progress.tutorial.introSeen.length===3;"),

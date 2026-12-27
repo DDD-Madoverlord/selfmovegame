@@ -9,6 +9,8 @@ import { openAccount } from './account_v2.js';
 import { settings } from '../engine_v2/settings_v2.js';
 import { sound } from '../engine_v2/audio/sound_v2.js';
 import { progress, exportSave, importSave } from '../engine_v2/progress_v2.js';
+import { hasSession, serverEnabled } from '../engine_v2/api_v2.js';
+import { openBugReport } from './helpDesk_v2.js';
 import { VERSION, BUILD, legalUrl, openLegal } from '../version_v2.js';
 import { isApp, checkForUpdate } from './appUpdate_v2.js';
 import { openProbInfo } from './probInfo_v2.js';
@@ -110,10 +112,18 @@ export function openSettings() {
                     ${isApp() ? '<button class="v2-btn v2-btn--ghost v2-settings__reset" data-act="update">업데이트 확인</button>' : ''}
                 </div>
                 <div class="v2-settings__row" data-row="errors">
-                    <span>오류 기록 <b data-out="errors"></b><small>게임이 멈추거나 이상할 때 복사해서 알려 주세요 (이 기기에만 저장 · 개인정보 없음)</small></span>
+                    <span>오류 기록 <b data-out="errors"></b><small>게임이 멈추거나 이상할 때 복사해서 알려 주세요 (${serverEnabled() ? '개인정보 없음' : '이 기기에만 저장 · 개인정보 없음'})</small></span>
                     <button class="v2-btn v2-btn--ghost v2-settings__reset" data-act="errors-copy">복사</button>
                     <button class="v2-btn v2-btn--ghost v2-settings__reset" data-act="errors-clear">지우기</button>
                 </div>
+                ${serverEnabled() ? `<div class="v2-settings__row" data-row="bug">
+                    <span>버그 제보<small>문제를 적어 개발팀에 바로 보냅니다</small></span>
+                    <button class="v2-btn v2-btn--ghost v2-settings__reset" data-act="bug-report">제보하기</button>
+                </div>
+                <div class="v2-settings__row" data-row="send-stats">
+                    <span>사용 기록 보내기<small>플레이 시간과 오류를 개발팀에 보내 게임을 고치는 데 씁니다 (이름 · 이메일 · 진행 내용은 보내지 않음)</small></span>
+                    <button class="v2-switch" data-toggle="sendStats" role="switch" aria-label="사용 기록 보내기"><i></i></button>
+                </div>` : ''}
                 <div class="v2-settings__row">
                     <span>확률 정보<small>파츠 옵션·등급 · 판 클리어 드랍 확률</small></span>
                     <button class="v2-btn v2-btn--ghost v2-settings__reset" data-act="prob">보기</button>
@@ -216,7 +226,7 @@ export function openSettings() {
         setTimeout(() => el.remove(), 180);
     };
     const onKey = e => {
-        if (document.querySelector('.v2-prob-info')) return;   // 위에 뜬 확률 창이 먼저 닫힘 (그 창이 Escape를 받음)
+        if (document.querySelector('.v2-prob-info, .v2-bugreport')) return;   // 위에 뜬 확률 · 제보 창이 먼저 닫힘 (그 창이 Escape를 받음)
         if (e.key === 'Escape') {
             e.stopPropagation();
             e.preventDefault();
@@ -226,6 +236,7 @@ export function openSettings() {
     document.addEventListener('keydown', onKey, true);
     el.querySelector('[data-act="close"]').addEventListener('click', close);
     el.querySelector('[data-act="prob"]').addEventListener('click', openProbInfo);
+    el.querySelector('[data-act="bug-report"]')?.addEventListener('click', openBugReport);
     // 오류 기록 (12-16, errorLog_v2.js)
     const errorsOut = el.querySelector('[data-out="errors"]');
     const paintErrors = note => { errorsOut.textContent = note || (readErrorLog().length ? `${readErrorLog().length}건` : '없음'); };
@@ -272,6 +283,7 @@ export function openSettings() {
         } catch (e) { out.textContent = `백업 실패: ${e.message}`; }
     });
     el.querySelector('[data-act="import-save"]').addEventListener('click', () => {
+        if (hasSession()) { el.querySelector('[data-out="import"]').textContent = '계정 연동 중에는 불러올 수 없어요. 로그아웃한 뒤 불러와 주세요.'; return; }   // 기록은 서버가 진짜 — 덮어써도 되돌아감 (D-184)
         if (!confirm('지금 진행을 덮어씁니다. 백업을 불러올까요?')) return;
         const result = importSave(el.querySelector('[data-code="import"]').value);
         if (!result.success) el.querySelector('[data-out="import"]').textContent = result.reason;
@@ -279,6 +291,12 @@ export function openSettings() {
     // 진행 초기화: 두 번 눌러야 실행 (실수 방지)
     const wipe = el.querySelector('[data-act="wipe"]');
     wipe.addEventListener('click', () => {
+        if (hasSession()) {   // 기록은 서버에 있어 기기만 지우면 되돌아옴 (D-184)
+            wipe.textContent = '연동 중에는 초기화할 수 없어요';
+            sound.play('ui_error');
+            setTimeout(() => { wipe.textContent = '초기화'; }, 3000);
+            return;
+        }
         if (!wipe.classList.contains('is-armed')) {
             wipe.classList.add('is-armed');
             wipe.textContent = '한 번 더 누르면 초기화';

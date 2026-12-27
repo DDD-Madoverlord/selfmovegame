@@ -16,6 +16,7 @@ import { devToolsAllowed, reviewBuild } from './devGate_v2.js';
 import { allStagesUnlocked } from './stages_v2.js';
 import { track } from './analytics_v2.js';
 import { gameNow } from './clock_v2.js';
+import { cloudHooks } from './cloudHooks_v2.js';
 
 export const StaminaMethods = {
     /** 불러오기: 손상된 필드만 버림 · 맡긴 판이 남아 있으면(전투 중 꺼짐) 진 것으로 정리 · 켜질 조건이면 켬 */
@@ -130,14 +131,26 @@ export const StaminaMethods = {
             this._staminaAdBusy = false;
         }
     },
-    /** DM으로 +40 — { success, price, added } */
+    /** DM으로 +40 — { success, price, added }. 연동 계정이면 Promise (DM은 서버가 차감, D-183) */
     buyStamina(now = gameNow()) {
         if (!this.stamina.on) return { success: false, reason: '아직 피로도가 없습니다' };
         const price = this.staminaBuyPrice(now);
         if (price === null) return { success: false, reason: '오늘 DM 충전을 다 썼어요 (한국 시간 0시에 다시 채워짐)' };
         if (gameState.darkMatter < price) return { success: false, reason: 'DM이 모자랍니다', price };
-        gameState.darkMatter -= price;
+        if (cloudHooks.on?.()) {
+            if (this._staminaBuyBusy) return { success: false, reason: '충전하는 중입니다' };
+            this._staminaBuyBusy = true;
+            return cloudHooks.staminaBuy(price).then(r => {
+                if (r.buy) { buyLeft(this.stamina, gameNow()); this.stamina.buy = { ...r.buy }; }   // 오늘 횟수는 서버 값
+                if (!r.success) { this.save(); return r; }
+                return this.finishStaminaBuy(r.price, now);
+            }).finally(() => { this._staminaBuyBusy = false; });
+        }
         markBuy(this.stamina, now);
+        return this.finishStaminaBuy(price, now);
+    },
+    finishStaminaBuy(price, now) {
+        gameState.darkMatter -= price;
         const added = addOver(this.stamina, STAMINA.buy.amount, now, this.staminaMax(now));
         this.save();
         gameState.notify();

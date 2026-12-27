@@ -1,0 +1,12 @@
+# Supabase CLI 설정 (D-188) — 비밀 값 없음
+project_id = "mad-overlord"
+
+[functions.api]
+# 게스트 요청이 있고 로그인 확인은 서버 코드가 직접 함
+verify_jwt = false
+entrypoint = "./functions/api/index.js"
+
+[functions.admin]
+# Cloudflare 대시보드 웹서버가 전달한 요청만 받음 (ADMIN_PROXY_SECRET을 서버 코드가 확인)
+verify_jwt = false
+entrypoint = "./functions/admin/index.js"

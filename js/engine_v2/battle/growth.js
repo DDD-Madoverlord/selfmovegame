@@ -16,6 +16,7 @@ import { setCounts } from '../sets_v2.js';
 import { SET_VFX } from '../vfx/vfxDefs.js';
 import { FOOT_B } from './tuning.js';
 import { PET_DM_CAP, PET_CDR_CAP } from '../pets_v2.js';
+import { cloudBattleOn } from '../cloudBattle_v2.js';
 
 export const MODULE_SLOT_IDS = ['mod1', 'mod2'];
 
@@ -133,7 +134,7 @@ export const GrowthBattleMethods = {
             this.playerHp = this.maxPlayerHp;
         }
         this.ccImmuneT = 0;
-        this.loot = { cores: 0 };
+        this.loot = { cores: 0, coreKills: { elite: 0, boss: 0 } };   // coreKills: 서버 정산이 코어를 다시 계산할 처치 수 (D-181)
         // 전장 변이: 나이트메어 하나(stage.mutator) · 오버로드의 탑 여러 개(stage.mutators, D-126) — 하나로 묶음
         this.mutator = combineMutators(this.stage.mutators && this.stage.mutators.length ? this.stage.mutators : this.stage.mutator ? [this.stage.mutator] : []);
         this.skillLevels = {};
@@ -226,6 +227,7 @@ export const GrowthBattleMethods = {
     /** 적이 쓰러질 때: 스킬 코어(엘리트·보스), 핏빛 달 변이 폭발 */
     onGrowthKill(enemy) {
         const n = enemy.boss ? CORES.boss : enemy.elite ? CORES.elite : 0;
+        if (n) this.loot.coreKills[enemy.boss ? 'boss' : 'elite']++;
         if (n) {
             const v = n * difficultyOf(difficultyOfStage(this.stage)).reward;
             this.loot.cores += Math.floor(v) + (Math.random() < v % 1 ? 1 : 0);
@@ -240,6 +242,8 @@ export const GrowthBattleMethods = {
 
     /** 전투 끝: 코어 지급 + (승리면) 파츠 드랍 → 결과 화면용 전리품 */
     finishGrowth(victory, firstClear) {
+        // 연동 계정의 보통 판: 코어 · 드랍은 서버가 굴림 (cloudBattle_v2.js — finishBattle이 결과 화면 전에 받아 옴, D-181)
+        if (!this.stage.special && cloudBattleOn()) return { cores: 0, drop: null, shards: progress.shards, stones: progress.stones || 0, server: true };
         const cores = this.loot.cores ? progress.addCores(this.loot.cores) : 0;
         const drop = victory ? progress.rollBattleDrop({
             character: this.growthCharacter, zone: this.stage.zone, difficulty: difficultyOfStage(this.stage),

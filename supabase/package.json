@@ -1,0 +1,19 @@
+{
+  "name": "mad-overlord-supabase",
+  "private": true,
+  "type": "module",
+  "description": "매드 오버로드 Supabase 서버 (D-188)",
+  "dependencies": {
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "deno": "^2.9.10",
+    "esbuild": "^0.28.2"
+  },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node tests/worker/test_step1.mjs && node tests/worker/test_step2.mjs && node tests/worker/test_step3.mjs && node tests/worker/test_step4.mjs && node tests/worker/test_step5.mjs && node tests/worker/test_step6.mjs && node tests/worker/test_step7.mjs && node tests/worker/test_step8.mjs && node tests/worker/test_step9.mjs && node tests/worker/test_audit.mjs && node tests/worker/test_pg.mjs && node tests/worker/test_archive.mjs && node tests/worker/test_backup.mjs",
+    "gamedata": "node ../tools/data/export_game_data.mjs",
+    "deploy": "node tools/deploy.mjs"
+  }
+}

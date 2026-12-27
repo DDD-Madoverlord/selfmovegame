@@ -9,6 +9,7 @@
 
 import { gameState } from '../engine/state.js';
 import { progress } from '../engine_v2/progress_v2.js';
+import { cloudRewardsOn, cloudDispatchStart, cloudDispatchCollect } from '../engine_v2/cloudRewards_v2.js';
 import { MODULES, MODULE_MAX_LEVEL, RESEARCH, gradeOf, OPTIONS, SKINS, SKIN_STARS, MUTATORS } from '../engine_v2/growth_v2.js';
 import { ROSTER } from '../engine_v2/roster_v2.js';
 import { isCharacterReleased, isFeatureOn } from '../engine_v2/contentSchedule_v2.js';
@@ -120,6 +121,8 @@ function act(name, d) {
     if (name === 'equipModule') { progress.equipModule(Number(d.slot), d.id || null); sound.play('ui_tab'); return render(); }
     if (name === 'upModule') r = progress.upgradeModule(d.id);
     if (name === 'buyResearch') r = progress.buyResearch(d.id);
+    // 연동 계정: 파견 보내기 · 받기는 서버 (cloudRewards_v2.js, D-182) — 응답을 받은 뒤 같은 화면 처리
+    if ((name === 'dispatch' || name === 'collect') && cloudRewardsOn()) { cloudDispatchAct(name, d); return; }
     if (name === 'dispatch') r = progress.startDispatch(d.char, Number(d.zone));
     if (name === 'collect') {
         r = progress.collectDispatch(Number(d.index));
@@ -130,6 +133,21 @@ function act(name, d) {
     }
     render();
     if (r) toast(r.success ? (name === 'dispatch' ? (r.supportCleared ? '파견 출발! 협력 출격에서 빠졌습니다' : '파견 출발!') : '완료!') : r.reason, r.success);
+}
+
+let dispatchBusy = false;
+async function cloudDispatchAct(name, d) {
+    if (dispatchBusy) return;
+    dispatchBusy = true;
+    try {
+        const r = name === 'dispatch' ? await cloudDispatchStart(d.char, Number(d.zone)) : await cloudDispatchCollect(Number(d.index));
+        if (!panel) return;
+        if (name === 'collect' && r.success) { showReturn(r); return render(); }
+        render();
+        toast(r.success ? (r.supportCleared ? '파견 출발! 협력 출격에서 빠졌습니다' : '파견 출발!') : r.reason, r.success);
+    } finally {
+        dispatchBusy = false;
+    }
 }
 
 function render(preserveScroll = true) {
