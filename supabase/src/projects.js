@@ -1,5 +1,6 @@
 /* 프로젝트마다 정해진 설정 (비밀 값 아님). 여기 없는 프로젝트는 운영으로 봄 → 시험 기능이 실수로 켜질 수 없음 */
-const GAME_DEV = 'http://localhost:8099,http://127.0.0.1:8099,https://localhost,http://localhost,http://127.0.0.1';
+// 끝의 pages.dev = 팀 테스트용 웹판 (Cloudflare Pages, 12-27). 빼면 그 주소에서 구글 연동 · 서버 기록이 안 됨
+const GAME_DEV = 'http://localhost:8099,http://127.0.0.1:8099,https://localhost,http://localhost,http://127.0.0.1,https://madoverlord-dev.pages.dev';
 const PROJECTS = {
     zbprmbooxbymihwdhijn: { ENVIRONMENT: 'dev', DEV_MOCK_IAP: '1', ALLOWED_ORIGINS: GAME_DEV }   // 'Mad Overlord' = 개발용 (D-189)
 };
