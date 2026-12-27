@@ -91,8 +91,13 @@ export async function expire(env, today) {
     let good = 0;
     for (const b of results) {
         if (keep(b.day) || (b.status === 'done' && good < KEEP_MIN)) { if (b.status === 'done') good++; continue; }
-        const files = (await db.prepare('SELECT path FROM backup_files WHERE day = ?').bind(b.day).all()).results;
-        for (const f of files) await env.STORAGE.del(f.path);   // 파일을 먼저, 목록은 나중에 (중간에 멈추면 다음 날 이어서)
+        // 저장소에 실제로 있는 파일을 지움 — 올리다 실패해서 목록(backup_files)에 없는 파일도 남지 않게 (유저 정보가 있으므로)
+        for (let i = 0; ; i++) {
+            const left = await env.STORAGE.list(`backup/${b.day}`);
+            if (!left.length) break;
+            if (i === 5) throw new Error(`기간이 지난 백업 파일이 지워지지 않음: ${b.day}`);
+            for (const path of left) await env.STORAGE.del(path);
+        }
         await db.batch([db.prepare('DELETE FROM backup_files WHERE day = ?').bind(b.day), db.prepare('DELETE FROM backups WHERE day = ?').bind(b.day)]);
         out.push(b.day);
     }

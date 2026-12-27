@@ -5,7 +5,7 @@ var __export = (target, all) => {
     __defProp(target, name, { get: all[name], enumerable: true });
 };
 
-// supabase/src/lib/router.js
+// src/lib/router.js
 var Router = class {
   constructor() {
     this.routes = [];
@@ -36,7 +36,7 @@ var Router = class {
   }
 };
 
-// supabase/src/lib/http.js
+// src/lib/http.js
 var ApiError = class extends Error {
   /** @param {number} status HTTP 상태 · @param {string} code 오류 코드(설계_API 1-2) · @param {object} [extra] 응답 error에 더할 값 */
   constructor(status, code, message = code, extra = void 0) {
@@ -91,19 +91,19 @@ async function readJson(request, maxBytes = 256 * 1024) {
   }
 }
 
-// js/engine_v2/clock_v2.js
+// ../js/engine_v2/clock_v2.js
 var offsetMs = 0;
 function gameNow() {
   return Date.now() + offsetMs;
 }
 
-// js/engine_v2/kstTime_v2.js
+// ../js/engine_v2/kstTime_v2.js
 var DAY_MS = 24 * 60 * 60 * 1e3;
 function kstDayKey(now = gameNow()) {
   return new Date(now + 9 * 60 * 60 * 1e3).toISOString().slice(0, 10);
 }
 
-// supabase/src/admin/auth.js
+// src/admin/auth.js
 var RANK = { viewer: 1, operator: 2, owner: 3 };
 function adminFrom(request) {
   try {
@@ -120,7 +120,7 @@ var logStmt = (ctx, action, type, id, before, after, memo = null) => ctx.env.DB.
   "INSERT INTO admin_actions (actor, action, target_type, target_id, before_json, after_json, memo, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
 ).ifChanged().bind(ctx.admin.email, action, type, String(id), JSON.stringify(before ?? null), JSON.stringify(after ?? null), memo ? String(memo).slice(0, 500) : null, ctx.now);
 
-// supabase/src/admin/stats.js
+// src/admin/stats.js
 var stats_exports = {};
 __export(stats_exports, {
   mainKpis: () => mainKpis,
@@ -128,7 +128,7 @@ __export(stats_exports, {
   retentionSummary: () => retentionSummary
 });
 
-// supabase/src/admin/backups.js
+// src/admin/backups.js
 var backups_exports = {};
 __export(backups_exports, {
   LIMIT: () => LIMIT,
@@ -136,7 +136,7 @@ __export(backups_exports, {
   storageIssues: () => storageIssues
 });
 
-// supabase/src/archive.js
+// src/archive.js
 var HOUR = 36e5;
 var MB = 1048576;
 var ROW_BYTES = { battle: 850, ledger: 650 };
@@ -225,7 +225,7 @@ async function limitsOf(db) {
   }
 }
 
-// supabase/src/backup.js
+// src/backup.js
 var START_HOUR = 3;
 var POLICY = { daily: 7, weekly: 4, startHour: START_HOUR };
 var SECRET = ["encrypted_password", "confirmation_token", "recovery_token", "email_change_token_new", "email_change_token_current", "phone_change_token", "reauthentication_token", "confirmed_at"];
@@ -251,7 +251,7 @@ var COMMON_SQL = [
   ...["purchases", "refund_requests", "consent_logs", "bug_reports"].map((t) => row(t, t, "x.user_id IS NULL"))
 ].join("\n    UNION ALL ");
 
-// supabase/src/admin/query.js
+// src/admin/query.js
 var DAY = 864e5;
 var PAID = `('verified', 'fulfilled', 'refunded')`;
 var dayStart = (day) => Date.parse(`${day}T00:00:00+09:00`);
@@ -319,7 +319,7 @@ var parse = (s, d) => {
   }
 };
 
-// supabase/src/admin/backups.js
+// src/admin/backups.js
 var HOUR2 = 36e5;
 var LATE_HOURS = 30;
 var LIMIT = { dbMb: 500, dbWarnMb: 400, fileMb: 1e3, fileWarnMb: 800 };
@@ -352,7 +352,7 @@ function register(router2) {
   }, { auth: "owner" });
 }
 
-// supabase/src/admin/profile.js
+// src/admin/profile.js
 var profile_exports = {};
 __export(profile_exports, {
   CURRENCIES: () => CURRENCIES,
@@ -411,7 +411,7 @@ function register2(router2) {
   router2.add("GET", "/admin/v1/profile", async () => PROFILE);
 }
 
-// supabase/src/admin/settings.js
+// src/admin/settings.js
 var settings_exports = {};
 __export(settings_exports, {
   load: () => load,
@@ -442,7 +442,7 @@ function register3(router2) {
   });
 }
 
-// supabase/src/admin/stats.js
+// src/admin/stats.js
 var sum = (rows, days, key = "value") => {
   const m = Object.fromEntries(rows.map((r) => [r.day, r[key] || 0]));
   return days.reduce((n3, d) => n3 + (m[d] || 0), 0);
@@ -620,7 +620,7 @@ function register4(router2) {
   });
 }
 
-// supabase/src/admin/people.js
+// src/admin/people.js
 var people_exports = {};
 __export(people_exports, {
   register: () => register5
@@ -788,16 +788,16 @@ function register5(router2) {
   }, { auth: "operator" });
 }
 
-// supabase/src/admin/money.js
+// src/admin/money.js
 var money_exports = {};
 __export(money_exports, {
   register: () => register6
 });
 
-// js/engine_v2/shopCatalog_v2.js
+// ../js/engine_v2/shopCatalog_v2.js
 var PASS_HOURS = 168;
 
-// supabase/src/admin/money.js
+// src/admin/money.js
 var PAY_STATUS = ["pending", "verified", "fulfilled", "failed", "refunded", "canceled"];
 var REF_STATUS = ["received", "reviewing", "store_processing", "refunded", "rejected"];
 var USAGE = ["none_granted", "checking", "unused_pending_reclaim", "reclaimed", "partially_used"];
@@ -910,7 +910,7 @@ function register6(router2) {
   }, { auth: "owner" });
 }
 
-// supabase/src/admin/issues.js
+// src/admin/issues.js
 var issues_exports = {};
 __export(issues_exports, {
   register: () => register7
@@ -1020,7 +1020,7 @@ function register7(router2) {
   patch("/admin/v1/bug-reports/:id", "BUG", "bug_reports", "bug", BUG, "admin_note", ", updated_at = ?");
 }
 
-// supabase/src/admin/archives.js
+// src/admin/archives.js
 var archives_exports = {};
 __export(archives_exports, {
   register: () => register8
@@ -1048,7 +1048,7 @@ function register8(router2) {
   }, { auth: "operator" });
 }
 
-// supabase/src/admin.js
+// src/admin.js
 var router = new Router();
 for (const m of [stats_exports, people_exports, money_exports, issues_exports, settings_exports, archives_exports, backups_exports, profile_exports]) m.register(router);
 var admin_default = {
@@ -1073,7 +1073,7 @@ var admin_default = {
   }
 };
 
-// supabase/src/lib/db.js
+// src/lib/db.js
 import pg from "npm:pg@8.16.3";
 var PARSE = { 20: Number, 1700: Number, 1082: String, 114: String, 3802: String };
 var types = { getTypeParser: (oid, format) => PARSE[oid] || pg.types.getTypeParser(oid, format) };
@@ -1160,36 +1160,38 @@ function openDb(connectionString, { max = 3, ssl } = {}) {
   return makeDb(pool);
 }
 
-// supabase/src/lib/storage.js
+// src/lib/storage.js
 var BUCKET = "archives";
 function makeStorage(url, key) {
-  const call = async (method, path, body) => {
-    const r = await fetch(`${url}/storage/v1/object/${BUCKET}/${path}`, {
+  const call = async (method, path, body, type = "application/gzip") => {
+    const r = await fetch(`${url}/storage/v1/object/${path}`, {
       method,
       body,
       signal: AbortSignal.timeout(25e3),
-      headers: { apikey: key, authorization: `Bearer ${key}`, ...body ? { "content-type": "application/gzip", "x-upsert": "true" } : {} }
+      headers: { apikey: key, authorization: `Bearer ${key}`, ...body ? { "content-type": type, "x-upsert": "true" } : {} }
     });
     if (!r.ok) throw new Error(`파일 저장소 ${method} ${r.status}: ${(await r.text()).slice(0, 200)}`);
     return r;
   };
   return {
     put: async (path, bytes) => {
-      await (await call("POST", path, bytes)).text();
+      await (await call("POST", `${BUCKET}/${path}`, bytes)).text();
     },
+    /** 폴더 하나에 있는 파일 주소 (1,000개까지) */
+    list: async (folder) => (await (await call("POST", `list/${BUCKET}`, JSON.stringify({ prefix: `${folder}/`, limit: 1e3 }), "application/json")).json()).filter((f) => f.id).map((f) => `${folder}/${f.name}`),
     del: async (path) => {
       try {
-        await (await call("DELETE", path)).text();
+        await (await call("DELETE", `${BUCKET}/${path}`)).text();
       } catch (e) {
         if (!/ (?:404|400): .*not.?found/i.test(e.message)) throw e;
       }
     },
     // 이미 없으면 지운 것으로 침
-    get: async (path) => new Uint8Array(await (await call("GET", path)).arrayBuffer())
+    get: async (path) => new Uint8Array(await (await call("GET", `${BUCKET}/${path}`)).arrayBuffer())
   };
 }
 
-// supabase/src/projects.js
+// src/projects.js
 var GAME_DEV = "http://localhost:8099,http://127.0.0.1:8099,https://localhost,http://localhost,http://127.0.0.1";
 var PROJECTS = {
   zbprmbooxbymihwdhijn: { ENVIRONMENT: "dev", DEV_MOCK_IAP: "1", ALLOWED_ORIGINS: GAME_DEV }
@@ -1201,14 +1203,14 @@ function settingsOf(supabaseUrl) {
   return Object.hasOwn(PROJECTS, ref || "") ? PROJECTS[ref] : PROD;
 }
 
-// supabase/src/lib/crypto.js
+// src/lib/crypto.js
 var enc = new TextEncoder();
 async function sha256Hex(text) {
   const d = await crypto.subtle.digest("SHA-256", enc.encode(text));
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-// supabase/src/entry_admin.js
+// src/entry_admin.js
 var get = (k) => Deno.env.get(k) || "";
 var port = Number(get("LOCAL_PORT"));
 var DB = openDb(port ? get("DB_URL") : get("SUPABASE_DB_URL"), { max: 2 });

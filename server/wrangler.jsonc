@@ -18,8 +18,8 @@
 	// ---- 개발 (기본) ----
 	"vars": {
 		"ENVIRONMENT": "dev",
-		// 개발 서버에서만 가짜 구글 토큰 허용 (운영에서 1이면 서버가 시작하지 않음)
-		"DEV_FAKE_GOOGLE": "1",
+		// 가짜 구글 토큰: 검사할 때만 이 컴퓨터에서 켬 (tests/worker/harness.mjs)
+		"DEV_FAKE_GOOGLE": "0",
 		// 개발 서버에서만 시험 결제 (실제 청구 없음, is_test=1 — 운영에서 1이면 서버가 시작하지 않음)
 		"DEV_MOCK_IAP": "1",
 		// 게임 주소 (로컬 serve.py 8099 · Capacitor 앱 https://localhost) — 팀 시험 웹 주소가 생기면 추가
