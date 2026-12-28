@@ -3974,6 +3974,13 @@ var GrowthMethods = {
   isCharacterUnlocked(id) {
     return isCharacterReleased(id) && (id === DEFAULT_CHARACTER || this.unlockedChars.includes(id) || !(id in CHARACTER_ZONE) || this.characterReached(id));
   },
+  /** 계정 화면 · 기록 고르기 카드의 요약. 두 카드를 견주어 고르므로 기기(account_v2.js)와 서버(supabase/src/lib/state.js)가 이 셈을 같이 씀.
+   *  zone = 지금 도전할 구역(노말에서 아직 안 깬 가장 앞 판) · characters = 쓸 수 있는 캐릭터 수(기본 캐릭터 포함) */
+  recordSummary() {
+    const open = STAGES.filter((s) => isZoneReleased(s.zone));
+    const front = open.find((s) => !this.stage(s.id, "normal").cleared) || open[open.length - 1] || STAGES[0];
+    return { zone: front.zone, characters: ROSTER.filter((c) => this.isCharacterUnlocked(c.id)).length, stars: this.totalStars() };
+  },
   /** 구역에 도착했는데 아직 기록에 없는 캐릭터를 합류시키고 그 목록을 돌려줌 (판 기록 뒤·불러올 때) */
   syncCharacterUnlocks() {
     const joined = Object.keys(CHARACTER_ZONE).filter((id) => !this.unlockedChars.includes(id) && isCharacterReleased(id) && this.characterReached(id));
@@ -4619,11 +4626,8 @@ function progressOfSave(save2) {
   return progressSummary(stagesByDifficulty(save2));
 }
 function serverSummary(stateRow) {
-  const byDiff = JSON.parse(stateRow.stages || "{}");
-  const normal2 = byDiff.normal || {};
-  const zone = Object.entries(normal2).filter(([, r]) => r && r.cleared).reduce((z, [id]) => Math.max(z, parseInt(id, 10) || 0), 0);
-  const growth = JSON.parse(stateRow.growth || "{}");
-  return { zone, characters: (growth.unlockedChars || []).length, dm: stateRow.dark_matter, stars: stateRow.star_count, lastPlayed: stateRow.updated_at };
+  const { zone, characters } = new RulesState(fromServerState(stateRow)).recordSummary();
+  return { zone, characters, dm: stateRow.dark_matter, stars: stateRow.star_count, lastPlayed: stateRow.updated_at };
 }
 
 // ../js/engine_v2/shopCatalog_v2.js

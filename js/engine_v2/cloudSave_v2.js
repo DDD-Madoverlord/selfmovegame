@@ -3,7 +3,7 @@
    받기: 연동 · 기록 고르기 응답의 저장(v3 모양)을 기기 저장에 넣고 다시 시작, 접속 때 GET /v1/bootstrap.
    올리기: PUT /v1/save — 장착 · 성장 · 펫 · 튜토리얼 · 화면 상태 · 선택만. 기준(base) = 마지막으로 받은 서버 기록.
      기기에서 같은 검사(rules/saveCheck_v2.js)를 먼저 돌려 spends를 만듦.
-     언제: 접속 때 · 연구소를 나갈 때 · 앱이 내려갈 때 · 그 밖에는 2분마다 (바뀐 게 있을 때만). 기기 저장(2초)은 그대로.
+     언제: 접속 때 · 연구소를 나갈 때 · 앱이 내려갈 때 · 연결이 돌아왔을 때 · 그 밖에는 2분마다 (바뀐 게 있을 때만). 기기 저장(2초)은 그대로.
    맞추기(7단계, D-183): 재화를 얻고 쓰는 곳이 모두 서버를 거치므로 서버 기록이 진짜다.
      - 잔고: 올릴 변화도 보낼 판도 없는데 기기 잔고가 서버와 다르면 서버 값으로 (조용히)
      - 되돌리기: 서버가 저장을 거부함(SAVE_REJECTED 등) · 판 보고를 거부함 · 다른 기기에서 진행함 → 서버 기록을 받아 다시 시작 + 안내.
@@ -19,7 +19,7 @@ import { gameState } from '../engine/state.js';
 import { api, hasSession, serverEnabled, uuidv7 } from './api_v2.js';
 import { isMockCommerce } from './commerceDev_v2.js';
 import { bundlesOf, mergeBundles, checkSave, RULES_VERSION } from './rules/saveCheck_v2.js';
-import { flushPendingBattles, cloudBattleBusy, cloudBattleRunning, pendingBattles } from './cloudBattle_v2.js';
+import { flushPendingBattles, cloudBattleBusy, cloudBattleRunning, pendingBattles, resetRetry } from './cloudBattle_v2.js';
 import { partPrice } from './rules/partRules_v2.js';
 import { stagesByDifficulty } from './rules/saveShape_v2.js';
 
@@ -329,6 +329,12 @@ export function startUploads() {
     started = true;
     setInterval(() => { uploadNow('timer'); }, UPLOAD_EVERY_MS);
     try {
-        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') uploadNow('hidden'); });
+        // 연결이 돌아옴 · 못 보낸 판이 있는 채로 앱에 돌아옴 → 2분을 기다리지 않고 바로
+        const again = reason => { resetRetry(); uploadNow(reason); };
+        globalThis.addEventListener('online', () => again('online'));
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') uploadNow('hidden');
+            else if (pendingBattles()) again('visible');
+        });
     } catch (e) { /* 검사 환경 */ }
 }

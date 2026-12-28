@@ -10,6 +10,7 @@
    - timeOver()       : 제한 시간 초과 (기체 정지, TIME OVER) → 결과 화면
    - playerDown()     : 캐릭터가 쓰러짐 — 목숨을 다 쓰고 또 쓰러지면 (11-05 피드백 21번, battle_v2.js loseLives)
    - showResult()     : 승리/패배 결과 화면 (별 도장, 전투 기록, 보상 카운트업, 다음 행동 버튼, 패배면 원인·할 일 — runReport.js)
+   - updateResult()   : 떠 있는 결과 화면을 늦게 온 서버 값으로 바꿈 ('서버 반영 대기' → 받은 보상)
    - setLowHp(on)     : 체력 30% 미만 화면 가장자리 붉은 경고
    효과음: sfx(이름) → 사운드 매니저(audio/sound_v2.js). 저체력 심장 박동은 반복 재생.
    화면 흔들림은 설정(settings_v2.js의 shake)을 따른다.
@@ -511,6 +512,24 @@ export class BattleDirector {
      * 결과 화면. r: { victory, stage, starFlags(이번 판), bestStars(누적), newStars, bonus, next, distance, kills, time, dm }
      * onAction(name): 'retry' | 'next' | 'lab' | 'menu'
      */
+    /** 떠 있는 결과 화면을 늦게 온 서버 값으로 (보상 칸 · 별 보너스 · 획득 DM, 스페셜맵은 보상 줄) — battle_v2.js followLate */
+    updateResult(r) {
+        const view = this.resultView;
+        if (!view || !this.alive(view.token) || !view.el.isConnected) return;
+        const put = (sel, html) => { const n = view.el.querySelector(sel); if (n) n.outerHTML = html; };
+        put('.v2-result__loot', lootHtml(r.loot));
+        if (r.special) put('.v2-result__special', specialHtml(r));
+        const bonus = view.el.querySelector('[data-bonus]');
+        if (bonus) bonus.textContent = `+${(r.bonus || 0).toLocaleString()}`;
+        if (r.dm !== view.dm) {
+            view.dm = r.dm;
+            const num = view.el.querySelector('[data-count]');
+            num.dataset.count = r.dm;
+            num.textContent = `+${r.dm.toLocaleString()}`;
+            num.classList.add('is-done');
+        }
+    }
+
     showResult(r, onAction) {
         if (!this.attach()) return;
         document.querySelectorAll('#screen-battle-v2 .v2-coach').forEach(n => n.remove());   // 결과 화면을 가리지 않게
@@ -548,7 +567,7 @@ export class BattleDirector {
                     <div><dt>처치</dt><dd>${r.kills}</dd></div>
                     <div><dt>전투 시간 / 제한</dt><dd>${mm}:${ss} / ${clock(stage.timeLimit)}</dd></div>
                     ${r.overloads ? `<div><dt>과부하 (긴급 수리)</dt><dd>${r.overloads}회</dd></div>` : ''}
-                    ${r.bonus ? `<div><dt>새 별 보너스 (${r.newStars}개)</dt><dd>+${r.bonus.toLocaleString()}</dd></div>` : ''}
+                    ${r.bonus ? `<div><dt>새 별 보너스 (${r.newStars}개)</dt><dd data-bonus>+${r.bonus.toLocaleString()}</dd></div>` : ''}
                     <div class="is-reward"><dt>${icon('gem', 16)} 획득 DM</dt><dd><strong data-count="${r.dm}">+0</strong></dd></div>
                 </dl>
                 ${lootHtml(r.loot)}
@@ -576,12 +595,13 @@ export class BattleDirector {
         // 별 도장 효과음 + 보상 카운트업
         for (let i = 0; i < earned; i++) setTimeout(() => this.alive(token) && this.sfx('result_star'), (350 + i * 300) + 250);
         const num = el.querySelector('[data-count]');
+        const view = this.resultView = { el, token, dm: r.dm };   // dm이 바뀌면(updateResult) 세던 것을 멈추고 새 값으로
         const total = r.dm;
         const start = performance.now() + 900;
         const dur = Math.min(1600, 500 + total * 0.4);
         let lastV = 0;
         const step = now => {
-            if (!this.alive(token) || !num.isConnected) return;
+            if (!this.alive(token) || !num.isConnected || view.dm !== total) return;
             const u = Math.max(0, Math.min(1, (now - start) / dur));
             const v = Math.round(total * (1 - Math.pow(1 - u, 3)));
             num.textContent = `+${v.toLocaleString()}`;

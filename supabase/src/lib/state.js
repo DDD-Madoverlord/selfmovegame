@@ -1,5 +1,6 @@
 /* user_state 한 행 읽기 · 쓰기 + 응답용 모양 (설계_테이블_D1 2장, D-166) */
 import { STATE_JSON_COLUMNS, fromServerState, stagesByDifficulty, progressSummary } from '../../../js/engine_v2/rules/saveShape_v2.js';
+import { RulesState } from '../../../js/engine_v2/rules/rulesState_v2.js';
 
 const NUM_COLUMNS = ['save_version', 'save_id', 'client_saved_at', 'dark_matter', 'shards', 'cores', 'stones', 'spent_stars', 'star_count',
     'character_id', 'difficulty', 'selected_stage'];
@@ -43,11 +44,8 @@ export function progressOfSave(save) {
     return progressSummary(stagesByDifficulty(save));
 }
 
-/** 기록 고르기 화면용 서버 기록 요약 (auth_v2: { zone, characters, dm, stars, lastPlayed }) */
+/** 기록 고르기 화면용 서버 기록 요약 (auth_v2: { zone, characters, dm, stars, lastPlayed }) — 구역 · 캐릭터 수는 게임의 '이 기기' 카드와 같은 셈 */
 export function serverSummary(stateRow) {
-    const byDiff = JSON.parse(stateRow.stages || '{}');
-    const normal = byDiff.normal || {};
-    const zone = Object.entries(normal).filter(([, r]) => r && r.cleared).reduce((z, [id]) => Math.max(z, parseInt(id, 10) || 0), 0);
-    const growth = JSON.parse(stateRow.growth || '{}');
-    return { zone, characters: (growth.unlockedChars || []).length, dm: stateRow.dark_matter, stars: stateRow.star_count, lastPlayed: stateRow.updated_at };
+    const { zone, characters } = new RulesState(fromServerState(stateRow)).recordSummary();
+    return { zone, characters, dm: stateRow.dark_matter, stars: stateRow.star_count, lastPlayed: stateRow.updated_at };
 }

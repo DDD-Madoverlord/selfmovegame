@@ -529,7 +529,7 @@ export class BattleEngine {
         // 연동 계정: 서버 정산 뒤 결과 화면 (보상 · 횟수 · 최고 단계는 서버 값, D-182)
         if (cloudBattleOn()) {
             settleSpecialOnServer(this, local).catch(() => ({ ...local, loot: { pending: true } }))
-                .then(result => { if (this.runId === run && !this.isActive) this.showSpecialResult(result, mode); });
+                .then(result => { if (this.runId === run && !this.isActive) { this.showSpecialResult(result, mode); this.followLate(result, run); } });
             return;
         }
         cancelCloudBattle();
@@ -570,11 +570,16 @@ export class BattleEngine {
         // 연동 계정: 서버 정산(보상 · 드랍)을 받은 뒤 결과 화면 (최대 6초 — 넘으면 '서버 반영 대기', D-181)
         if (local.loot && local.loot.server) {
             settleOnServer(this, local).catch(() => ({ ...local, loot: { ...local.loot, pending: true } }))
-                .then(result => { if (this.runId === run && !this.isActive) this.showBattleResult(result); });
+                .then(result => { if (this.runId === run && !this.isActive) { this.showBattleResult(result); this.followLate(result, run); } });
             return;
         }
         cancelCloudBattle();
         this.showBattleResult(local);
+    }
+
+    /** '서버 반영 대기'로 띄운 결과 화면: 나중에 서버의 답이 오면 (화면이 아직 떠 있을 때) 받은 보상으로 바꿔 보여 줌 */
+    followLate(result, run) {
+        if (result.later) result.later.then(r => { if (this.runId === run && !this.isActive) this.director.updateResult(r); });
     }
 
     /** 결과 화면 + 단추 (finishBattle) */
