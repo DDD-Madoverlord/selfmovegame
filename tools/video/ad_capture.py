@@ -57,7 +57,7 @@ def new_page(pw, base):
     page = browser.new_page(viewport={'width': 2600, 'height': 1480})   # 게임이 화면에 맞춰 2배로 그림 (main_v2.js FRAME.max 2)
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)[:200]))
-    page.goto(f'{base}/index.html?t={time.time()}')
+    page.goto(f'{base}/index.html?mode=select&t={time.time()}')
     page.evaluate('() => localStorage.clear()')
     page.reload()
     page.click('#btn-select-v2')
