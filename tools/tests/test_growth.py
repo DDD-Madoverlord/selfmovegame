@@ -306,12 +306,16 @@ def run(ctx):
         const early = progress.collectDispatch(0, 2000);
         const end = progress.dispatch[0].end;
         const dm = gameState.darkMatter, sh = progress.shards, co = progress.cores;
-        const done = progress.collectDispatch(0, end + 1, () => 0.9);
+        const have = progress.owned.size, real = Math.random; let rolled = 0;
+        Math.random = () => { rolled++; return 0; };   // 난수가 가장 좋은 값이어도 파츠가 나오지 않아야 함 (D-201)
+        const done = progress.collectDispatch(0, end + 1); Math.random = real;
         return { self: self.success, lock: lock.success, ok: ok.success, dup: dup.success, early: early.success,
-            hours: (end - 1000) / 3600000, done, dmGain: gameState.darkMatter - dm, left: progress.dispatch.length };""")
+            hours: (end - 1000) / 3600000, done, dmGain: gameState.darkMatter - dm, shGain: progress.shards - sh, coGain: progress.cores - co, newParts: progress.owned.size - have, rolled, left: progress.dispatch.length };""")
     ctx.check(not st['self'] and not st['lock'] and st['ok'] and not st['dup'], '파견: 출전 중·잠긴·이미 보낸 캐릭터는 못 보냄', str(st))
     ctx.check(not st['early'] and abs(st['hours'] - 3) < 1e-9 and st['done']['success'] and st['dmGain'] == 3000 and st['left'] == 0,
               '파견: 3시간 전에는 못 받고, 끝나면 구역 2 보상 (DM 3,000 · 조각 · 코어)', str(st))
+    ctx.check(st['shGain'] == 6 and st['coGain'] == 5 and st['newParts'] == 0 and st['rolled'] == 0 and 'part' not in st['done'],
+              '파견: 조각 6 · 코어 5 확정, 파츠는 주지 않고 난수도 쓰지 않음 (D-201)', str(st))
 
     g.js("progress.startDispatch('kaiju', 1, Date.now()); window.madOverlordGameV2.switchScreen('select');")
     g.wait(1000)

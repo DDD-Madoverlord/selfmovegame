@@ -5,7 +5,7 @@
   - 구역 1~6 노말을 끝낸 뒤 하드 4구역 근처에서 반복 (판당 DM = 4구역 평균 승리 보상 × 하드 1.6 × 승률 0.7, 진 판은 처치 보상만)
   - 하루: 라이트 6판·파견 2회·방치 8h / 보통 15판·파견 4회·방치 8h / 헤비 30판·파견 6회·방치 12h
   - DM의 절반만 이 캐릭터 파츠에 씀 (나머지는 스킬·모듈·다른 캐릭터)
-  - 조각: 판 클리어 드랍 25% × 하드 등급표(레어 0.8×3 + 유니크 0.2×8 = 4) + 파견 (2+4)개/회
+  - 조각: 판 클리어 드랍 25% × 하드 등급표(레어 0.8×3 + 유니크 0.2×8 = 4) + 파견 (4+4)개/회
 """
 import json, math, sys
 WIN_DM_Z4 = 16108; HARD = 1.6; WIN = 0.7
@@ -21,7 +21,7 @@ UPCOST = {'common': 1.0, 'rare': 1.3, 'unique': 1.7}
 
 def income(p, shard_mul=1.0):
     dm = p['battles'] * DM_PER_BATTLE + p['dispatch'] * 1500 * 4 + p['offline'] * OFFLINE_RATE
-    shards = (p['battles'] * WIN * 0.25 * 4 + p['dispatch'] * 6) * shard_mul
+    shards = (p['battles'] * WIN * 0.25 * 4 + p['dispatch'] * 8) * shard_mul
     return dm * 0.5, shards
 
 PLANS = {

@@ -37,16 +37,13 @@ def run(ctx):
     g.page.click('#btn-menu-settings-v2')
     g.page.click('.v2-settings [data-act="prob"]')
     st = g.js("""
-        const { OPTIONS, DROP, RESEARCH } = await import('/js/engine_v2/growth_v2.js');
+        const { DROP, RESEARCH } = await import('/js/engine_v2/growth_v2.js');
         const { percent } = await import('/js/ui_v2/probInfo_v2.js');
         const body = document.querySelector('.v2-prob-info').textContent;
-        return [Object.entries(OPTIONS).every(([id, o]) => {
-            const row = document.querySelector(`[data-option="${id}"]`);
-            return row.textContent.includes(o.name) && row.textContent.includes(o.desc) && row.textContent.includes(percent(1 / Object.keys(OPTIONS).length));
-        }), body.includes(percent(DROP.chance)), body.includes(percent(DROP.affinityBonus)), body.includes(percent(RESEARCH.dropRate.per)),
+        return [!document.querySelector('.v2-prob-info [data-option]') && body.includes('파츠 옵션은 무작위가 아닙니다'), body.includes(percent(DROP.chance)), body.includes(percent(DROP.affinityBonus)), body.includes(percent(RESEARCH.dropRate.per)),
             Object.entries(DROP.grades).every(([diff, table]) => Object.values(table).every(n => document.querySelector(`.v2-prob-info [data-difficulty="${diff}"]`).textContent.includes(percent(n))))];
     """)
-    ctx.check(all(st), '확률 정보 창의 옵션·등급·드랍 수치가 실제 데이터와 일치', str(st))
+    ctx.check(all(st), '확률 정보 창: 옵션은 고정이라는 안내(D-200) · 등급·드랍 수치가 실제 데이터와 일치', str(st))
     g.key('Escape')
     g.wait(250)
     ctx.check(g.page.locator('.v2-prob-info').count() == 0 and g.page.locator('.v2-settings').count() == 1, '설정 위 확률 창: Escape는 맨 위 확률 창만 닫음')
