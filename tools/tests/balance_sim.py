@@ -5,7 +5,8 @@
   python tools/tests/balance_sim.py report                       # 모은 결과 → MD/밸런스_기록.md 표
   python tools/tests/balance_sim.py batch hero:1 mech_free:3 ...  # 여러 조합을 동시 2개씩(각 20분 제한) 돌리고 표까지
   --stages=1-1,4-B   스테이지만 골라서 / --diff=hard|hell|nightmare  난이도 (D-063, 결과 파일 _<난이도>, 표에는 안 넣음)
-  강화 외 성장 (Q-006): --grade=rare  네 파츠 등급 / --opts=elite,siege,…  옵션(팔·머리·몸통·다리 차례로 하나씩 돌려 붙임)
+  강화 외 성장 (Q-006): --grade=rare  네 파츠 등급 / --opts=fixed  그 등급에 실제로 붙는 옵션(partOptions_v2.js, D-200)
+                       --opts=elite,siege,…  옵션을 직접 고름(팔·머리·몸통·다리 차례로 하나씩 돌려 붙임 — 게임에서는 나올 수 없는 조합도 됨)
                        --skill=3  스킬 레벨 / --mods=orbital,repair  전술 모듈 / --tag=geared  결과 파일 이름 끝에 붙임
                        --support=frost  보유 기본 장비 지원(주인공과 같은 강화·등급·스킬 레벨, 자동 호출) / --seed=69 고정 난수
                        --tune=charAtk.hero:1.4,enemyHp:0.9  밸런스 조절 값(liveTune 경로:값)을 넣고 잼
@@ -70,10 +71,10 @@ PLAN = {
     5: (5, ['--grade=rare', '--skill=2'], ['mech_laser', 'diver_up']),
     6: (5, ['--grade=rare', '--skill=3'], ['mech_laser', 'saint_up']),
     # 구역 7~10 (D-120): 숨김 그룹 노말이 '지금 헬' 수준이라 그룹 1을 헬까지 키운 성장으로 잼 — 헬 강화 한도 Lv9 + 그룹 2 +2 = Lv11, 그룹 3은 Lv13
-    7: (11, ['--grade=unique', '--skill=4', '--opts=siege,swift,siege,swift,siege,swift,siege,swift'], ['mech_laser', 'doll_up']),
-    8: (11, ['--grade=unique', '--skill=4', '--opts=siege,swift,siege,swift,siege,swift,siege,swift'], ['mech_laser', 'frost_up']),
-    9: (13, ['--grade=legendary', '--skill=5', '--opts=siege,swift,siege,swift,siege,swift,siege,swift'], ['mech_laser', 'architect_up']),
-    10: (13, ['--grade=legendary', '--skill=5', '--opts=siege,swift,siege,swift,siege,swift,siege,swift', '--mods=orbital'],
+    7: (11, ['--grade=unique', '--skill=4', '--opts=fixed'], ['mech_laser', 'doll_up']),
+    8: (11, ['--grade=unique', '--skill=4', '--opts=fixed'], ['mech_laser', 'frost_up']),
+    9: (13, ['--grade=legendary', '--skill=5', '--opts=fixed'], ['mech_laser', 'architect_up']),
+    10: (13, ['--grade=legendary', '--skill=5', '--opts=fixed', '--mods=orbital'],
          ['mech_laser', 'broadcaster_up']),
 }
 # 같은 구역을 다른 레벨로도 (구역 2는 Lv3 → Lv5로 크는 구역)
@@ -136,7 +137,8 @@ def _sim(build, level, speed, results, stages, diff='normal'):
                 progress.grades = {{}}; progress.options = {{}}; progress.skillLevels = {{}};
                 const parts = ['{arm}', '{head}', '{body}', '{leg}'], opts = {GEAR.get('opts', [])}, grade = '{GEAR.get('grade', '')}';
                 if (grade) parts.forEach(id => {{ if (grade !== 'common') progress.grades[id] = grade; }});
-                opts.forEach((o, i) => {{ const id = parts[i % 4]; (progress.options[id] ||= []).push(o); }});
+                if (opts[0] === 'fixed') parts.forEach(id => progress.ensureGradeOptions(id));
+                else opts.forEach((o, i) => {{ const id = parts[i % 4]; (progress.options[id] ||= []).push(o); }});
                 const {{ PART_SKILL }} = await import('/js/engine_v2/skills_v2.js');
                 parts.forEach(id => {{ if (PART_SKILL[id]) progress.skillLevels[PART_SKILL[id]] = {GEAR.get('skill', 1)}; }});
                 progress.modules.owned = {GEAR.get('mods', [])}; progress.modules.equipped = {GEAR.get('mods', [])};
@@ -250,7 +252,7 @@ def gear_label(d):
     g = d.get('gear') or {}
     bits = [g['grade']] if g.get('grade') else []
     bits += [f"스킬{g['skill']}"] if g.get('skill') else []
-    bits += [f"옵션{len(g['opts'])}"] if g.get('opts') else []
+    bits += ['옵션 고정' if g['opts'] == ['fixed'] else f"옵션{len(g['opts'])}"] if g.get('opts') else []
     bits += g.get('mods') or []
     return f" ({' · '.join(bits)})" if bits else ''
 

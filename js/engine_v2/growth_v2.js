@@ -57,7 +57,7 @@ export const gradeOf = id => GRADES.find(g => g.id === id) || GRADES[0];
 export const TIER_UNLOCK = { rare: { from: 'common', need: 3 }, unique: { from: 'rare', need: 4 }, legendary: { from: 'unique', need: 5 } };
 export const gradeIndex = id => Math.max(0, GRADES.findIndex(g => g.id === id));
 
-// 옵션: 엘리트 속성·전장 변이에 맞서는 것 위주 (기획안 2-1 표). key = 전투 합계 이름 (battle/growth.js gear)
+// 옵션: 엘리트 속성·전장 변이에 맞서는 것 위주 (기획안 2-1 표). 어느 파츠에 무엇이 붙는지는 partOptions_v2.js (고정, D-200). key = 전투 합계 이름 (battle/growth.js gear)
 export const OPTIONS = {
     elite: { name: '엘리트 사냥꾼', desc: '엘리트에게 주는 피해 +15%', key: 'eliteDmg', value: 0.15 },
     shieldBreak: { name: '보호막 파쇄', desc: '보호막에 주는 피해 +60%', key: 'shieldDmg', value: 0.6 },
@@ -156,8 +156,8 @@ export const MODULES = {
 export const DISPATCH = {
     hours: 3,
     slots: { normal: 1, hard: 2, hell: 3, nightmare: 3 },   // 가장 높은 열린 난이도 기준 (+ 연구)
-    // 구역별 보상 — 파츠는 레어 이하만 (브레인스토밍 7 "일정 등급 이하")
-    reward: zone => ({ dm: 1500 * zone, shards: 2 + zone, cores: 3 + zone, partChance: 0.3 })
+    // 구역별 보상 — 모두 확정 (D-201). 예전에는 30% 확률로 완성 파츠를 줬는데, 파츠는 공용 조각으로만 만들기로 해서(Q-029) 빼고 조각을 2개 더 줌
+    reward: zone => ({ dm: 1500 * zone, shards: 4 + zone, cores: 3 + zone })
 };
 
 // ---- 2-7 별 사용처 ----

@@ -154,7 +154,7 @@ export function pendingUpload() {
     if (!dev) return null;
     const gameData = bundlesOf(dev);
     if (stable(gameData) === stable(bundlesOf(b))) return null;
-    const check = checkSave(b, mergeBundles(b, gameData), { rnd: () => 0 });   // 옵션은 서버가 뽑음 — 기기 rnd는 상관없음
+    const check = checkSave(b, mergeBundles(b, gameData));
     return { gameData, spends: check.spends, ...(check.ok ? {} : { blocked: check.violations }) };
 }
 

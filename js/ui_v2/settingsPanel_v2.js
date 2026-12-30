@@ -125,7 +125,7 @@ export function openSettings() {
                     <button class="v2-switch" data-toggle="sendStats" role="switch" aria-label="사용 기록 보내기"><i></i></button>
                 </div>` : ''}
                 <div class="v2-settings__row">
-                    <span>확률 정보<small>파츠 옵션·등급 · 판 클리어 드랍 확률</small></span>
+                    <span>확률 정보<small>판 클리어 보상의 확률</small></span>
                     <button class="v2-btn v2-btn--ghost v2-settings__reset" data-act="prob">보기</button>
                 </div>
                 ${legalUrl('terms') || legalUrl('privacy') ? `<div class="v2-settings__row" data-row="legal">

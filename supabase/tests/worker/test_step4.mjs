@@ -59,7 +59,7 @@ try {
     const led = w.sql("SELECT action, source, currency_delta FROM asset_ledger WHERE action = 'SAVE_SYNC'");
     check(led.length === 1 && JSON.parse(led[0].currency_delta).dark_matter === -cost, '원장 SAVE_SYNC 1행 (소모 기록)', led);
 
-    // --- 3) 파츠 구매 (장바구니) → 옵션은 서버가 뽑음 ---
+    // --- 3) 파츠 구매 (장바구니) → 옵션은 파츠마다 정해져 있어 기기와 서버가 같음 (D-200) ---
     const ch = progress.character;
     const buy = SLOTS.flatMap(slot => partsOfCharacter(ch, slot).map(p => ({ slot, p })))
         .find(({ p }) => p.id !== 'none' && !progress.owned.has(p.id) && !isDropOnly(p) && p.cost > 0 && p.cost <= gameState.darkMatter && !progress.tierLock(p));
@@ -72,7 +72,7 @@ try {
     const sOpt = JSON.parse(s1.growth).options[buy.p.id] || [];
     check(cr.success && s1.dark_matter === s0.dark_matter - buy.p.cost && JSON.parse(s1.equipment).owned.includes(buy.p.id),
         `구매 ${buy.p.id}: ${buy.p.cost} DM 차감 · 보유 저장`, { cr, d: s0.dark_matter - s1.dark_matter });
-    check(JSON.stringify(progress.options[buy.p.id] || []) === JSON.stringify(sOpt), `옵션: 서버가 뽑은 값이 기기에 반영 (기기 ${devOpt} → ${JSON.stringify(sOpt)})`);
+    check(JSON.stringify(progress.options[buy.p.id] || []) === JSON.stringify(sOpt) && devOpt === JSON.stringify(sOpt), `옵션: 기기와 서버가 같은 고정 옵션 (${devOpt} = ${JSON.stringify(sOpt)})`);
 
     // --- 4) 계정 연구 (별) ---
     const rid = Object.keys(RESEARCH).find(k => progress.researchCost(k) != null && progress.researchCost(k) <= progress.availableStars());
@@ -144,7 +144,7 @@ try {
     const t0 = performance.now();
     for (let i = 0; i < 20; i++) sc.checkSave(lp, sc.mergeBundles(lp, sc.bundlesOf(ln)));
     const ms = (performance.now() - t0) / 20;
-    // 등급 올리기: 지금 등급 한도까지 강화 + 등급 한 칸 → 강화비 + 승급 비용(조각 · DM · 승급석) · 새 옵션 칸은 서버가 뽑음
+    // 등급 올리기: 지금 등급 한도까지 강화 + 등급 한 칸 → 강화비 + 승급 비용(조각 · DM · 승급석) · 옵션은 서버가 고정 표로 채움
     const { RulesState } = await import('../../../js/engine_v2/rules/rulesState_v2.js');
     const { gradeOf: gOf } = await import('../../../js/engine_v2/growth_v2.js');
     const rs = new RulesState(lp);
@@ -153,11 +153,20 @@ try {
     const gn = JSON.parse(JSON.stringify(lp));
     gn.levels[gid] = gc.needLevel; gn.grades[gid] = gc.grade;
     const rich = { ...lp, shards: 9999, dm: 9e6, stones: 999 };
-    const gr = sc.checkSave(rich, sc.mergeBundles(rich, sc.bundlesOf(gn)), { rnd: () => 0.5 });
+    const gr = sc.checkSave(rich, sc.mergeBundles(rich, sc.bundlesOf(gn)));
     const want = gOf(gc.grade).options;
     check(gr.ok && gr.totals['GRADE_UP:shards'] === gc.shards && (gr.totals['GRADE_UP:dark_matter'] || 0) === gc.dm && (gr.totals['GRADE_UP:stones'] || 0) === gc.stones
         && (gr.result.options[gid] || []).length === want,
         `등급 올리기 ${gid} → ${gc.grade}: 조각 ${gc.shards} · DM ${gc.dm} · 승급석 ${gc.stones} + 강화비, 옵션 ${want}칸 서버가 채움`, { v: gr.violations, t: gr.totals });
+    // 무작위이던 때의 기록 (D-200 이전): 서버 기록의 옵션이 표와 달라도 막지 않고 고정 옵션으로 바꿈. 기기가 지어낸 옵션은 쓰지 않음
+    const oldRec = JSON.parse(JSON.stringify(rich)), fake = JSON.parse(JSON.stringify(gn));
+    const { fixedOptionsOf } = await import('../../../js/engine_v2/partOptions_v2.js');
+    const wantOpt = JSON.stringify(fixedOptionsOf(gid, want));
+    oldRec.options = { [gid]: ['swift', 'healBlock'], ...Object.fromEntries([...rs.owned].filter(p => p !== gid && gOf(rs.gradeOf(p)).options).map(p => [p, ['reflectBlock']])) };
+    fake.options = { [gid]: ['elite', 'elite', 'elite', 'elite'] };
+    const gr3 = sc.checkSave(oldRec, sc.mergeBundles(oldRec, sc.bundlesOf(fake)));
+    check(gr3.ok && JSON.stringify(gr3.result.options[gid]) === wantOpt && JSON.stringify(gr3.assignedOptions[gid]) === wantOpt,
+        `예전 무작위 옵션 기록 · 지어낸 옵션 → 막지 않고 고정 옵션 ${wantOpt}으로`, { v: gr3.violations, o: gr3.result.options[gid] });
     gn.grades[gid] = gc.grade; gn.levels[gid] = Math.max(1, gc.needLevel - 1);
     const gr2 = sc.checkSave(rich, sc.mergeBundles(rich, sc.bundlesOf(gn)));
     check(!gr2.ok && gr2.violations.some(v => v.reason === 'need_level' || v.reason === 'level_down'), '등급 한도까지 강화 안 하고 등급만 올림 → 거부', gr2.violations);

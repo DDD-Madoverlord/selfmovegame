@@ -443,13 +443,15 @@ body.v2-fit.v2-mobile #screen-lab-v2 { left: 0; top: 0; width: var(--v2-aw, 100v
 .v2-mobile #screen-lab-v2 .v2-partcard:not(.is-selected) .v2-partcard__badge { grid-column: 3; grid-row: 1; padding: 1px 6px; }
 .v2-mobile #screen-lab-v2 .v2-partcard:not(.is-selected) .v2-partcard__faction,
 .v2-mobile #screen-lab-v2 .v2-partcard:not(.is-selected) .v2-partcard__stats,
+.v2-mobile #screen-lab-v2 .v2-partcard:not(.is-selected) .v2-partcard__opt,
 .v2-mobile #screen-lab-v2 .v2-partcard:not(.is-selected) .v2-partcard__skill { display: none; }
+.v2-mobile #screen-lab-v2 .v2-partcard__opt { font-size: 11px; }
 /* 강화 줄: 등급 표 · 이름 · 효과 / [등급·만들기] [강화] — 오른쪽 끝에 [확정] 자리 */
 .v2-mobile #screen-lab-v2 .v2-upgrade { grid-column: 1 / -1; grid-row: 3; position: relative; padding: 12px 148px 6px 10px; gap: 8px; }
 .v2-mobile #screen-lab-v2 #lab-upg-grade-v2 { position: absolute; left: 10px; top: -9px; font-size: 12px; padding: 2px 8px; }
 .v2-mobile #screen-lab-v2 .v2-upgrade__info strong { font-size: 15px; }
 .v2-mobile #screen-lab-v2 .v2-upgrade__info small { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.v2-mobile #screen-lab-v2 .v2-upgrade__opts { display: none; }   /* 옵션은 파츠 카드·확률 정보에서 */
+.v2-mobile #screen-lab-v2 .v2-upgrade__opts { display: none; }   /* 옵션은 고른 파츠 카드에서 (D-200) */
 .v2-mobile #screen-lab-v2 .v2-upgrade__btn { min-height: 46px; }
 @media (max-height: 380px) {   /* 높이 360px 휴대폰: 세로 탭이 낮아 부제(필살기·스킬 N)를 숨김 */
     .v2-mobile #screen-lab-v2 .v2-slottab small { display: none; }

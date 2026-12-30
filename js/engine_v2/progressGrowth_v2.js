@@ -2,7 +2,7 @@
    PROJECT: MAD OVERLORD // 강화 외 성장 — 저장·지급 (v2, Q-006)
    Progress(progress_v2.js)에 메서드로 붙는다 (this = progress). 수치는 growth_v2.js.
    저장 필드 (progress_v2.js save/init):
-     grades { 파츠 id: 'rare' … } (없으면 커먼) · options { 파츠 id: ['elite', …] } · shards 파츠 조각 · cores 스킬 코어
+     grades { 파츠 id: 'rare' … } (없으면 커먼) · options { 파츠 id: ['elite', …] } (파츠마다 고정 — partOptions_v2.js, D-200) · shards 파츠 조각 · cores 스킬 코어
      skillLevels { 스킬 id: 2~5 } · modules { owned: [], equipped: [id|null, id|null], levels: { id: 2~3 } }
      research { 연구 id: 레벨 } · spentStars 쓴 별 · unlockedChars [캐릭터 id] · dispatch [{ character, zone, start, end }]
      skins { owned: [외형 id], equipped: { 캐릭터 id: 외형 id } } · charStarRefund 1 = 예전 별 해금 값을 돌려줌 (D-119)
@@ -17,6 +17,7 @@ import { ROSTER, SLOTS, DEFAULT_CHARACTER, characterOfPart, partsOfCharacter } f
 import { STAGES, CHAPTERS } from './stages_v2.js';
 import { isZoneReleased, isCharacterReleased, releaseLabelOf, isFeatureOn } from './contentSchedule_v2.js';
 import { minGradeOf, dropGroupOf, setOf, setPerkOf, setIdOf } from './sets_v2.js';
+import { fixedOptionsOf } from './partOptions_v2.js';
 import { DIFFICULTIES, highestDifficulty, difficultyOf } from './difficulty_v2.js';
 import { emptyPets } from './pets_v2.js';
 import { TRAITS, TRAIT_TIER_STARS, GEAR_KEYS } from './traits_v2.js';
@@ -57,7 +58,8 @@ export const GrowthMethods = {
         g.traits = Object.fromEntries(Object.entries(g.traits).filter(([c, v]) => TRAITS[c] && Array.isArray(v))
             .map(([c, v]) => [c, v.slice(0, TRAIT_TIER_STARS.length).map(b => (b === 1 ? 1 : 0))]));
         Object.assign(this, g);
-        // 세트 파츠: 등급 바닥에 맞게 옵션 수를 채움 (예전에 산 A·B 세트 → 레어 옵션 1개)
+        // 옵션은 파츠와 등급으로 정해짐 (D-200): 저장된 값 대신 표에서 다시 채움 — 무작위이던 때의 저장도 고정 옵션으로 바뀜
+        this.options = {};
         for (const id of this.owned || []) this.ensureGradeOptions(id);
         // 예전 저장(성장 필드 전): 돈 주고 산 파츠가 있는 캐릭터는 이미 열린 것으로 한 번 옮겨 둠
         if (data && !('unlockedChars' in data)) {
@@ -86,27 +88,27 @@ export const GrowthMethods = {
         const floor = minGradeOf(id);
         return gradeIndex(floor) > gradeIndex(saved) ? floor : saved;
     },
-    /** 등급만큼 옵션이 있게 채움 (구매·불러오기 — 드랍은 grantPart가 채움) */
-    ensureGradeOptions(id, rnd = Math.random) {
+    /** 지금 등급의 옵션을 채움 — 파츠마다 정해진 옵션(partOptions_v2.js), 무작위 없음 (D-200) */
+    ensureGradeOptions(id) {
         if (!id || id === 'none') return;
-        const n = gradeOf(this.gradeOf(id)).options;
-        if (this.optionsOf(id).length < n) this.fillOptions(id, n, rnd);
+        const opts = fixedOptionsOf(id, gradeOf(this.gradeOf(id)).options);
+        if (opts.length) this.options[id] = opts;
+        else delete this.options[id];
     },
     optionsOf(id) {
         return this.options[id] || [];
     },
-    /** 옵션을 count개가 될 때까지 겹치지 않게 더함 */
-    fillOptions(id, count, rnd = Math.random) {
-        const have = [...this.optionsOf(id)];
-        const pool = Object.keys(OPTIONS).filter(o => !have.includes(o));
-        while (have.length < count && pool.length) have.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]);
-        if (have.length) this.options[id] = have;
+    /** 연구소 안내: 지금(안 가졌으면 얻을 때)의 옵션 now · 등급을 올리면 옵션이 더 붙는 가장 가까운 등급 next { grade, options } (없으면 null) */
+    optionPreview(id) {
+        const at = gradeIndex(this.gradeOf(id)), now = fixedOptionsOf(id, GRADES[at].options);
+        const g = GRADES.slice(at + 1).find(v => fixedOptionsOf(id, v.options).length > now.length);
+        return { now, next: g ? { grade: g.id, options: fixedOptionsOf(id, g.options).slice(now.length) } : null };
     },
     /**
      * 파츠 하나 받기 (드랍·파견). 없으면 그 등급으로 얻음, 낮은 등급이면 올림, 같거나 높으면 DM·조각 환급
      * @returns {{ type: 'new'|'upgrade'|'refund', id, name, grade, prev?, options, dm?, shards? }}
      */
-    grantPart(id, grade, rnd = Math.random) {
+    grantPart(id, grade) {
         const part = partById(id);
         const floor = minGradeOf(id);
         const g = gradeOf(gradeIndex(floor) > gradeIndex(grade) ? floor : grade);   // 세트 등급 바닥
@@ -114,14 +116,14 @@ export const GrowthMethods = {
         if (!this.owned.has(id)) {
             this.owned.add(id);
             if (g.id !== 'common') this.grades[id] = g.id;
-            this.fillOptions(id, g.options, rnd);
+            this.ensureGradeOptions(id);
             gameState.notify();
             return { ...base, type: 'new', options: this.optionsOf(id) };
         }
         const prev = this.gradeOf(id);
         if (gradeIndex(g.id) > gradeIndex(prev)) {
             this.grades[id] = g.id;
-            this.fillOptions(id, g.options, rnd);
+            this.ensureGradeOptions(id);
             gameState.notify();
             return { ...base, type: 'upgrade', prev, options: this.optionsOf(id) };
         }
@@ -151,7 +153,7 @@ export const GrowthMethods = {
         gameState.darkMatter -= c.dm;
         this.stones -= c.stones;
         this.grades[id] = c.grade;
-        this.fillOptions(id, gradeOf(c.grade).options);
+        this.ensureGradeOptions(id);
         gameState.notify();
         return { success: true, grade: c.grade, options: this.optionsOf(id) };
     },
@@ -204,7 +206,7 @@ export const GrowthMethods = {
         const part = this.pickDropPart(character, diff, { prefer: DROP.firstClearGroups[diff] }, rnd);
         if (!part) return null;
         const grade = pickWeighted(DROP.grades[diff] || DROP.grades.normal, rnd);
-        return { ...this.grantPart(part.id, grade, rnd), sure };
+        return { ...this.grantPart(part.id, grade), sure };
     },
     /** 캐릭터 파츠를 묶음(기본·강화 / 레어 세트 / 유니크 세트 / 레전더리 세트)으로 나눔 */
     dropGroups(character) {
@@ -216,11 +218,11 @@ export const GrowthMethods = {
     },
     /**
      * 드랍할 파츠 하나: 난이도의 묶음 가중(DROP.poolWeights)에서 묶음을 뽑고 그 안에서 같은 확률.
-     * prefer = 묶음 순서(보스 첫 클리어 — 앞 묶음이 비면 다음), exclude = 뺄 묶음(파견은 유니크 제외)
+     * prefer = 묶음 순서(보스 첫 클리어 — 앞 묶음이 비면 다음)
      */
-    pickDropPart(character, diff, { prefer = null, exclude = [] } = {}, rnd = Math.random) {
+    pickDropPart(character, diff, { prefer = null } = {}, rnd = Math.random) {
         const groups = this.dropGroups(character);
-        const usable = k => groups[k] && groups[k].length && !exclude.includes(k);
+        const usable = k => groups[k] && groups[k].length;
         let key = prefer ? prefer.find(usable) : null;
         if (!key) {
             const w = Object.fromEntries(Object.entries(DROP.poolWeights[diff] || DROP.poolWeights.normal).filter(([k, v]) => v > 0 && usable(k)));
@@ -237,7 +239,7 @@ export const GrowthMethods = {
         return s ? { shards: DROP.craftCost[s.tier], dm: DROP.craftDm[s.tier] || 0, grade: minGradeOf(id) } : null;
     },
     /** 조각 + DM으로 세트 파츠 만들기 → 등급 바닥으로 얻음 */
-    craftPart(id, rnd = Math.random) {
+    craftPart(id) {
         const c = this.craftCost(id);
         if (!c) return { success: false, reason: '만들 수 없는 파츠입니다' };
         const lock = this.tierLock(partById(id));   // 등급 단계 (progress_v2.js tierLock, 11-03)
@@ -246,7 +248,7 @@ export const GrowthMethods = {
         if (gameState.darkMatter < c.dm) return { success: false, reason: `DM이 부족합니다 (${c.dm.toLocaleString()} DM 필요)` };
         this.shards -= c.shards;
         gameState.darkMatter -= c.dm;
-        const got = this.grantPart(id, c.grade, rnd);
+        const got = this.grantPart(id, c.grade);
         return { success: true, shards: c.shards, dm: c.dm, ...got };
     },
     addCores(n) {
@@ -549,29 +551,21 @@ export const GrowthMethods = {
         gameState.notify();
         return { success: true, supportCleared };
     },
-    /** 다 끝난 파견 받기: DM·조각·코어 + 30% 확률로 그 캐릭터 파츠(레어 이하) */
-    collectDispatch(index, now = gameNow(), rnd = Math.random) {
+    /** 다 끝난 파견 받기: DM·조각·코어 — 모두 확정, 파츠는 주지 않음 (D-201) */
+    collectDispatch(index, now = gameNow()) {
         const d = this.dispatch[index];
         if (!d) return { success: false, reason: '없는 파견입니다' };
         if (now < d.end) return { success: false, reason: '아직 진행 중입니다' };
         // 파견 보낸 캐릭터가 끼운 세트의 전투 밖 효과: 보상 ×(1 + dispatchLoot) (sets_v2.js SET_PERKS, 11-03)
         const loot = setPerkOf(Object.fromEntries(Object.entries(this.loadoutFor(d.character)).map(([slot, id]) => [slot, partById(id)])), 'dispatchLoot');
         const base = DISPATCH.reward(d.zone);
-        const r = loot ? { dm: Math.round(base.dm * (1 + loot)), shards: Math.round(base.shards * (1 + loot)), cores: Math.round(base.cores * (1 + loot)),
-            partChance: base.partChance * (1 + loot) } : base;
+        const r = loot ? { dm: Math.round(base.dm * (1 + loot)), shards: Math.round(base.shards * (1 + loot)), cores: Math.round(base.cores * (1 + loot)) } : base;
         this.dispatch.splice(index, 1);
         gameState.darkMatter += r.dm;
         this.shards += r.shards;
         const cores = this.addCores(r.cores);
-        let part = null;
-        if (rnd() < r.partChance) {
-            // 파츠는 레어 이하: 유니크 세트는 빼고, 노말만 깼으면 기본·강화만 (묶음 가중은 열린 가장 높은 난이도)
-            const top = highestDifficulty(this).id;
-            const pick = this.pickDropPart(d.character, top, { exclude: ['unique', 'legendary'] }, rnd);
-            if (pick) part = this.grantPart(pick.id, top === 'normal' ? 'common' : 'rare', rnd);
-        }
         gameState.notify();
-        return { success: true, dm: r.dm, shards: r.shards, cores, part, character: d.character, zone: d.zone, loot };
+        return { success: true, dm: r.dm, shards: r.shards, cores, character: d.character, zone: d.zone, loot };
     }
 };
 

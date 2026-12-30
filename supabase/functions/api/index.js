@@ -2807,8 +2807,8 @@ var DISPATCH = {
   hours: 3,
   slots: { normal: 1, hard: 2, hell: 3, nightmare: 3 },
   // 가장 높은 열린 난이도 기준 (+ 연구)
-  // 구역별 보상 — 파츠는 레어 이하만 (브레인스토밍 7 "일정 등급 이하")
-  reward: (zone) => ({ dm: 1500 * zone, shards: 2 + zone, cores: 3 + zone, partChance: 0.3 })
+  // 구역별 보상 — 모두 확정 (D-201). 예전에는 30% 확률로 완성 파츠를 줬는데, 파츠는 공용 조각으로만 만들기로 해서(Q-029) 빼고 조각을 2개 더 줌
+  reward: (zone) => ({ dm: 1500 * zone, shards: 4 + zone, cores: 3 + zone })
 };
 var CHARACTER_ZONE = { kaiju: 2, hero: 3, chimera: 4, diver: 5, saint: 6, doll: 7, frost: 8, architect: 9, broadcaster: 10 };
 var LEGACY_CHARACTER_STARS = { kaiju: 6, hero: 6, chimera: 9, diver: 12, saint: 12, frost: 15, doll: 15, architect: 18, broadcaster: 18 };
@@ -3670,6 +3670,70 @@ var PartRuleMethods = {
   }
 };
 
+// ../js/engine_v2/partOptions_v2.js
+var THEMES = {
+  siege: { name: "거점 공략", head: ["recharge", "healBlock"], body: ["reflectBlock", "shieldBreak"], arm: ["siege", "bossHunter"], leg: ["ccResist", "swift"] },
+  rush: { name: "빠른 돌파", head: ["shieldBreak", "recharge"], body: ["healBlock", "reflectBlock"], arm: ["elite", "siege"], leg: ["swift", "ccResist"] },
+  boss: { name: "보스 사냥", head: ["healBlock", "recharge"], body: ["ccResist", "reflectBlock"], arm: ["bossHunter", "elite"], leg: ["swift", "shieldBreak"] },
+  hunter: { name: "엘리트 사냥", head: ["elite", "shieldBreak"], body: ["reflectBlock", "ccResist"], arm: ["healBlock", "bossHunter"], leg: ["swift", "recharge"] },
+  guard: { name: "버티기", head: ["ccResist", "recharge"], body: ["reflectBlock", "healBlock"], arm: ["siege", "shieldBreak"], leg: ["swift", "elite"] },
+  caster: { name: "스킬 연사", head: ["recharge", "bossHunter"], body: ["ccResist", "healBlock"], arm: ["shieldBreak", "elite"], leg: ["swift", "reflectBlock"] },
+  breaker: { name: "방어 깨기", head: ["recharge", "ccResist"], body: ["healBlock", "reflectBlock"], arm: ["shieldBreak", "bossHunter"], leg: ["siege", "swift"] },
+  sniper: { name: "저격", head: ["elite", "healBlock"], body: ["ccResist", "shieldBreak"], arm: ["bossHunter", "recharge"], leg: ["reflectBlock", "swift"] },
+  decay: { name: "지속 피해", head: ["healBlock", "bossHunter"], body: ["reflectBlock", "recharge"], arm: ["elite", "shieldBreak"], leg: ["siege", "ccResist"] },
+  control: { name: "발 묶기", head: ["ccResist", "siege"], body: ["recharge", "reflectBlock"], arm: ["elite", "shieldBreak"], leg: ["healBlock", "swift"] }
+};
+var S = (a, b, c, d, u, v, w, l, m) => ({ a, b, c, d, u, v, w, l, m });
+var SET_THEME = {
+  // 포격 사령부 · 돌격 강습대 · 공병 중장비 · 정찰 저격대 / 천둥 거신 · 플라즈마 정화대 · 방주 수호기 / 기신 아포칼립스 · 성간 방랑자
+  mech: S("siege", "rush", "guard", "sniper", "caster", "decay", "control", "boss", "hunter"),
+  // 가시 갑각 · 독안개 · 화산 등딱지 · 늪지 포식자 / 원시의 군주 · 수정 거수 · 폭풍 해룡 / 종말의 거신 · 태고의 용왕
+  kaiju: S("guard", "decay", "siege", "control", "hunter", "breaker", "caster", "boss", "rush"),
+  // 타락 기사 · 그림자 마도사 · 사냥꾼 결사 · 몰락한 기사단장 / 어둠의 군주 · 공허의 예언자 · 심연 소환사 / 마왕 · 별을 먹는 자
+  hero: S("rush", "caster", "hunter", "breaker", "boss", "control", "decay", "siege", "sniper"),
+  // 광폭 실험체 · 조직 사령관 · 거미 실험체 · 박쥐 음파 연구체 / 완전체 키메라 · 사마귀 칼날 괴인 · 심해 상어 괴인 / 키메라 군단 총수 · 만수의 왕
+  chimera: S("rush", "siege", "control", "breaker", "decay", "hunter", "guard", "boss", "caster"),
+  // 설원 검무 · 눈보라 마녀 · 오로라 가희 · 서리 늑대 사냥꾼 / 얼음 여왕 · 빙하 거인 소환사 · 밤의 백조 / 영원한 겨울의 여제 · 달빛 검희
+  frost: S("rush", "caster", "guard", "hunter", "breaker", "siege", "sniper", "control", "boss"),
+  // 심해 잠수정 · 심해 등불지기 · 산호 수호자 · 해파리 발광체 / 유령선 선장 · 열수구 탐사대 · 고대 해신 기사 / 리바이어던 · 별바다 항해사
+  diver: S("siege", "guard", "breaker", "decay", "control", "rush", "boss", "hunter", "caster"),
+  // 종지기 수녀 · 붉은 실 재봉사 · 약초 치유사 · 눈물의 조각상 / 천 개의 실 날개 · 나비 실 수녀 · 흑철 재봉 기계 / 운명의 직조자 · 진홍 장미 성녀
+  saint: S("breaker", "decay", "guard", "control", "hunter", "caster", "siege", "boss", "sniper"),
+  // 태엽 장난감 공방 · 인형극 연출가 · 오르골 소녀 · 종이 인형 마술사 / 영원한 가족 · 그림자 인형극 · 도자기 인형 여왕 / 꼭두각시 황제 · 태엽 시계탑의 마녀
+  doll: S("siege", "hunter", "control", "rush", "guard", "decay", "breaker", "boss", "caster"),
+  // 현장 반장 · 폭파 기술자 · 크레인 기사 · 측량 설계사 / 불도저 장갑 · 타워크레인 거신 · 유압 해체 집게 / 대재건의 건축왕 · 종말의 해체 거신
+  architect: S("guard", "siege", "breaker", "sniper", "rush", "control", "hunter", "caster", "boss"),
+  // 거리 버스커 · 해적 방송 DJ · 전파 탐지 기사 · 확성기 시위대 / 심야 라디오의 유령 · 거대 스피커 탑 · 전파 해커 / 최후의 생방송 · 정적의 여제
+  broadcaster: S("caster", "rush", "sniper", "breaker", "decay", "siege", "control", "boss", "guard")
+};
+var BASE = { head: ["ccResist", "recharge"], body: ["reflectBlock", "healBlock"], arm: ["elite", "bossHunter"], leg: ["swift", "shieldBreak"] };
+var BASE_UP = { head: ["recharge", "shieldBreak"], body: ["ccResist", "reflectBlock"], arm: ["siege", "elite"], leg: ["healBlock", "swift"] };
+var four = (plan, head, body, arm, leg) => ({ [head]: plan.head, [body]: plan.body, [arm]: plan.arm, [leg]: plan.leg });
+var pair = (c) => ({ ...four(BASE, `head_${c}`, `body_${c}`, `arm_${c}`, `leg_${c}`), ...four(BASE_UP, `head_${c}_up`, `body_${c}_up`, `arm_${c}_up`, `leg_${c}_up`) });
+var BASE_PARTS = {
+  ...four(BASE_UP, "head_red_robot", "body_red_robot", "arm_red_robot", "leg_red_robot"),
+  ...four(BASE, "head_mech", "body_mech", "arm_mech_laser", "leg_mech_wheel"),
+  arm_mech_missile: ["siege", "bossHunter"],
+  ...four(BASE, "head_mutant", "body_mutant", "arm_mutant", "leg_mutant"),
+  ...four(BASE, "head_hero", "body_hero", "arm_hero_wave", "leg_hero_hover"),
+  ...four(BASE, "head_chimera", "body_chimera", "arm_chimera", "leg_chimera"),
+  head_chimera_dragon: ["recharge", "siege"],
+  ...pair("frost"),
+  ...pair("diver"),
+  ...pair("saint"),
+  ...pair("doll"),
+  ...pair("architect"),
+  ...pair("broadcaster")
+};
+function optionPlanOf(id) {
+  const sid = setIdOf(id);
+  if (!sid) return BASE_PARTS[id] || [];
+  const cut2 = sid.lastIndexOf("_");
+  const theme = THEMES[(SET_THEME[sid.slice(0, cut2)] || {})[sid.slice(cut2 + 1)]];
+  return theme && theme[id.slice(0, id.indexOf("_"))] || [];
+}
+var fixedOptionsOf = (id, count) => optionPlanOf(id).slice(0, count);
+
 // ../js/engine_v2/progressGrowth_v2.js
 var partById2 = (id) => SLOTS.map((s) => (PARTS_DB[s] || []).find((p) => p.id === id)).find(Boolean) || null;
 function emptyGrowth() {
@@ -3712,6 +3776,7 @@ var GrowthMethods = {
     };
     g.traits = Object.fromEntries(Object.entries(g.traits).filter(([c, v]) => TRAITS[c] && Array.isArray(v)).map(([c, v]) => [c, v.slice(0, TRAIT_TIER_STARS.length).map((b) => b === 1 ? 1 : 0)]));
     Object.assign(this, g);
+    this.options = {};
     for (const id of this.owned || []) this.ensureGradeOptions(id);
     if (data && !("unlockedChars" in data)) {
       for (const id of Object.keys(CHARACTER_ZONE)) {
@@ -3735,27 +3800,27 @@ var GrowthMethods = {
     const floor = minGradeOf(id);
     return gradeIndex(floor) > gradeIndex(saved) ? floor : saved;
   },
-  /** 등급만큼 옵션이 있게 채움 (구매·불러오기 — 드랍은 grantPart가 채움) */
-  ensureGradeOptions(id, rnd = Math.random) {
+  /** 지금 등급의 옵션을 채움 — 파츠마다 정해진 옵션(partOptions_v2.js), 무작위 없음 (D-200) */
+  ensureGradeOptions(id) {
     if (!id || id === "none") return;
-    const n = gradeOf(this.gradeOf(id)).options;
-    if (this.optionsOf(id).length < n) this.fillOptions(id, n, rnd);
+    const opts = fixedOptionsOf(id, gradeOf(this.gradeOf(id)).options);
+    if (opts.length) this.options[id] = opts;
+    else delete this.options[id];
   },
   optionsOf(id) {
     return this.options[id] || [];
   },
-  /** 옵션을 count개가 될 때까지 겹치지 않게 더함 */
-  fillOptions(id, count, rnd = Math.random) {
-    const have = [...this.optionsOf(id)];
-    const pool = Object.keys(OPTIONS).filter((o) => !have.includes(o));
-    while (have.length < count && pool.length) have.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]);
-    if (have.length) this.options[id] = have;
+  /** 연구소 안내: 지금(안 가졌으면 얻을 때)의 옵션 now · 등급을 올리면 옵션이 더 붙는 가장 가까운 등급 next { grade, options } (없으면 null) */
+  optionPreview(id) {
+    const at = gradeIndex(this.gradeOf(id)), now = fixedOptionsOf(id, GRADES[at].options);
+    const g = GRADES.slice(at + 1).find((v) => fixedOptionsOf(id, v.options).length > now.length);
+    return { now, next: g ? { grade: g.id, options: fixedOptionsOf(id, g.options).slice(now.length) } : null };
   },
   /**
    * 파츠 하나 받기 (드랍·파견). 없으면 그 등급으로 얻음, 낮은 등급이면 올림, 같거나 높으면 DM·조각 환급
    * @returns {{ type: 'new'|'upgrade'|'refund', id, name, grade, prev?, options, dm?, shards? }}
    */
-  grantPart(id, grade2, rnd = Math.random) {
+  grantPart(id, grade2) {
     const part = partById2(id);
     const floor = minGradeOf(id);
     const g = gradeOf(gradeIndex(floor) > gradeIndex(grade2) ? floor : grade2);
@@ -3763,14 +3828,14 @@ var GrowthMethods = {
     if (!this.owned.has(id)) {
       this.owned.add(id);
       if (g.id !== "common") this.grades[id] = g.id;
-      this.fillOptions(id, g.options, rnd);
+      this.ensureGradeOptions(id);
       gameState.notify();
       return { ...base, type: "new", options: this.optionsOf(id) };
     }
     const prev = this.gradeOf(id);
     if (gradeIndex(g.id) > gradeIndex(prev)) {
       this.grades[id] = g.id;
-      this.fillOptions(id, g.options, rnd);
+      this.ensureGradeOptions(id);
       gameState.notify();
       return { ...base, type: "upgrade", prev, options: this.optionsOf(id) };
     }
@@ -3800,7 +3865,7 @@ var GrowthMethods = {
     gameState.darkMatter -= c.dm;
     this.stones -= c.stones;
     this.grades[id] = c.grade;
-    this.fillOptions(id, gradeOf(c.grade).options);
+    this.ensureGradeOptions(id);
     gameState.notify();
     return { success: true, grade: c.grade, options: this.optionsOf(id) };
   },
@@ -3852,7 +3917,7 @@ var GrowthMethods = {
     const part = this.pickDropPart(character, diff, { prefer: DROP.firstClearGroups[diff] }, rnd);
     if (!part) return null;
     const grade2 = pickWeighted(DROP.grades[diff] || DROP.grades.normal, rnd);
-    return { ...this.grantPart(part.id, grade2, rnd), sure };
+    return { ...this.grantPart(part.id, grade2), sure };
   },
   /** 캐릭터 파츠를 묶음(기본·강화 / 레어 세트 / 유니크 세트 / 레전더리 세트)으로 나눔 */
   dropGroups(character) {
@@ -3864,11 +3929,11 @@ var GrowthMethods = {
   },
   /**
    * 드랍할 파츠 하나: 난이도의 묶음 가중(DROP.poolWeights)에서 묶음을 뽑고 그 안에서 같은 확률.
-   * prefer = 묶음 순서(보스 첫 클리어 — 앞 묶음이 비면 다음), exclude = 뺄 묶음(파견은 유니크 제외)
+   * prefer = 묶음 순서(보스 첫 클리어 — 앞 묶음이 비면 다음)
    */
-  pickDropPart(character, diff, { prefer = null, exclude = [] } = {}, rnd = Math.random) {
+  pickDropPart(character, diff, { prefer = null } = {}, rnd = Math.random) {
     const groups2 = this.dropGroups(character);
-    const usable = (k) => groups2[k] && groups2[k].length && !exclude.includes(k);
+    const usable = (k) => groups2[k] && groups2[k].length;
     let key = prefer ? prefer.find(usable) : null;
     if (!key) {
       const w = Object.fromEntries(Object.entries(DROP.poolWeights[diff] || DROP.poolWeights.normal).filter(([k, v]) => v > 0 && usable(k)));
@@ -3885,7 +3950,7 @@ var GrowthMethods = {
     return s ? { shards: DROP.craftCost[s.tier], dm: DROP.craftDm[s.tier] || 0, grade: minGradeOf(id) } : null;
   },
   /** 조각 + DM으로 세트 파츠 만들기 → 등급 바닥으로 얻음 */
-  craftPart(id, rnd = Math.random) {
+  craftPart(id) {
     const c = this.craftCost(id);
     if (!c) return { success: false, reason: "만들 수 없는 파츠입니다" };
     const lock = this.tierLock(partById2(id));
@@ -3894,7 +3959,7 @@ var GrowthMethods = {
     if (gameState.darkMatter < c.dm) return { success: false, reason: `DM이 부족합니다 (${c.dm.toLocaleString()} DM 필요)` };
     this.shards -= c.shards;
     gameState.darkMatter -= c.dm;
-    const got = this.grantPart(id, c.grade, rnd);
+    const got = this.grantPart(id, c.grade);
     return { success: true, shards: c.shards, dm: c.dm, ...got };
   },
   addCores(n) {
@@ -4203,31 +4268,20 @@ var GrowthMethods = {
     gameState.notify();
     return { success: true, supportCleared };
   },
-  /** 다 끝난 파견 받기: DM·조각·코어 + 30% 확률로 그 캐릭터 파츠(레어 이하) */
-  collectDispatch(index, now = gameNow(), rnd = Math.random) {
+  /** 다 끝난 파견 받기: DM·조각·코어 — 모두 확정, 파츠는 주지 않음 (D-201) */
+  collectDispatch(index, now = gameNow()) {
     const d = this.dispatch[index];
     if (!d) return { success: false, reason: "없는 파견입니다" };
     if (now < d.end) return { success: false, reason: "아직 진행 중입니다" };
     const loot = setPerkOf(Object.fromEntries(Object.entries(this.loadoutFor(d.character)).map(([slot, id]) => [slot, partById2(id)])), "dispatchLoot");
     const base = DISPATCH.reward(d.zone);
-    const r = loot ? {
-      dm: Math.round(base.dm * (1 + loot)),
-      shards: Math.round(base.shards * (1 + loot)),
-      cores: Math.round(base.cores * (1 + loot)),
-      partChance: base.partChance * (1 + loot)
-    } : base;
+    const r = loot ? { dm: Math.round(base.dm * (1 + loot)), shards: Math.round(base.shards * (1 + loot)), cores: Math.round(base.cores * (1 + loot)) } : base;
     this.dispatch.splice(index, 1);
     gameState.darkMatter += r.dm;
     this.shards += r.shards;
     const cores = this.addCores(r.cores);
-    let part = null;
-    if (rnd() < r.partChance) {
-      const top = highestDifficulty(this).id;
-      const pick = this.pickDropPart(d.character, top, { exclude: ["unique", "legendary"] }, rnd);
-      if (pick) part = this.grantPart(pick.id, top === "normal" ? "common" : "rare", rnd);
-    }
     gameState.notify();
-    return { success: true, dm: r.dm, shards: r.shards, cores, part, character: d.character, zone: d.zone, loot };
+    return { success: true, dm: r.dm, shards: r.shards, cores, character: d.character, zone: d.zone, loot };
   }
 };
 
@@ -4504,14 +4558,7 @@ function checkGuestSave(raw, now = Date.now(), { paidPets = [] } = {}) {
   }
   save2.levels = levels;
   if (overLevels) flags.push({ rule: "migration.suspicious.v1", risk: "high", reason: "강화 한도를 넘은 파츠", observed: `${overLevels}개`, expected: "열린 난이도 한도 이하", observedValue: overLevels });
-  const options = obj2(save2.options) || {};
-  for (const [id, list] of Object.entries(options)) {
-    const n = gradeOf(rsParts.gradeOf(id)).options || 0;
-    const clean2 = (Array.isArray(list) ? list : []).filter((o, i, a) => typeof o === "string" && OPTIONS[o] && a.indexOf(o) === i).slice(0, n);
-    if (!ids.has(id) || !clean2.length) delete options[id];
-    else options[id] = clean2;
-  }
-  save2.options = options;
+  save2.options = JSON.parse(JSON.stringify(rsParts.options));
   const pets = obj2(save2.pets);
   if (pets && Array.isArray(pets.owned)) {
     const normalStars = STAGES.reduce((n, s) => n + rs.stage(s.id, "normal").stars.filter(Boolean).length, 0);
@@ -5041,7 +5088,7 @@ function petConditionMet(rules, id) {
   if (p.stars) return STAGES.filter((s) => isZoneReleased(s.zone)).reduce((n, s) => n + rules.starCount(s.id, "normal"), 0) >= p.stars;
   return !!p.stage && rules.stage(p.stage, "normal").cleared;
 }
-function checkSave(prev, next, { rnd = Math.random } = {}) {
+function checkSave(prev, next) {
   const violations = [], spends2 = [], changes = [];
   const bad = (field, reason, extra = {}) => {
     if (violations.length < 40) violations.push({ field, reason, ...extra });
@@ -5096,7 +5143,7 @@ function checkSave(prev, next, { rnd = Math.random } = {}) {
         pay2("PART_BUY", "dark_matter", partPrice(id) || 0, id);
       }
       rules.owned.add(id);
-      rules.ensureGradeOptions(id, rnd);
+      rules.ensureGradeOptions(id);
       changes.push({ type: "part", id, op: "add", grade: rules.gradeOf(id) });
     }
     const ownedOk = (id) => id === "none" || rules.owned.has(id);
@@ -5161,17 +5208,13 @@ function checkSave(prev, next, { rnd = Math.random } = {}) {
           pay2("GRADE_UP", "dark_matter", c.dm, id);
           pay2("GRADE_UP", "stones", c.stones, id);
           rules.grades[id] = c.grade;
-          rules.fillOptions(id, gradeOf(c.grade).options, rnd);
+          rules.ensureGradeOptions(id);
           continue;
         }
         if (cur < tLevel) bad("equipment.levels", "over_max", { ref: id });
         break;
       }
       changes.push({ type: "part", id, op: "level", from: cLevel0, to: tLevel, grade: rules.gradeOf(id) });
-    }
-    for (const [id, list] of Object.entries(obj3(prev.options))) {
-      const sent = arr2(obj3(next.options)[id]);
-      if (arr2(list).some((o, i) => sent[i] !== o)) bad("growth.options", "changed", { ref: id });
     }
     for (const [sk, lv] of Object.entries(obj3(next.skillLevels))) {
       if (!ints(lv, 1, 30)) {
@@ -5743,19 +5786,17 @@ function dispatchStart(save2, body, now) {
   }
   return { save: next, result: { dispatch: next.dispatch, supportCleared: !!r.supportCleared }, delta: {}, items: [] };
 }
-function dispatchCollect(save2, body, now, rnd = Math.random) {
+function dispatchCollect(save2, body, now) {
   const rules = new RulesState(save2);
   if (!Number.isInteger(body.index)) throw badInput("index가 필요합니다");
   const before = { cores: rules.cores, shards: rules.shards };
-  const r = rules.collectDispatch(body.index, now, rnd);
+  const r = rules.collectDispatch(body.index, now);
   if (!r.success) throw notAvailable2(r.reason);
-  const refundDm = r.part && r.part.type === "refund" ? r.part.dm || 0 : 0;
-  const next = writeBack(clone4(save2), rules, r.dm + refundDm);
+  const next = writeBack(clone4(save2), rules, r.dm);
   const granted = {
-    dm: r.dm + refundDm,
+    dm: r.dm,
     shards: rules.shards - before.shards,
     cores: rules.cores - before.cores,
-    part: r.part || null,
     character: r.character,
     zone: r.zone,
     loot: r.loot || 0
@@ -5764,7 +5805,7 @@ function dispatchCollect(save2, body, now, rnd = Math.random) {
     save: next,
     result: { granted, dispatch: next.dispatch },
     delta: { dark_matter: granted.dm, shards: granted.shards, cores: granted.cores },
-    items: r.part && r.part.id ? [{ type: "part", id: r.part.id, grade: r.part.grade, op: r.part.type === "refund" ? "refund" : "add" }] : []
+    items: []
   };
 }
 function petOfflineBonus(save2) {
@@ -6409,10 +6450,10 @@ function register9(router2) {
 }
 
 // sql/balance_verify.sql
-var balance_verify_default = "-- 잔고 검사 (D-164) — 매일 00:30 KST 하루 Cron. 어제 상태가 바뀐 유저만:\n--   마지막 스냅샷 잔고 + 그 뒤 판 보상·원장 증감 합 = 지금 잔고 인지 확인하고, 다른 것만 돌려줌 → Worker가 audit_flags(economy.balance_mismatch.v1)\n-- 바인딩: ?1 = 검사 시작 시각(ms) — 이 뒤에 상태가 바뀐 유저만\nWITH active AS (\n    SELECT user_id FROM user_state WHERE updated_at >= ?1\n), cp AS (\n    SELECT c.user_id, c.week, c.balances, c.battle_cursor, c.ledger_cursor\n      FROM balance_checkpoints c JOIN active a ON a.user_id = c.user_id\n     WHERE c.week = (SELECT max(c2.week) FROM balance_checkpoints c2 WHERE c2.user_id = c.user_id)\n), deltas AS (\n    SELECT b.user_id, b.currency_delta AS d FROM battle_logs b JOIN cp ON cp.user_id = b.user_id AND b.id > cp.battle_cursor\n    UNION ALL\n    SELECT l.user_id, l.currency_delta FROM asset_ledger l JOIN cp ON cp.user_id = l.user_id AND l.id > cp.ledger_cursor\n), sums AS (\n    SELECT x.user_id, j.key AS currency, sum(j.value::bigint) AS amount\n      FROM deltas x, jsonb_each_text(x.d) j GROUP BY x.user_id, j.key\n), k(currency) AS (\n    VALUES ('dark_matter'), ('shards'), ('cores'), ('stones'), ('spent_stars'), ('star_count')\n), cmp AS (\n    SELECT cp.user_id, cp.week, k.currency,\n           coalesce((cp.balances ->> k.currency)::bigint, 0) + coalesce(u.amount, 0) AS expected,\n           CASE k.currency WHEN 'dark_matter' THEN s.dark_matter WHEN 'shards' THEN s.shards WHEN 'cores' THEN s.cores\n                           WHEN 'stones' THEN s.stones WHEN 'spent_stars' THEN s.spent_stars ELSE s.star_count END AS actual\n      FROM cp CROSS JOIN k JOIN user_state s ON s.user_id = cp.user_id\n      LEFT JOIN sums u ON u.user_id = cp.user_id AND u.currency = k.currency\n)\nSELECT user_id, week, currency, expected, actual, actual - expected AS diff\n  FROM cmp WHERE actual <> expected\n ORDER BY user_id, currency;\n";
+var balance_verify_default = "-- 잔고 검사 (D-164) — 매일 00:30 KST 하루 Cron. 어제 상태가 바뀐 유저만:\r\n--   마지막 스냅샷 잔고 + 그 뒤 판 보상·원장 증감 합 = 지금 잔고 인지 확인하고, 다른 것만 돌려줌 → Worker가 audit_flags(economy.balance_mismatch.v1)\r\n-- 바인딩: ?1 = 검사 시작 시각(ms) — 이 뒤에 상태가 바뀐 유저만\r\nWITH active AS (\r\n    SELECT user_id FROM user_state WHERE updated_at >= ?1\r\n), cp AS (\r\n    SELECT c.user_id, c.week, c.balances, c.battle_cursor, c.ledger_cursor\r\n      FROM balance_checkpoints c JOIN active a ON a.user_id = c.user_id\r\n     WHERE c.week = (SELECT max(c2.week) FROM balance_checkpoints c2 WHERE c2.user_id = c.user_id)\r\n), deltas AS (\r\n    SELECT b.user_id, b.currency_delta AS d FROM battle_logs b JOIN cp ON cp.user_id = b.user_id AND b.id > cp.battle_cursor\r\n    UNION ALL\r\n    SELECT l.user_id, l.currency_delta FROM asset_ledger l JOIN cp ON cp.user_id = l.user_id AND l.id > cp.ledger_cursor\r\n), sums AS (\r\n    SELECT x.user_id, j.key AS currency, sum(j.value::bigint) AS amount\r\n      FROM deltas x, jsonb_each_text(x.d) j GROUP BY x.user_id, j.key\r\n), k(currency) AS (\r\n    VALUES ('dark_matter'), ('shards'), ('cores'), ('stones'), ('spent_stars'), ('star_count')\r\n), cmp AS (\r\n    SELECT cp.user_id, cp.week, k.currency,\r\n           coalesce((cp.balances ->> k.currency)::bigint, 0) + coalesce(u.amount, 0) AS expected,\r\n           CASE k.currency WHEN 'dark_matter' THEN s.dark_matter WHEN 'shards' THEN s.shards WHEN 'cores' THEN s.cores\r\n                           WHEN 'stones' THEN s.stones WHEN 'spent_stars' THEN s.spent_stars ELSE s.star_count END AS actual\r\n      FROM cp CROSS JOIN k JOIN user_state s ON s.user_id = cp.user_id\r\n      LEFT JOIN sums u ON u.user_id = cp.user_id AND u.currency = k.currency\r\n)\r\nSELECT user_id, week, currency, expected, actual, actual - expected AS diff\r\n  FROM cmp WHERE actual <> expected\r\n ORDER BY user_id, currency;\r\n";
 
 // sql/balance_checkpoint.sql
-var balance_checkpoint_default = "-- 주간 잔고 스냅샷 (D-164) — 매주 월요일 00:30 KST, 하루 Cron에서. 지난 7일 안에 상태가 바뀐 유저만.\n-- 바인딩: ?1 = 이번 주 월요일 'YYYY-MM-DD', ?2 = 지금(ms), ?3 = 7일 전(ms)\nINSERT INTO balance_checkpoints (user_id, week, balances, battle_cursor, ledger_cursor, created_at)\nSELECT s.user_id, ?1,\n       jsonb_build_object('dark_matter', s.dark_matter, 'shards', s.shards, 'cores', s.cores, 'stones', s.stones,\n                   'spent_stars', s.spent_stars, 'star_count', s.star_count),\n       (SELECT coalesce(max(id), 0) FROM battle_logs),\n       (SELECT coalesce(max(id), 0) FROM asset_ledger),\n       ?2\n  FROM user_state s\n WHERE s.updated_at >= ?3\nON CONFLICT DO NOTHING;\n";
+var balance_checkpoint_default = "-- 주간 잔고 스냅샷 (D-164) — 매주 월요일 00:30 KST, 하루 Cron에서. 지난 7일 안에 상태가 바뀐 유저만.\r\n-- 바인딩: ?1 = 이번 주 월요일 'YYYY-MM-DD', ?2 = 지금(ms), ?3 = 7일 전(ms)\r\nINSERT INTO balance_checkpoints (user_id, week, balances, battle_cursor, ledger_cursor, created_at)\r\nSELECT s.user_id, ?1,\r\n       jsonb_build_object('dark_matter', s.dark_matter, 'shards', s.shards, 'cores', s.cores, 'stones', s.stones,\r\n                   'spent_stars', s.spent_stars, 'star_count', s.star_count),\r\n       (SELECT coalesce(max(id), 0) FROM battle_logs),\r\n       (SELECT coalesce(max(id), 0) FROM asset_ledger),\r\n       ?2\r\n  FROM user_state s\r\n WHERE s.updated_at >= ?3\r\nON CONFLICT DO NOTHING;\r\n";
 
 // src/archive.js
 var CHUNK = 1e4;

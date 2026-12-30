@@ -36,7 +36,7 @@ def run(ctx):
     ctx.check(not st['legBuy'] and st['legDrop'] and st['legGrade'] == 'legendary' and st['rareBuy'],
               '레전더리 세트: DM 구매 없음·드랍 전용·등급 바닥 레전더리, 레어 ③은 DM 구매', str(st))
 
-    # ---- 드랍 묶음: 나이트메어에 레전더리 20%, 보스 첫 클리어는 레전더리부터, 파견은 빼고, 조각 200 ----
+    # ---- 드랍 묶음: 나이트메어에 레전더리 20%, 보스 첫 클리어는 레전더리부터, 조각 200 ----
     st = g.js("""const G = await import('/js/engine_v2/growth_v2.js');
         const groups = progress.dropGroups('kaiju');
         let seq = 0; const rnd = () => { seq = (seq * 9301 + 49297) % 233280; return seq / 233280; };
@@ -44,13 +44,11 @@ def run(ctx):
         const { dropGroupOf } = await import('/js/engine_v2/sets_v2.js');
         for (let i = 0; i < 2000; i++) picks[dropGroupOf(progress.pickDropPart('kaiju', 'nightmare', {}, rnd))]++;
         const first = progress.pickDropPart('kaiju', 'nightmare', { prefer: G.DROP.firstClearGroups.nightmare }, rnd);
-        let disp = 0;
-        for (let i = 0; i < 400; i++) { const p = progress.pickDropPart('kaiju', 'nightmare', { exclude: ['unique', 'legendary'] }, rnd); if (['unique', 'legendary'].includes(dropGroupOf(p))) disp++; }
         const craft = progress.craftCost('arm_kaiju_m');
-        return { leg: groups.legendary.length, picks, first: dropGroupOf(first), disp, craft, w: G.DROP.poolWeights.nightmare };""")
+        return { leg: groups.legendary.length, picks, first: dropGroupOf(first), craft, w: G.DROP.poolWeights.nightmare };""")
     p = st['picks']
-    ctx.check(st['leg'] == 8 and 0.15 < p['legendary'] / 2000 < 0.25 and st['first'] == 'legendary' and st['disp'] == 0,
-              '드랍: 나이트메어 레전더리 약 20%, 보스 첫 클리어는 레전더리 세트, 파견은 유니크·레전더리 빠짐', str(st))
+    ctx.check(st['leg'] == 8 and 0.15 < p['legendary'] / 2000 < 0.25 and st['first'] == 'legendary',
+              '드랍: 나이트메어 레전더리 약 20%, 보스 첫 클리어는 레전더리 세트', str(st))
     ctx.check(st['craft'] and st['craft']['shards'] == 200 and st['craft']['dm'] == 200000 and st['craft']['grade'] == 'legendary', '조각 제작: 레전더리 조각 200 + DM 20만 → 레전더리 등급', str(st['craft']))
 
     # ---- 세트마다 전투 ----

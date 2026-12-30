@@ -158,12 +158,10 @@ class Rec:
         return done and win
 
     def equip(self, build, lv, grade, top=False):
-        """파츠 네 부위를 끼고 성장 값을 맞춤. top이면 옵션 8개 · 스킬 Lv5 · 전술 모듈 2개(Lv3)까지 — 모두 게임 안에서 키울 수 있는 값"""
+        """파츠 네 부위를 끼고 성장 값을 맞춤. 옵션은 등급대로 붙는 고정 옵션(D-200). top이면 스킬 Lv5 · 전술 모듈 2개(Lv3)까지 — 모두 게임 안에서 키울 수 있는 값"""
         head, body, arm, leg = BUILDS[build]
-        opts = ['siege', 'swift'] * 4 if top else []
-        self.js(f"""const ids = ['{arm}', '{head}', '{body}', '{leg}'], opts = {opts};
-            ids.forEach(id => {{ progress.owned.add(id); progress.levels[id] = {lv}; if ('{grade}') progress.grades[id] = '{grade}'; progress.options[id] = []; }});
-            opts.forEach((o, i) => progress.options[ids[i % 4]].push(o));
+        self.js(f"""const ids = ['{arm}', '{head}', '{body}', '{leg}'];
+            ids.forEach(id => {{ progress.owned.add(id); progress.levels[id] = {lv}; if ('{grade}') progress.grades[id] = '{grade}'; progress.ensureGradeOptions(id); }});
             const {{ PART_SKILL }} = await import('/js/engine_v2/skills_v2.js');
             ids.forEach(id => {{ if (PART_SKILL[id]) progress.skillLevels[PART_SKILL[id]] = {5 if top else 1}; }});
             const mods = {['orbital', 'repair'] if top else []};
@@ -302,9 +300,13 @@ def extra_scenes(r, page, smoke):
     r.wait(4)
     r.js("const { closeAccount } = await import('/js/ui_v2/account_v2.js'); closeAccount();")
     r.wait(1)
-    r.js("window.madOverlordGameV2.switchScreen('lab');")
+    r.js("gameState.resetCartToEquipped(); window.madOverlordGameV2.switchScreen('lab');")   # 메뉴의 연구소 단추와 같게 — 지금 장착한 파츠에서 시작
     r.mark('연구소', '파츠 장착 · 강화')
-    r.wait(6)
+    r.wait(3.5)
+    # 파츠 하나를 고르면 그 파츠에 정해진 옵션이 보임 (D-200 — 얻기 전에도 보임)
+    page.locator('#parts-grid-v2 .v2-partcard').first.click()
+    r.mark('연구소 — 파츠 고르기', '파츠마다 정해진 옵션 표시 (무작위 아님)')
+    r.wait(4)
     r.to_menu()
     r.js("const { openShop } = await import('/js/ui_v2/shop_v2.js'); openShop('menu');")
     page.wait_for_selector('.v2-shop', timeout=10000)
@@ -321,7 +323,7 @@ def extra_scenes(r, page, smoke):
     page.locator('.v2-settings [data-act="prob"]').scroll_into_view_if_needed()
     r.wait(1)
     page.click('.v2-settings [data-act="prob"]')
-    r.mark('확률 정보', '파츠 옵션 · 등급 · 드랍 확률 표시')
+    r.mark('확률 정보', '파츠 옵션 · 파견 보상은 확정 · 판 클리어 보상의 확률 표시')
     r.wait(4)
     page.mouse.wheel(0, 700)
     r.wait(4)
