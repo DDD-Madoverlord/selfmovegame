@@ -1,7 +1,7 @@
 """앱의 구글 로그인 (googleSignIn_v2.js, D-194) — 기기 쪽은 가짜로 바꿔 끼우고 게임 쪽 흐름만 확인.
 - 기기 플러그인의 결과 · 오류 코드 → 토큰 · cancel · no_account · google · not_ready
 - 연동: 앱에서는 기기 계정 창 → 구글 ID 토큰을 Supabase로 보내 확인 → 그 로그인으로 게임 서버를 부름. 취소하면 아무 데도 보내지 않음
-- 웹은 구글 화면으로 갔다가 돌아오는 방식이라 supabase/tests/browser_cloud.py가 확인. 진짜 기기 · 구글 화면은 사람이 확인."""
+- 개발 PC의 브라우저에는 구글 로그인이 없음 → '준비 중'(not_ready), 구글 · Supabase 어디로도 보내지 않음 (D-204). 진짜 기기 · 구글 화면은 사람이 확인."""
 
 MOD = "const gs = await import('/js/engine_v2/googleSignIn_v2.js');"
 
@@ -53,15 +53,17 @@ def run(ctx):
             sent.push([url.pathname + url.search, o.body ? JSON.parse(o.body) : null, new Headers(o.headers).get('authorization')]);
             const body = url.pathname === '/auth/v1/token' ? { access_token: 'A1', refresh_token: 'R1', expires_in: 3600 } : { ok: false, error: { code: 'ACCOUNT_RESTRICTED', message: 'x' } };
             return new Response(JSON.stringify(body), { status: body.access_token ? 200 : 403, headers: { 'content-type': 'application/json' } }); };
+        const pc = await cloudAuthProvider.linkGoogle(), pcSent = sent.length;
         window.Capacitor = { isNativePlatform: () => true, Plugins: { GoogleSignIn: { signIn: async () => ({ idToken: 'x.y.z' }) } } };
         const r1 = await cloudAuthProvider.linkGoogle(), first = sent.splice(0);
         window.Capacitor.Plugins.GoogleSignIn.signIn = async () => { await new Promise(r => setTimeout(r, 1700)); throw Object.assign(new Error('취소'), { code: 'CANCELED' }); };
-        const r2 = await cloudAuthProvider.linkGoogle(), second = sent.length, stay = !location.href.includes('authorize');
+        const r2 = await cloudAuthProvider.linkGoogle(), second = sent.length;
         window.fetch = realFetch; delete window.madOverlordSupabase; apiv._resetApiBase(); if (keep === undefined) delete window.Capacitor; else window.Capacitor = keep;
-        return { r1, token: first[0], next: [first[1]?.[0].split('?')[0], first[1]?.[2]], n: first.length, r2, second, stay };""")
+        return { r1, token: first[0], next: [first[1]?.[0].split('?')[0], first[1]?.[2]], n: first.length, r2, second, pc, pcSent };""")
+    ctx.check(st['pc'] == {'status': 'error', 'reason': 'not_ready'} and st['pcSent'] == 0, "개발 PC: 구글 로그인 기능이 없음 → '준비 중' · 아무 데도 보내지 않음", str(st))
     ctx.check(st['token'][:2] == ['/auth/v1/token?grant_type=id_token', {'provider': 'google', 'id_token': 'x.y.z'}] and st['next'] == ['/functions/v1/api/v1/auth/check', 'Bearer A1'],
               '앱 연동: 구글 ID 토큰을 Supabase로 확인 → 그 로그인으로 게임 서버를 부름', str(st))
-    ctx.check(st['r1'] == {'status': 'error', 'reason': 'restricted'} and st['r2'] == {'status': 'error', 'reason': 'cancel'} and st['second'] == 0 and st['stay'], '앱 연동: 취소하면 아무 데도 보내지 않음 · 웹 로그인 화면으로 가지 않음', str(st))
+    ctx.check(st['r1'] == {'status': 'error', 'reason': 'restricted'} and st['r2'] == {'status': 'error', 'reason': 'cancel'} and st['second'] == 0, '앱 연동: 취소하면 아무 데도 보내지 않음', str(st))
 
     # ---- 계정 화면 문구 · 바깥 요청 ----
     st = g.js("""const src = await (await fetch('/js/ui_v2/account_v2.js')).text();

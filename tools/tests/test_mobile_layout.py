@@ -1,4 +1,5 @@
-"""휴대폰 배치 (Q-015 모바일 가독성 — 메인 시안 B · 전투 시안 A): 휴대폰·태블릿(손가락이 주 입력)이면 자동으로 켜지고, PC는 창 크기와 상관없이 그대로 (D-099)."""
+"""휴대폰 배치 (Q-015 모바일 가독성 — 메인 시안 B · 전투 시안 A): 앱은 늘 이 배치. 개발 PC에서는 손가락이 주 입력(크롬 기기 모드)이거나 주소 ?ui=mobile일 때,
+마우스면 창 크기와 상관없이 PC 배치 (D-099 · 고르는 설정은 뺌 D-204)."""
 
 # 보이는 글자마다 실제 화면 크기(계산된 글자 크기 × 화면 위 크기 / 배치 크기 — 게임 판 배율·zoom 모두 반영)를 재서 11px보다 작은 글자 수 (MD/화면UI.MD 2-2 측정과 같은 방식)
 SMALL_TEXT = """(sel) => {
@@ -222,16 +223,12 @@ def run(ctx):
     g.key('Escape')
     g.wait(300)
 
-    # ---- 태블릿(터치)도 휴대폰 배치, 설정 'PC'로 고정하면 예전 배치 ----
+    # ---- 태블릿(터치)도 휴대폰 배치 ----
     g.page.set_viewport_size({'width': 1180, 'height': 820})
     g.wait(300)
     ctx.check(g.js("return document.body.classList.contains('v2-mobile');"), '태블릿(터치) 1180×820: 휴대폰 배치')
-    g.js("settings.set('layout', 'pc');")
-    g.wait(200)
-    ctx.check(not g.js("return document.body.classList.contains('v2-mobile');"), "설정 '화면 배치 → PC': 터치 기기에서도 PC 배치")
-    g.js("settings.set('layout', 'auto');")
 
-    # 휴대폰 웹: 숨겨 둔 '가로로 돌려 주세요' 창(role=dialog)이 있어도 첫 성장 뒤 소개 말풍선(방치 보상)이 뜸
+    # 숨겨 둔 창(role=dialog)이 있어도 첫 성장 뒤 소개 말풍선(방치 보상)이 뜸
     g.page.set_viewport_size({'width': 800, 'height': 360})
     g.wait(300)
     st = g.js("""const router = window.madOverlordGameV2;
@@ -239,12 +236,13 @@ def run(ctx):
         progress.stages = { '1-1': { stars: [true, true, true], cleared: true, bestTime: 1 } };   // 방치 보상은 1-1을 깨면 열림
         progress.loadOffline(null); progress.addOfflineTime(Date.now() - 600000, Date.now()); progress.save();
         document.querySelectorAll('.v2-coach').forEach(n => n.remove());
-        router.switchScreen('menu'); router.tutorialUi.update();
-        return { portrait: !!document.querySelector('.v2-mobile-web__portrait[role="dialog"][hidden]'), next: progress.tutorial.introSeen.join(), coach: document.querySelector('.v2-coach')?.textContent || '' };""")
-    ctx.check(st['portrait'] and st['next'] == 'offline' and st['coach'], "휴대폰 웹: 숨긴 '가로로 돌려 주세요' 창이 있어도 소개 말풍선이 뜸", str(st))
+        const kept = Object.assign(document.createElement('div'), { hidden: true }); kept.setAttribute('role', 'dialog'); document.body.append(kept);
+        router.switchScreen('menu'); router.tutorialUi.update(); kept.remove();
+        return { next: progress.tutorial.introSeen.join(), coach: document.querySelector('.v2-coach')?.textContent || '' };""")
+    ctx.check(st['next'] == 'offline' and st['coach'], '숨겨 둔 창이 있어도 소개 말풍선이 뜸', str(st))
     g.js("document.querySelectorAll('.v2-coach').forEach(n => n.remove());")
 
-    # ---- PC(마우스)는 창 크기와 상관없이 예전 배치, 설정 '휴대폰'으로 고정하면 휴대폰 배치 ----
+    # ---- PC(마우스)는 창 크기와 상관없이 예전 배치 ----
     p = ctx.game(fresh=True, viewport=(800, 360))
     p.enter_v2()
     ctx.check(not p.js("return document.body.classList.contains('v2-mobile');"), 'PC 작은 창 800×360: 예전 배치 그대로 (휴대폰 크기여도 마우스면 PC)')
@@ -262,9 +260,15 @@ def run(ctx):
               'PC: 연구소·결과 화면은 예전 그대로 (게임 판 배율, [스킬] 단추 없음, 결과 묶음 없음)', str(st))
     p.js("window.madOverlordGameV2.switchScreen('menu');")
     p.wait(300)
-    p.js("settings.set('layout', 'mobile');")
-    p.wait(200)
-    ctx.check(p.js("return document.body.classList.contains('v2-mobile');"), "설정 '화면 배치 → 휴대폰': PC에서도 휴대폰 배치")
-    p.js("settings.set('layout', 'auto');")
-    p.wait(200)
-    ctx.check(not p.js("return document.body.classList.contains('v2-mobile');"), "설정 '화면 배치 → 자동': PC는 다시 예전 배치")
+
+    # ---- 주소 ?ui=로 고정 (개발 · 검사용) · 앱은 늘 휴대폰 배치 · 고르는 설정은 없음 (D-204) ----
+    def mobile_at(game, query):
+        game.page.goto(f'{game.base}/index.html?openGroups=1&skipTitle=1{query}')
+        game.enter_v2()
+        return game.js("return document.body.classList.contains('v2-mobile');")
+    st = [mobile_at(p, '&ui=mobile'), mobile_at(g, '&ui=pc'), mobile_at(p, '')]
+    ctx.check(st == [True, False, False], '개발 PC 주소: ?ui=mobile이면 휴대폰 배치, ?ui=pc면 터치 기기에서도 PC 배치, 없으면 마우스는 PC 배치', str(st))
+    ctx.check(p.js("(await import('/js/ui_v2/settingsPanel_v2.js')).openSettings(); return !document.querySelector('.v2-settings').textContent.includes('화면 배치');"),
+              "설정 창: '화면 배치' 줄 없음")
+    p.page.add_init_script('window.madOverlordApp = true;')
+    ctx.check(mobile_at(p, '') and mobile_at(p, '&ui=pc'), '앱: 마우스가 달린 기기여도 · 주소에 무엇이 붙어도 휴대폰 배치')

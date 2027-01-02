@@ -2,9 +2,10 @@
 Android 앱(Capacitor WebView)에 넣을 게임 파일 모으기 → app/www/ (D-073)
 
 실행: app 폴더에서  python build_www.py      (npm run sync / npm run apk 가 이것부터 부름)
-웹판: app 폴더에서  python build_www.py --web → app/web/ (Cloudflare Pages 정적 호스팅용)
-  같은 복사 규칙·WebP 캐시를 쓰고 v2로 바로 들어가지만 앱 표시·업데이트 주소는 넣지 않는다.
-  SNS meta·_headers를 넣고 무료 파일 한도를 검사한다. Gradle 동기화·배포는 하지 않는다.
+  --feed ""        플레이판 (업데이트 주소 · 시험용 소리 묶음 없음) — release.py --play가 부름
+  --review         등급 심사용 표시 (메뉴 아이콘 5번 잠금 해제만) — release.py --review가 부름
+  --server dev     개발 서버에 붙음
+  웹판(--web)은 없어졌다 — 게임은 Android 앱으로만 낸다 (D-204).
 
 - 저장소 맨 위의 index.html · index.css · ui_v2.css · ui_v2_mobile.css · js/ · assets/ 를 복사한다.
 - 게임이 읽지 않는 원본 그림은 뺀다: 폴더 이름이 src · png · _sets_tmp 인 곳, *_raw.png · *_gemini.png (Gemini 원본, 약 450MB).
@@ -14,7 +15,7 @@ Android 앱(Capacitor WebView)에 넣을 게임 파일 모으기 → app/www/ (D
 - 앱 용량 100MB 아래 (D-162, 2026-12-13): 그림 · 배경음 · 로고 영상을 빌드 때 다시 압축한다(아래 IMG_RULES · MEDIA_RULES,
   저장소 원본은 그대로). 앱판은 구역 배경음 · 스토리 인트로 2~10(REMOTE)을 앱에 넣지 않고 app/remote/에 따로 모아
   서버(--assets 주소, 없으면 업데이트 정보 주소의 폴더)에 올리게 한다 — 앱은 처음 쓸 때 받아 둠
-  (js/engine_v2/remoteAssets_v2.js · RemoteFilesPlugin.java). 웹판은 모두 넣는다(웹판이 곧 그 서버가 될 수 있음).
+  (js/engine_v2/remoteAssets_v2.js · RemoteFilesPlugin.java).
   --bundle-remote: 앱판에도 모두 넣음(예전처럼).
 - 변환 캐시는 app/_webp_cache/에 보관하며, --no-webp로 원본 복사를 비교할 수 있다(이때는 다시 압축도 안 함).
 - 버전: js/version_v2.js의 VERSION·BUILD로 android/app/build.gradle의 versionName·versionCode를 맞춘다 (D-074).
@@ -22,9 +23,6 @@ Android 앱(Capacitor WebView)에 넣을 게임 파일 모으기 → app/www/ (D
   없으면 넣지 않음 → 앱은 GitHub 최신 릴리스를 읽음. --feed <주소> 또는 --config <설정 파일>로 바꿀 수 있음(시험용).
 """
 from concurrent.futures import ProcessPoolExecutor
-from html import escape
-from io import BytesIO
-from itertools import repeat
 import hashlib
 import json
 import os
@@ -36,8 +34,6 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 OUT = os.path.join(HERE, 'www')
-WEB_OUT = os.path.join(HERE, 'web')
-WEB_REVIEW_OUT = os.path.join(HERE, 'web_review')   # 심사용 웹판 (--web --review) — 공개 주소에 올리지 않음
 WEBP_CACHE = os.path.join(HERE, '_webp_cache')
 REMOTE_OUT = os.path.join(HERE, 'remote')   # 앱 밖에 둘 파일 (서버에 경로 그대로 올림)
 WEBP_WORKERS = min(8, os.cpu_count() or 1)
@@ -74,60 +70,27 @@ SKIP_PATHS = {'assets/audio/bgm/main', 'assets/audio/bgm/stage', 'assets/audio/s
               'assets/sprites/parts/doll/concepts'}   # 인형사 레전더리 콘셉트 원본 (게임이 안 읽음, 3.2MB — D-162)
 
 MODE_STYLE = '<style>#screen-mode-selector{display:none!important}</style>'
-APP_HEAD = MODE_STYLE + '<script>window.madOverlordApp = true;</script>'
 # 기존 모드 선택 스크립트(모듈) 뒤에 실행 → v2 버튼을 눌러 main_v2.js를 불러옴
 # (12-26부터 index.html이 스스로 v2로 들어가 선택 화면을 지움 — 단추가 없으면 아무것도 하지 않음. 주소에 ?mode=select가 붙어도 앱은 v2로)
 APP_BOOT = '<script type="module">document.getElementById("btn-select-v2")?.click();</script>'
-WEB_DESCRIPTION = '로봇·괴수·이형의 군단을 조립해 싸우는 자동 전투 게임'
-WEB_IMAGE = ''   # 미리보기 그림이 정해지면 전체 주소를 넣음
-WEB_HEADERS = '''/assets/*
-  Cache-Control: public, max-age=86400
-/index.html
-  Cache-Control: no-cache
-/
-  Cache-Control: no-cache
-/js/*
-  Cache-Control: no-cache
-/*.css
-  Cache-Control: no-cache
-/*
-  X-Content-Type-Options: nosniff
-  Referrer-Policy: strict-origin-when-cross-origin
-'''
-# 심사용 웹판: 검색에 걸리지 않게 ('/*' 묶음에 이어 붙음 — 12-28, 심사 전용 주소에 따로 올림)
-REVIEW_HEADERS = '''  X-Robots-Tag: noindex, nofollow, noarchive
-'''
+# 없어진 옵션 — 모르고 쓰면 다른 묶음이 나오므로 복사하기 전에 멈춤
+GONE = {
+    '--web': '웹판은 만들지 않습니다. 게임은 Android 앱으로만 냅니다 (D-204). 등급 심사에 낸 웹판(b38)을 다시 만들어야 하면 커밋 0534160에서 하세요.',
+    '--dev-tools': '웹판에만 쓰던 옵션이라 없어졌습니다 (D-204). 시험 기능은 개발판 앱과 개발 PC에서 그대로 열립니다.',
+    '--api': '서버가 Supabase로 바뀌어 --server dev를 씁니다 (D-194).',
+    '--google-real': '서버가 Supabase로 바뀌어 --server dev를 씁니다 (D-194).',
+}
 
 
-def web_head():
-    head = MODE_STYLE + '\n<meta property="og:title" content="매드 오버로드">'
-    head += f'\n<meta property="og:description" content="{escape(WEB_DESCRIPTION, quote=True)}">'
-    head += '\n<meta property="og:type" content="website">'
-    head += '\n<meta name="twitter:card" content="summary">'
-    if WEB_IMAGE:
-        head += f'\n<meta property="og:image" content="{escape(WEB_IMAGE, quote=True)}">'
-    return head
+def opt(name):
+    """명령에 적은 값 (--이름 값). 없으면 None"""
+    return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else None
 
 
-def check_web_limits(out):
-    files = []
-    errors = []
-    for dirpath, dirnames, filenames in os.walk(out):
-        dirnames.sort()
-        for name in sorted(filenames):
-            path = os.path.join(dirpath, name)
-            size = os.path.getsize(path)
-            rel = os.path.relpath(path, out)
-            files.append((rel, size))
-            if size > 25 * 1048576:
-                errors.append(f'파일 크기 초과: {rel} ({size / 1048576:.2f} MiB > 25 MiB)')
-    if len(files) > 20000:
-        errors.append(f'파일 수 초과: {len(files)}개 > 20000개 · 한도를 넘긴 파일:')
-        errors.extend(rel for rel, size in files[20000:])
-    if errors:
-        print('\n'.join(errors), file=sys.stderr)
-        sys.exit(1)
-    return len(files), sum(size for rel, size in files)
+def config():
+    """설정 파일(--config, 기본 update.local.json — 저장소에 올리지 않음). 없으면 빈 값"""
+    path = opt('--config') or os.path.join(HERE, 'update.local.json')
+    return json.load(open(path, encoding='utf-8')) if os.path.exists(path) else {}
 
 
 def read_version():
@@ -149,13 +112,9 @@ def sync_gradle(version, build):
 
 
 def update_feed():
-    """앱에 넣을 업데이트 정보 주소 — --feed > 설정 파일(--config, 기본 update.local.json)의 feed > 없음"""
-    if '--feed' in sys.argv:
-        return sys.argv[sys.argv.index('--feed') + 1]
-    cfg = sys.argv[sys.argv.index('--config') + 1] if '--config' in sys.argv else os.path.join(HERE, 'update.local.json')
-    if os.path.exists(cfg):
-        return json.load(open(cfg, encoding='utf-8')).get('feed') or None
-    return None
+    """앱에 넣을 업데이트 정보 주소 — --feed(빈 값 '' = 플레이판) > 설정 파일의 feed > 없음(None)"""
+    feed = opt('--feed')
+    return feed if feed is not None else config().get('feed') or None
 
 
 def keep(name):
@@ -165,13 +124,10 @@ def keep(name):
 def remote_base():
     """앱 밖 파일을 받을 주소(끝에 /) — --assets > (--feed를 주면) 그 주소의 폴더 > 설정 파일의 "assets" > 설정의 feed 폴더 > 없음(None)
     플레이판(release.py --play)은 --feed ""라 --assets를 따로 주지 않으면 모두 앱에 넣음"""
-    if '--assets' in sys.argv:
-        base = sys.argv[sys.argv.index('--assets') + 1]
-    else:
-        cfg = sys.argv[sys.argv.index('--config') + 1] if '--config' in sys.argv else os.path.join(HERE, 'update.local.json')
-        conf = json.load(open(cfg, encoding='utf-8')) if os.path.exists(cfg) and '--feed' not in sys.argv else {}
+    base = opt('--assets')
+    if base is None:
         feed = update_feed()
-        base = conf.get('assets') or (feed.rsplit('/', 1)[0] if feed else '')
+        base = (config().get('assets') if opt('--feed') is None else None) or (feed.rsplit('/', 1)[0] if feed else '')
     if not base:
         return None
     if not re.match(r'^(https://[^/]+|http://(localhost|127\.0\.0\.1)(:\d+)?)(/|$)', base):
@@ -331,62 +287,64 @@ def server_of(name):
     return {'url': pick('url'), 'key': pick('publishableKey')}
 
 
-def main():
-    web = '--web' in sys.argv
-    review = '--review' in sys.argv   # 등급 심사용 (D-175 · 웹판은 D-177): 공개 웹판 폴더와 섞이지 않게 따로 둠
-    out = (WEB_REVIEW_OUT if review else WEB_OUT) if web else OUT
-    # 소리 묶음 견주기(sfx_new/)는 시험 기능이 열리는 빌드에서만 고를 수 있음 (D-174, js/engine_v2/devGate_v2.js) — 플레이판 · 공개 웹판에는 넣지 않음
-    play = not web and '--feed' in sys.argv and sys.argv[sys.argv.index('--feed') + 1] == ''
-    if play or (web and '--dev-tools' not in sys.argv):
-        SKIP_PATHS.add('assets/audio/sfx_new')
-    webp = '--no-webp' not in sys.argv
-    base = None if web or '--bundle-remote' in sys.argv else remote_base()
-    st = copy_files(out, webp, REMOTE_OUT if base else None)
-    index = os.path.join(out, 'index.html')
-    html = open(index, encoding='utf-8').read()
-    if '</head>' not in html or '</body>' not in html:
-        sys.exit('index.html에 </head> 또는 </body>가 없음')
-    head = web_head() if web else APP_HEAD
-    if web and '--dev-tools' in sys.argv:   # 팀만 보는 웹판: 시험 모드 · 밸런스 패널을 엶 (js/engine_v2/devGate_v2.js). 공개 웹판 · 플레이판에는 넣지 않음
-        head += '<script>window.madOverlordDevTools = true;</script>'
-    if review:   # 등급 심사용 묶음: 잠금 해제(메뉴 아이콘 5번)만 엶 (js/engine_v2/devGate_v2.js reviewBuild, D-175). 플레이판 · 공개 웹판에는 넣지 않음
-        head += '<script>window.madOverlordReview = true;</script>'
+def flag(name, value, **kw):
+    """게임이 읽는 표시 하나 → <script>window.이름 = 값;</script>"""
+    return f'<script>window.{name} = {json.dumps(value, **kw)};</script>'
+
+
+def head_of(feed, base, remote):
+    """index.html의 </head> 앞에 넣을 것 — 앱 표시와 이 묶음의 설정"""
+    head = MODE_STYLE + flag('madOverlordApp', True)
+    if '--review' in sys.argv:   # 등급 심사용 묶음: 잠금 해제(메뉴 아이콘 5번)만 엶 (js/engine_v2/devGate_v2.js reviewBuild, D-175). 플레이판에는 넣지 않음
+        head += flag('madOverlordReview', True)
     # 서버에 붙는 묶음 (D-194): --server dev = 개발용 Supabase 프로젝트 → 게임이 시작부터 서버를 씀(api_v2.js window.madOverlordSupabase).
     # 없으면 서버 없이(연동은 '준비 중'). 내부 테스트용 플레이 묶음만 개발 서버로 — 정식 출시 묶음은 운영 프로젝트가 생긴 뒤 --server prod를 추가해서 (release.py가 이름에 표시)
-    if '--api' in sys.argv or '--google-real' in sys.argv:
-        sys.exit('--api · --google-real은 없어졌습니다. 서버가 Supabase로 바뀌어 --server dev를 씁니다 (D-194).')
     if '--server' in sys.argv:
-        head += f'<script>window.madOverlordSupabase = {json.dumps(server_of(sys.argv[sys.argv.index("--server") + 1]))};</script>'
-    feed = None if web else update_feed()
+        head += flag('madOverlordSupabase', server_of(opt('--server')))
     if feed:   # 업데이트 정보 주소 (appUpdate_v2.js가 GitHub 대신 읽음)
-        head += f'<script>window.madOverlordUpdateFeed = {json.dumps(feed)};</script>'
-    if st['remote']:   # 앱 밖에 둔 파일 목록 (remoteAssets_v2.js) — 경로 → [SHA-256, 크기]
-        manifest = json.dumps({'base': base, 'files': st['remote']}, separators=(',', ':'), sort_keys=True)
-        head += f'<script>window.madOverlordRemote = {manifest};</script>'
+        head += flag('madOverlordUpdateFeed', feed)
+    if remote:   # 앱 밖에 둔 파일 목록 (remoteAssets_v2.js) — 경로 → [SHA-256, 크기]
+        head += flag('madOverlordRemote', {'base': base, 'files': remote}, separators=(',', ':'), sort_keys=True)
+    return head
+
+
+def patch_index(path, head):
+    """index.html에 머리말과, v2로 바로 들어가는 줄(APP_BOOT)을 끼움"""
+    html = open(path, encoding='utf-8').read()
+    if '</head>' not in html or '</body>' not in html:
+        sys.exit('index.html에 </head> 또는 </body>가 없음')
     html = html.replace('</head>', head + '\n</head>', 1)
     i = html.rindex('</body>')
-    html = html[:i] + APP_BOOT + '\n' + html[i:]
-    open(index, 'w', encoding='utf-8').write(html)
-    version, build = read_version()
-    total, count = st['total'], st['count']
-    if web:
-        with open(os.path.join(out, '_headers'), 'w', encoding='utf-8') as f:
-            f.write(WEB_HEADERS + (REVIEW_HEADERS if review else ''))
-        count, total = check_web_limits(out)
-        print(f'web: 파일 {count}개, {total / 1048576:.1f} MB → {out} · 버전 {version} (빌드 {build})')
+    open(path, 'w', encoding='utf-8').write(html[:i] + APP_BOOT + '\n' + html[i:])
+
+
+def report(st, feed, base, version, build, webp):
+    mb = lambda n: f'{n / 1048576:.1f}'
+    print(f'www: 파일 {st["count"]}개, {mb(st["total"])} MB → {OUT} · 버전 {version} (빌드 {build})'
+          f' · 업데이트 정보: {"설정한 주소" if feed else "GitHub 릴리스"}')
+    if st['remote']:
+        size = sum(v[1] for v in st['remote'].values())
+        print(f'앱 밖: 파일 {len(st["remote"])}개, {mb(size)} MB → {REMOTE_OUT} (서버 {base} 에 경로 그대로 올릴 것)')
     else:
-        sync_gradle(version, build)
-        print(f'www: 파일 {count}개, {total / 1048576:.1f} MB → {OUT} · 버전 {version} (빌드 {build})'
-              f' · 업데이트 정보: {"설정한 주소" if feed else "GitHub 릴리스"}')
-        if st['remote']:
-            size = sum(v[1] for v in st['remote'].values())
-            print(f'앱 밖: 파일 {len(st["remote"])}개, {size / 1048576:.1f} MB → {REMOTE_OUT} (서버 {base} 에 경로 그대로 올릴 것)')
-        else:
-            print('앱 밖에 둔 파일 없음 — 모두 앱에 넣음' + ('' if '--bundle-remote' in sys.argv else ' (앱 밖 파일 주소 없음: --assets 또는 설정의 assets / feed)'))
-    print(f'다시 압축: {st["converted"]}개 줄임, {st["conv_before"] / 1048576:.1f} → {st["conv_after"] / 1048576:.1f} MB'
-          f' · 캐시 적중 {st["hits"]}개' + (' · --no-webp (다시 압축 안 함)' if not webp else ''))
-    if web:
-        print('심사용 웹판 — 출시용 · 팀 테스트용 주소에 올리지 말 것 (잠금 해제 기능이 들어 있음). 추측하기 어려운 이름의 심사 전용 Pages 프로젝트에만' if review else '배포 명령(저장소 루트에서): npx wrangler pages deploy app/web --project-name <이름>')
+        print('앱 밖에 둔 파일 없음 — 모두 앱에 넣음' + ('' if '--bundle-remote' in sys.argv else ' (앱 밖 파일 주소 없음: --assets 또는 설정의 assets / feed)'))
+    print(f'다시 압축: {st["converted"]}개 줄임, {mb(st["conv_before"])} → {mb(st["conv_after"])} MB'
+          f' · 캐시 적중 {st["hits"]}개' + ('' if webp else ' · --no-webp (다시 압축 안 함)'))
+
+
+def main():
+    for name, why in GONE.items():
+        if name in sys.argv:
+            sys.exit(f'{name}은(는) 쓸 수 없습니다. {why}')
+    feed = update_feed()
+    if feed == '':   # 소리 묶음 견주기(sfx_new/)는 시험 기능이 열리는 빌드에서만 고를 수 있음 (D-174, js/engine_v2/devGate_v2.js) — 플레이판에는 넣지 않음
+        SKIP_PATHS.add('assets/audio/sfx_new')
+    webp = '--no-webp' not in sys.argv
+    base = None if '--bundle-remote' in sys.argv else remote_base()
+    st = copy_files(OUT, webp, REMOTE_OUT if base else None)
+    patch_index(os.path.join(OUT, 'index.html'), head_of(feed, base, st['remote']))
+    version, build = read_version()
+    sync_gradle(version, build)
+    report(st, feed, base, version, build, webp)
 
 
 if __name__ == '__main__':

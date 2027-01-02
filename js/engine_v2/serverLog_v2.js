@@ -1,8 +1,9 @@
 /* ==========================================================================
    PROJECT: MAD OVERLORD // 사용 기록 · 오류를 서버로 (서버 연동 8단계, D-185 — 설계_API.md 2-6)
    보내는 때(무료 한도): 세션 시작 1번 + 화면이 가려질 때(그 사이 60초 넘게 했을 때만) 1번. 오류는 이때 같이, 게임이 멈춘 오류는 바로, 그 밖에는 5분마다(있을 때만).
-   보내는 것: 기기 번호(무작위) · 플레이 시간 · 이벤트 이름마다 횟수 · 유입 정보(utm) / 오류 글 · 위치 · 화면. 이름 · 이메일 · 진행 내용은 보내지 않음.
-   보내지 않는 때: 서버를 켜지 않음(지금의 플레이 묶음 · 공개 웹판 — D-174) · 약관 동의 전 · 설정의 '사용 기록 보내기'를 끔.
+   보내는 것: 기기 번호(무작위) · 플레이 시간 · 이벤트 이름마다 횟수 / 오류 글 · 위치 · 화면. 이름 · 이메일 · 진행 내용은 보내지 않음.
+     서버는 유입 정보(attribution)도 받을 수 있지만 지금은 보낼 것이 없음 — 웹 주소의 utm은 뺌(D-204), 플레이 스토어의 설치 출처를 읽게 되면 그때.
+   보내지 않는 때: 서버를 켜지 않음(지금의 플레이 묶음 — D-174) · 약관 동의 전 · 설정의 '사용 기록 보내기'를 끔.
    ========================================================================== */
 
 import { api, serverEnabled, hasSession } from './api_v2.js';
@@ -33,10 +34,6 @@ let started = false, visibleSince = 0, playMs = 0, counts = {}, fatalSent = fals
 
 export const deviceText = () => String(globalThis.navigator?.userAgent || '').replace(/^Mozilla\/5\.0 /, '').slice(0, 160);
 const post = (path, body) => api('POST', path, { body, auth: hasSession(), keepalive: true });
-
-function attribution() {
-    try { const v = JSON.parse(localStorage.getItem('mo_attribution') || 'null'); return v && typeof v === 'object' ? v : undefined; } catch (e) { return undefined; }
-}
 
 /** 쌓인 오류 보내기 (못 보내면 남겨 둠) */
 export function flushErrors() {
@@ -88,7 +85,7 @@ export function startServerLog() {
     window.addEventListener('pagehide', pause);
     setInterval(flushErrors, ERR_EVERY_MS);
     if (!logsOn()) return;
-    post('/v1/events', { kind: 'start', sessionId, attribution: attribution() }).catch(() => {});
+    post('/v1/events', { kind: 'start', sessionId }).catch(() => {});
     flushErrors();
 }
 

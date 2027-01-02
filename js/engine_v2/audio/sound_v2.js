@@ -49,7 +49,7 @@ const PACK_DIR = 'sfx_new/';
 const TEAM_DIR = 'sfx_team/';   // 팀 소리 (성용 님) — 두 묶음 모두
 export const SFX_PACKS = ['old', 'new'];
 /** 지금 쓸 소리 묶음: 주소 ?sfxPack= 이 설정보다 먼저 (저장은 안 함).
-    묶음 견주기는 팀이 고르는 동안만 쓰는 기능 — 플레이 묶음 · 공개 웹판은 늘 지금 소리 (D-174, devGate_v2.js) */
+    묶음 견주기는 팀이 고르는 동안만 쓰는 기능 — 플레이 묶음은 늘 지금 소리 (D-174, devGate_v2.js) */
 function packNow() {
     if (!devToolsAllowed()) return 'old';
     let q = null;
@@ -367,7 +367,7 @@ class SoundManager {
     /** 소리 묶음 바꾸기: 묶음에 따라 달라지는 이름(pick · pack)만 비우고 다시 읽음. 나고 있는 소리는 끝까지 남.
         다 읽으면 끝나는 Promise (설정 창이 바꾼 뒤 한 번 들려줄 때 씀) */
     setPack(pack) {
-        if (!devToolsAllowed()) pack = 'old';   // 플레이 묶음 · 공개 웹판: 저장된 값이 'new'여도 지금 소리 (D-174)
+        if (!devToolsAllowed()) pack = 'old';   // 플레이 묶음: 저장된 값이 'new'여도 지금 소리 (D-174)
         if (!SFX_PACKS.includes(pack) || pack === this.pack) return Promise.resolve();
         this.pack = pack;
         this.packGen += 1;
@@ -574,7 +574,7 @@ class SoundManager {
         g.setTargetAtTime(1, this.duckUntil, 0.35);
     }
 
-    /** 앱·탭이 뒤로 가면 소리를 통째로 멈춤 (11-05 피드백 22번) — 효과음·반복음은 AudioContext를 세우고, 배경음은 재생기를 일시정지. 그동안 새 효과음은 안 냄 */
+    /** 앱이 뒤로 가면 소리를 통째로 멈춤 (11-05 피드백 22번) — 효과음·반복음은 AudioContext를 세우고, 배경음은 재생기를 일시정지. 그동안 새 효과음은 안 냄 */
     suspend() {
         if (this.away) return;
         this.away = true;

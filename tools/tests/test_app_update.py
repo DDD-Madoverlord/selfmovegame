@@ -109,17 +109,19 @@ def run(ctx):
 
     st = g.js(MOD + f"""
         window.madOverlordUpdateFeed = location.origin + '{FEED}';
+        const none = await U.fetchLatest();   // 플러그인이 없는 곳(플레이판 앱 · 개발 PC)
+        window.Capacitor = {{ Plugins: {{ AppUpdate: {{ fetchText: async o => {{ const r = await fetch(o.url, {{ cache: 'no-store' }}); return {{ status: r.status, text: await r.text() }}; }} }} }} }};
         const a = await U.fetchLatest();
         const apk = a && await fetch(a.url).then(r => r.status);
         window.madOverlordUpdateFeed = location.origin + '/tools/tests/_out/feed_nas/none.json';
         const missing = await U.fetchLatest();
         window.madOverlordUpdateFeed = location.origin + '/index.css';
         const broken = await U.fetchLatest();
-        delete window.madOverlordUpdateFeed;
-        return {{ a, apk, missing, broken }};""")
+        delete window.madOverlordUpdateFeed; delete window.Capacitor;
+        return {{ none, a, apk, missing, broken }};""")
     a = st['a'] or {}
-    ctx.check(a.get('version') == '0.2.1' and a.get('build') == 3 and st['apk'] == 200 and st['missing'] is None and st['broken'] is None,
-              '웹: 설정한 주소의 latest.json을 읽고 APK 주소가 열림, 파일이 없거나 JSON이 아니면 조용히 null', str(st))
+    ctx.check(st['none'] is None and a.get('version') == '0.2.1' and a.get('build') == 3 and st['apk'] == 200 and st['missing'] is None and st['broken'] is None,
+              '설정한 주소의 latest.json을 읽고 APK 주소가 열림, 플러그인이 없거나 · 파일이 없거나 · JSON이 아니면 조용히 null', str(st))
 
     st = g.js(MOD + """
         const calls = [];

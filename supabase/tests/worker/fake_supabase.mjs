@@ -1,7 +1,7 @@
 // 검사용 Supabase: Auth(구글 로그인 흉내 · 재발급 · 로그아웃 · 공개키) + 서버 함수로 넘겨주기 — 실제와 같은 주소 모양
 //   구글 ID 토큰 자리에 'dev:<이름>:<이메일>'을 받음 (이 파일은 검사에서만 쓰고 배포되지 않음)
 import { createServer } from 'node:http';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import pg from 'pg';
 
 const b64 = v => Buffer.from(typeof v === 'string' || v instanceof Uint8Array ? v : JSON.stringify(v)).toString('base64url');
@@ -9,7 +9,7 @@ export async function startFake(dbUrl, fnPort, port = 0) {
     const pool = new pg.Pool({ connectionString: dbUrl, max: 4 }), pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
     pool.on('error', () => {});
     const jwk = { ...await crypto.subtle.exportKey('jwk', pair.publicKey), alg: 'ES256', kid: 'test-key', use: 'sig' };
-    const refresh = new Map(), codes = new Map(), files = new Map(), down = { auth: false };
+    const refresh = new Map(), files = new Map(), down = { auth: false };
     let url;
     const sign = async (claims, head = {}, key = pair.privateKey) => {
         const t = `${b64({ alg: 'ES256', typ: 'JWT', kid: 'test-key', ...head })}.${b64(claims)}`;
@@ -36,7 +36,6 @@ export async function startFake(dbUrl, fnPort, port = 0) {
     };
     const token = async (grant, b) => {
         if (grant === 'id_token') return login(b.id_token);
-        if (grant === 'pkce') { const c = codes.get(b.auth_code); codes.delete(b.auth_code); return c && createHash('sha256').update(b.code_verifier || '').digest('base64url') === c.challenge ? login(c.id) : null; }
         const r = refresh.get(b.refresh_token);
         if (!r || !(await pool.query('SELECT 1 FROM auth.sessions WHERE id = $1', [r.sid])).rowCount) return null;
         if (r.used) return Date.now() - r.used < 10000 ? r.next : null;   // 실제처럼 10초 안에는 같은 답
@@ -56,7 +55,6 @@ export async function startFake(dbUrl, fnPort, port = 0) {
                 res.writeHead(r.status, Object.fromEntries([...r.headers].filter(([k]) => !['content-encoding', 'transfer-encoding', 'content-length'].includes(k))));
                 return res.end(Buffer.from(await r.arrayBuffer()));
             }
-            if (u.pathname === '/__who') { down.who = u.searchParams.get('name'); return send(200, {}); }   // 다음에 로그인할 사람 (브라우저 검사)
             if (u.pathname === '/storage/v1/object/list/archives') {
                 if (req.headers.authorization !== 'Bearer test-service-key' || down.storage) return send(down.storage ? 500 : 400, { message: 'denied' });
                 const { prefix, limit } = JSON.parse(body.toString()), at = `/storage/v1/object/archives/${prefix}`;
@@ -74,12 +72,6 @@ export async function startFake(dbUrl, fnPort, port = 0) {
             if (req.method === 'OPTIONS') return send(204);
             if (down.auth) return send(503, { msg: 'down' });
             if (u.pathname === '/auth/v1/.well-known/jwks.json') return send(200, { keys: [jwk] });
-            if (u.pathname === '/auth/v1/authorize') {
-                const code = randomUUID(), to = new URL(u.searchParams.get('redirect_to')), who = down.who || 'redirect', back = q => { for (const [k, v] of Object.entries(q)) to.searchParams.set(k, v); return to.href; };
-                if (who === 'cancel') return send(302, undefined, { location: back({ error: 'access_denied', error_description: 'x' }) });
-                codes.set(code, { id: `dev:${who}:${who}@example.com`, challenge: u.searchParams.get('code_challenge') });
-                return send(302, undefined, { location: back({ code }) });
-            }
             if (u.pathname === '/auth/v1/token') { const r = await token(u.searchParams.get('grant_type'), JSON.parse(body.toString() || '{}')); return r ? send(200, r) : send(400, { code: 400, error_code: 'refresh_token_not_found', msg: 'Invalid' }); }
             if (u.pathname === '/auth/v1/logout') {
                 const c = JSON.parse(Buffer.from((req.headers.authorization || '').split('.')[1] || 'e30', 'base64url').toString());

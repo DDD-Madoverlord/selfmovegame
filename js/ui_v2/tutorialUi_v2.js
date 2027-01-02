@@ -21,7 +21,7 @@ const SHORT = {
 const ANCHORS = { offline: '#btn-menu-offline-v2', pet: '#btn-menu-support-v2, #btn-rail-pets-v2', shop: '#btn-menu-shop-v2, #btn-rail-shop-v2' };
 
 export function tutorialBlocked() {
-    return document.hidden || !!document.querySelector('.v2-loading, .v2-settings, .v2-mobile-web__portrait:not([hidden]), .v2-mobile-web__banner:not([hidden])');
+    return document.hidden || !!document.querySelector('.v2-loading, .v2-settings');
 }
 
 export class TutorialUi {
@@ -61,7 +61,7 @@ export class TutorialUi {
             this.row.querySelector('span').textContent = `${short ? '안내' : '첫 성장 안내'} ${TUTORIAL_STEPS.indexOf(step) + 1}/${TUTORIAL_STEPS.length} · ${goal}`;
             progress.tutorialShown();
         } else if (reward) this.row.querySelector('span').textContent = '첫 성장 완료';
-        // 보이는 창만 셈 — 숨겨 둔 창(휴대폰 웹 '가로로 돌려 주세요' 등)이 있어도 안내는 뜸
+        // 보이는 창만 셈 — 숨겨 둔 창이 있어도 안내는 뜸
         const dialogOpen = [...document.querySelectorAll('[role="dialog"]')].some(d => d.getClientRects().length);
         if (this.router.currentScreen !== 'menu' || document.querySelector('.v2-coach') || dialogOpen) return;
         // 피로도가 켜진 뒤 처음 메인 화면 (노말 1-B를 깬 뒤, Q-049) — 첫 성장 안내 중이어도 (1-B 뒤까지 이어질 수 있어서). 자동 검사(피로도 끔)에서는 안 뜸

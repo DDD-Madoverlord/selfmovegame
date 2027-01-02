@@ -23,7 +23,7 @@ def run(ctx):
     page.wait_for_selector('#screen-menu-v2.active', timeout=30000)
     st = page.evaluate(STATE)
     ctx.check(st == {'selector': False, 'shown': False, 'mode': 'v2', 'auto': True}, '기본: 선택 화면 없이 바로 v2 메뉴', str(st))
-    # 앱 · 웹 묶음이 끼워 넣는 줄(build_www.py APP_BOOT)이 단추가 없어도 오류를 내지 않음
+    # 앱 묶음이 끼워 넣는 줄(build_www.py APP_BOOT)이 단추가 없어도 오류를 내지 않음
     page.evaluate("""() => { document.getElementById("btn-select-v2")?.click(); }""")
     page.reload()
     page.wait_for_selector('#screen-menu-v2.active', timeout=30000)

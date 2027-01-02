@@ -4,7 +4,7 @@
    연동 보상 DM 5,000(구글 계정마다 한 번 — 서버가 판단). 이미 기록이 있는 구글 계정이면 두 기록 중 하나를 고름(합치지 않음).
 
    화면(js/ui_v2/account_v2.js)은 아래 auth의 함수 네 개만 부른다:
-     linkGoogle() → { status: 'linked' | 'conflict' | 'error' | 'redirecting'(구글 화면으로 이동 중), email?, server?, reason? }
+     linkGoogle() → { status: 'linked' | 'conflict' | 'error', email?, server?, reason? }
      chooseRecord('device' | 'server') → { status: 'linked' }
      signOut({ force }) → { status: 'guest' | 'unsynced' | 'error' } · deleteAccount()
      로그아웃하면 이 기기의 진행 사본도 지움(서버 기록은 그대로, D-184). 못 올린 변화가 있으면 'unsynced' — 한 번 더 확인받고 force로
@@ -17,6 +17,7 @@
    ========================================================================== */
 
 import * as saveStore from './saveStore_v2.js';
+import { devParam } from './platform_v2.js';
 
 const KEY = 'mo_v2_account';
 export const LINK_REWARD_DM = 5000;
@@ -40,14 +41,7 @@ function write() {
     listeners.forEach(fn => { try { fn(account); } catch (e) { /* 무시 */ } });
 }
 
-function localHost() {
-    return typeof location !== 'undefined' && ['localhost', '127.0.0.1', ''].includes(location.hostname);
-}
-
-function mockMode() {
-    return localHost() ? new URLSearchParams(location.search).get('mockAuth') : null;
-}
-
+const mockMode = () => devParam('mockAuth');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 /** 진짜 연동 공급자 (팀원이 채움). 없으면 '준비 중' */

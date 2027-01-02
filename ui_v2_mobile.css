@@ -1,7 +1,7 @@
 /* ==========================================================================
    PROJECT: MAD OVERLORD // 휴대폰 배치 전용 스타일 (v2)
    body.v2-mobile일 때만 적용 — 휴대폰·태블릿(앱이거나 터치가 주 입력)이면 켜짐, PC(마우스)는 ui_v2.css 그대로 (D-099 · D-102).
-   켜는 곳: js/main_v2.js fitScreens. 설정 '화면 배치'(자동·휴대폰·PC)나 주소 ?ui=mobile|pc로 고정.
+   켜는 곳: js/main_v2.js fitScreens — 앱은 늘, 개발 PC는 크롬 기기 모드(터치)이거나 주소 ?ui=mobile일 때.
    설계 px = 휴대폰 실제 px × 약 2 (휴대폰 가로에서 화면 맞춤 배율 약 0.5): 글자 22px 이상(실제 11px), 중요한 숫자 28px 이상, 누르는 것 88px 안팎.
    PC 화면은 바꾸지 않음 — .v2-mobile 아래 규칙과 휴대폰에서만 보이는 요소(PC에서는 ui_v2.css가 숨김)의 모양만 있음.
    ========================================================================== */
@@ -313,17 +313,6 @@ body.v2-fit.v2-mobile #screen-menu-v2 { left: 0; top: 0; width: var(--v2-vw, 128
 .v2-mobile #screen-battle-v2 .v2-support-actions { margin: 0; }
 .v2-mobile #screen-battle-v2 .v2-support-auto { min-height: 64px; padding: 0 18px; font-size: 22px; }
 .v2-mobile #screen-battle-v2 .v2-support-notice { top: 196px; padding: 16px 32px; font-size: 28px; }
-
-/* 모바일 웹 '전체 화면' 단추 (mobileWeb_v2.js, 앱에는 없음): 메인은 위 가운데, 전투는 왼쪽 아래 — 출격·스킬 단추를 가리지 않게 */
-body.v2-mobile:has(#screen-menu-v2.active) .v2-mobile-web > .v2-mobile-web__fullscreen { right: auto; bottom: auto; left: calc(184px * var(--v2-scale, 0.5)); top: calc(118px * var(--v2-scale, 0.5)); }   /* 이름 아래 (위 가운데는 방치 보상 자리, 11-04) */
-@media (max-aspect-ratio: 1.8) {   /* 16:9: 방치 보상이 이름 아래로 내려오므로 그 밑 */
-    body.v2-mobile:has(#screen-menu-v2.active) .v2-mobile-web > .v2-mobile-web__fullscreen { top: calc(190px * var(--v2-scale, 0.5)); }
-}
-body.v2-mobile:has(#screen-battle-v2.active) .v2-mobile-web > .v2-mobile-web__fullscreen { right: auto; left: max(2px, env(safe-area-inset-left)); }
-body.v2-mobile:has(#screen-lab-v2.active) .v2-mobile-web > .v2-mobile-web__fullscreen,
-body.v2-mobile:has(#screen-select-v2.active) .v2-mobile-web > .v2-mobile-web__fullscreen,   /* 연구소·선택창은 오른쪽 아래 단추를 가림 — 전체 화면은 메인·전투에서 */
-body.v2-mobile:has(#screen-menu-v2 .v2-menu.is-stages-open) .v2-mobile-web > .v2-mobile-web__fullscreen,
-body.v2-mobile:has([role="dialog"]:not([hidden]):not(.v2-mobile-web__portrait)) .v2-mobile-web > .v2-mobile-web__fullscreen { display: none; }   /* 스테이지 선택·설정 등 창의 머리를 가림 */
 
 /* 일시정지 창: 단추를 손가락 크기로 */
 .v2-mobile #screen-battle-v2 .v2-pause__panel { zoom: 1.5; }

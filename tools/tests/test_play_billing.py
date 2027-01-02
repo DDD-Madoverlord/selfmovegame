@@ -108,12 +108,12 @@ def run(ctx):
         g.page.wait_for_selector('.v2-shop [data-products]:not([hidden])', timeout=15000)
         return box, g.js(SHOP)
 
-    # ---- 웹: 결제 플러그인이 없음 ----
+    # ---- 개발 PC: 결제 플러그인이 없음 ----
     g.enter_v2()
     st = open_shop()
     more = g.js("const p = (await import('/js/engine_v2/commerceProviders_v2.js')).payment; return p.id;")
     ctx.check({k: v[0] for k, v in st['items'].items()} == catalog and not st['note'] and more == 'unavailable' and all(v[1] == '결제 준비 중' for v in st['items'].values()),
-              '웹: 상품표 가격 · 모두 결제 준비 중 · 구글 안내 없음', str(st))
+              '개발 PC: 상품표 가격 · 모두 결제 준비 중 · 구글 안내 없음', str(st))
 
     # ---- 앱 · 게스트: 가격은 구글 값, 구매는 닫힘 ----
     g.page.add_init_script(PLUGIN)

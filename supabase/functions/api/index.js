@@ -753,16 +753,23 @@ function checkRequestKey(key, now, pastMs = REQUEST_KEY_WINDOW_MS) {
   return key;
 }
 
+// ../js/engine_v2/platform_v2.js
+var LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
+var isApp = (env2 = globalThis) => !!env2.madOverlordApp || !!env2.Capacitor?.isNativePlatform?.();
+function runtime(env2 = globalThis) {
+  if (env2.Capacitor?.Plugins?.AppUpdate) return "app-dev";
+  if (isApp(env2)) return "app-play";
+  const loc = env2.location || {};
+  return ["http:", "https:"].includes(loc.protocol) && LOCAL_HOSTS.includes(loc.hostname) ? "local" : "unknown";
+}
+function devParam(name) {
+  const loc = globalThis.location;
+  return LOCAL_HOSTS.includes(loc?.hostname) ? new URLSearchParams(loc.search || "").get(name) : null;
+}
+
 // ../js/engine_v2/devGate_v2.js
 var FLAG = globalThis.madOverlordDevTools;
-function devEnvironment(env2 = globalThis) {
-  const loc = env2.location || {};
-  const appDev = !!env2.Capacitor?.Plugins?.AppUpdate;
-  const app = !!env2.madOverlordApp || !!env2.Capacitor?.isNativePlatform?.();
-  const local = !app && ["http:", "https:"].includes(loc.protocol) && ["localhost", "127.0.0.1", "[::1]"].includes(loc.hostname);
-  return appDev ? "app-dev" : local ? "local" : app ? "app-play" : "public";
-}
-var ALLOWED = FLAG === false ? false : FLAG === true ? true : ["app-dev", "local"].includes(devEnvironment());
+var ALLOWED = typeof FLAG === "boolean" ? FLAG : ["app-dev", "local"].includes(runtime());
 function devToolsAllowed() {
   return ALLOWED;
 }
@@ -801,17 +808,10 @@ function groupOfZone(zone) {
   const g = RELEASE_GROUPS.find((x) => x.zones.includes(Number(zone)));
   return g ? g.scale ?? g.id : 1;
 }
-function localHost() {
-  return typeof location !== "undefined" && ["localhost", "127.0.0.1", ""].includes(location.hostname);
-}
-function allContentOverride() {
-  return localHost() && new URLSearchParams(location.search).get("allContent") === "1";
-}
-if (localHost() && new URLSearchParams(location.search).get("openGroups") === "1") groups = [];
-if (localHost()) {
-  const on = (new URLSearchParams(location.search).get("features") || "").split(",").filter((k) => k in FEATURES);
-  if (on.length) features = { ...FEATURES, ...Object.fromEntries(on.map((k) => [k, true])) };
-}
+var allContentOverride = () => devParam("allContent") === "1";
+if (devParam("openGroups") === "1") groups = [];
+var turnOn = (devParam("features") || "").split(",").filter((k) => k in FEATURES);
+if (turnOn.length) features = { ...FEATURES, ...Object.fromEntries(turnOn.map((k) => [k, true])) };
 function isReleased(kind, key, now, opts) {
   if (allContentOverride() || revealAll) return true;
   const time = releaseTime(kind, key);
@@ -7081,7 +7081,7 @@ function makeStorage(url, key) {
 }
 
 // src/projects.js
-var GAME_DEV = "http://localhost:8099,http://127.0.0.1:8099,https://localhost,http://localhost,http://127.0.0.1,https://madoverlord-dev.pages.dev";
+var GAME_DEV = "http://localhost:8099,http://127.0.0.1:8099,https://localhost,http://localhost,http://127.0.0.1";
 var PROJECTS = {
   zbprmbooxbymihwdhijn: { ENVIRONMENT: "dev", DEV_MOCK_IAP: "1", ALLOWED_ORIGINS: GAME_DEV }
   // 'Mad Overlord' = 개발용 (D-189)

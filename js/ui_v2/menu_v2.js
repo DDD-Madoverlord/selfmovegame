@@ -96,7 +96,7 @@ export class MenuController {
      *  한 번 더 5번 누르면 캐릭터·파츠도 전부 해제 — 그때부터는 저장을 메모리에만 함 (progress_v2.js unlockEverythingTemp) */
     initUnlockTaps() {
         const emblem = this.root && this.root.querySelector('.v2-brand__emblem');
-        if (!emblem || !unlockCheatAllowed()) return;   // 플레이 묶음 · 공개 웹판에서는 시험 모드 없음 (devGate_v2.js)
+        if (!emblem || !unlockCheatAllowed()) return;   // 플레이 묶음에서는 시험 모드 없음 (devGate_v2.js)
         let taps = 0;
         let last = 0;
         emblem.addEventListener('click', () => {

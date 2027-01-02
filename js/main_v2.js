@@ -22,19 +22,12 @@ import { initBackButton } from './ui_v2/backButton_v2.js';
 import { initErrorLog } from './engine_v2/errorLog_v2.js';
 import { startServerLog } from './engine_v2/serverLog_v2.js';
 import { onAccountRestricted } from './engine_v2/api_v2.js';
-
-// 오류 기록 (12-16): 가장 먼저 켬 — 전투가 살아 있는데 1.2초 넘게 프레임이 안 돌면 '멈춤'으로 봄 (화면이 가려진 때 · 일시정지는 뺌)
-initErrorLog({
-    screen: () => window.madOverlordGameV2?.currentScreen || 'boot',
-    stuck: () => battleEngineV2.isActive && !document.hidden && performance.now() - battleEngineV2.lastTime > 1200,
-    track
-});
+import { isApp, devParam } from './engine_v2/platform_v2.js';
 import { shouldPlayIntro, playStoryIntro, introZoneOf } from './ui_v2/storyIntro_v2.js';
-import { isApp, checkForUpdate } from './ui_v2/appUpdate_v2.js';
+import { checkForUpdate } from './ui_v2/appUpdate_v2.js';
 import { applyVfxChoices, readVfxChoices, readVfxStyle } from './engine_v2/vfx/vfxVariants.js';
 import { preloadVfxSheets } from './engine_v2/vfx/vfxPlayer.js';
 import { setFitScale } from './engine_v2/displayRes.js';
-import { settings } from './engine_v2/settings_v2.js';
 import { initAnalytics, track } from './engine_v2/analytics_v2.js';
 import { initCommerceDev } from './engine_v2/commerceDev_v2.js';
 import { TutorialUi } from './ui_v2/tutorialUi_v2.js';
@@ -42,6 +35,13 @@ import { staminaGate, staminaReady } from './ui_v2/staminaUi_v2.js';
 import { installCloud } from './engine_v2/authProvider_v2.js';
 import { uploadNow } from './engine_v2/cloudSave_v2.js';
 import { prefetchRemote } from './engine_v2/remoteAssets_v2.js';
+
+// 오류 기록 (12-16): 가장 먼저 켬 — 전투가 살아 있는데 1.2초 넘게 프레임이 안 돌면 '멈춤'으로 봄 (화면이 가려진 때 · 일시정지는 뺌)
+initErrorLog({
+    screen: () => window.madOverlordGameV2?.currentScreen || 'boot',
+    stuck: () => battleEngineV2.isActive && !document.hidden && performance.now() - battleEngineV2.lastTime > 1200,
+    track
+});
 
 class GameRouterV2 {
     constructor() {
@@ -68,11 +68,10 @@ class GameRouterV2 {
         // 사운드: 첫 입력에서 켜짐 (모드 선택 클릭으로 들어왔으면 바로)
         sound.listenForUnlock();
         // 서버 연결 (Supabase — D-188 · D-190). 켤 때만: 개발 환경 ?server=dev · 운영은 빌드가 넣는 주소 (api_v2.js, D-179).
-        // 플레이 묶음 · 공개 웹판은 그대로 꺼짐 — 동의 창보다 먼저 바깥으로 요청이 나가지 않음 (D-174)
+        // 서버를 넣지 않은 묶음은 그대로 꺼짐 — 동의 창보다 먼저 바깥으로 요청이 나가지 않음 (D-174)
         const cloud = installCloud();
         if (cloud) onAccountRestricted(() => { if (this.currentScreen !== 'battle') openAccount('settings'); });   // 이용 제한: 저장되지 않는다는 안내 (전투 중이면 계정 화면을 열 때 보임, D-186)
-        if (cloud && cloud.resume) setTimeout(() => openAccount('settings', { resume: true }), 0);   // 구글 로그인 화면에서 돌아옴 → 연동을 이어서
-        else if (cloud && cloud.notice) setTimeout(() => openAccount('settings', { notice: cloud.notice }), 0);   // 연동 · 고르기 뒤 다시 시작 → 결과 안내
+        if (cloud && cloud.notice) setTimeout(() => openAccount('settings', { notice: cloud.notice }), 0);   // 연동 · 고르기 뒤 다시 시작 → 결과 안내
         // 메뉴/연구소/선택창 버튼 클릭음 (연구소 장착 확정·캐릭터 카드는 소리를 따로 냄)
         document.addEventListener('click', e => {
             const t = e.target.closest('#screen-menu-v2 button, #screen-lab-v2 button, #screen-lab-v2 .part-card, #screen-select-v2 button');
@@ -106,26 +105,6 @@ class GameRouterV2 {
             this.switchScreen(name);
         };
 
-        // 특수 스킬 강제 발동 버튼 이벤트 (v2)
-        const btnSpecial = document.getElementById('btn-trigger-special-v2');
-        if (btnSpecial) {
-            btnSpecial.addEventListener('click', () => {
-                if (battleEngineV2.isActive && battleEngineV2.enemies.length > 0) {
-                    battleEngineV2.showAnnouncement('SPECIAL SKILL OVERLOAD // 광역 스킬 방출!', 1500);
-                    // 모든 적에게 대량 피해
-                    battleEngineV2.enemies.forEach(e => {
-                        battleEngineV2.dealDamageToEnemy(e, 500, true);
-                    });
-                    // 이펙트 화면 흔들림
-                    const viewport = document.getElementById('battle-viewport-v2');
-                    if (viewport) {
-                        viewport.style.transform = 'translate(10px, -10px)';
-                        setTimeout(() => viewport.style.transform = 'none', 100);
-                    }
-                }
-            });
-        }
-
         // 게임 상태 변경 시 모든 UI 자동 동기화 구독
         gameState.subscribe(() => {
             if (window.madOverlordGameMode !== 'v2') return;
@@ -140,7 +119,7 @@ class GameRouterV2 {
         if (!progress._offlineLifecycleBound) {
             progress._offlineLifecycleBound = true;
             const refresh = () => window.madOverlordGameV2?.menuController.updateOfflineReward();
-            // 앱·탭이 뒤로 가면: 방치 보상 시각 기록 · 전투 일시정지 · 소리 끔 (11-05 피드백 22번) — 돌아와도 전투는 일시정지 창 그대로(직접 이어 하기)
+            // 앱이 뒤로 가면: 방치 보상 시각 기록 · 전투 일시정지 · 소리 끔 (11-05 피드백 22번) — 돌아와도 전투는 일시정지 창 그대로(직접 이어 하기)
             const away = () => {
                 if (window.madOverlordGameMode !== 'v2') return;
                 progress.offlineAway();
@@ -229,11 +208,12 @@ class GameRouterV2 {
 
 // 화면 크기 맞춤: 1280x720 화면(테두리 포함 1288x728)을 창 크기에 맞게 비율 유지 확대·축소, 가운데 정렬 (ui_v2.css 'v2-fit')
 const FRAME = { w: 1288, h: 728, min: 0.35, max: 2 };   // min 0.35: 휴대폰 가로 화면(높이 약 360px)에도 다 들어가게 (Android 앱, D-073)
-// 휴대폰 배치 (Q-015 모바일 가독성 — 메인 시안 B · 전투 시안 A, ui_v2_mobile.css): 휴대폰·태블릿(앱이거나 손가락이 주 입력)이면 body.v2-mobile.
-// 마우스가 주 입력인 PC는 창 크기와 상관없이 예전 배치 (D-099 보완 — 수정안은 휴대폰용, 예전 화면은 PC용).
-// 설정 '화면 배치'(자동·휴대폰·PC)나 주소 ?ui=mobile|pc로 고정할 수 있음
+// 휴대폰 배치 (Q-015 모바일 가독성 — 메인 시안 B · 전투 시안 A, ui_v2_mobile.css) = body.v2-mobile. 앱은 늘 이 배치다(고르는 설정은 뺌, D-204).
+// 개발 PC: 마우스면 창 크기와 상관없이 PC 배치(자동 검사의 기본 · 휴대폰 배치 CSS의 바탕), 손가락이 주 입력이면(크롬 기기 모드) 휴대폰 배치.
+// 주소 ?ui=mobile|pc로 고정할 수 있음
 const TOUCH_FIRST = matchMedia('(pointer: coarse)');
-const URL_LAYOUT = new URLSearchParams(location.search).get('ui');
+const DEV_LAYOUT = devParam('ui');
+const mobileLayout = () => isApp() || (DEV_LAYOUT ? DEV_LAYOUT === 'mobile' : TOUCH_FIRST.matches);
 function fitScreens() {
     const app = document.getElementById('app');
     if (!app) return;
@@ -248,8 +228,7 @@ function fitScreens() {
     st.setProperty('--v2-vh', `${(ah / k).toFixed(1)}px`);
     st.setProperty('--v2-aw', `${aw}px`);   // 창 크기(실제 px) — 휴대폰 배치 연구소·선택창은 게임 판 배율 없이 실제 크기로 펼침
     st.setProperty('--v2-ah', `${ah}px`);
-    const pref = ['mobile', 'pc'].includes(URL_LAYOUT) ? URL_LAYOUT : settings.get('layout');
-    const mobile = pref === 'mobile' || (pref !== 'pc' && (isApp() || TOUCH_FIRST.matches));
+    const mobile = mobileLayout();
     if (document.body.classList.contains('v2-mobile') !== mobile) {
         document.body.classList.toggle('v2-mobile', mobile);
         window.dispatchEvent(new CustomEvent('v2-layout', { detail: { mobile } }));
@@ -264,9 +243,8 @@ export function initGameRouterV2() {
     document.body.classList.add('v2-fit');
     fitScreens();
     window.addEventListener('resize', fitScreens);
-    TOUCH_FIRST.addEventListener?.('change', fitScreens);   // 태블릿 겸용 노트북에서 키보드를 떼고 붙일 때
-    settings.subscribe(key => { if (key === 'layout') fitScreens(); });
-    // 캐릭터·사운드 미리 받기 (메인 화면은 뒤에서 바로 준비) → 시작 화면(D-119 1번, 자동 검사는 ?skipTitle=1로 건너뜀) → 앱이면 새 버전 확인 (D-074)
+    TOUCH_FIRST.addEventListener?.('change', fitScreens);   // 개발 PC에서 크롬 기기 모드를 켜고 끌 때
+    // 캐릭터·사운드 미리 받기 (메인 화면은 뒤에서 바로 준비) → 시작 화면(D-119 1번, 자동 검사는 ?skipTitle=1로 건너뜀) → 개발판 앱이면 새 버전 확인 (D-074)
     // 제작팀 로고 영상은 로딩과 같이 재생 — 둘 다 끝나면 시작 화면을 깔고 로고 덮개를 걷음
     const logo = skipTitle() ? null : playLogoIntro();
     runLoading().then(() => logo).then(dismissLogo => {
@@ -276,7 +254,7 @@ export function initGameRouterV2() {
         return title;
     }).then(() => {
         startServerLog();   // 사용 기록 · 오류를 서버로 (서버를 켠 환경 · 동의 뒤에만, D-185)
-        if (isApp()) checkForUpdate({ silent: true });
+        checkForUpdate();   // 개발판 앱에서만 읽음 (appUpdate_v2.js)
         // 앱 밖에 둔 파일(구역 곡 · 인트로 컷, D-162)을 뒤에서 하나씩 받아 둠 — 고른 판의 구역 곡부터
         const zone = Number(String(progress.selectedStage || '').split('-')[0]) || 1;
         setTimeout(() => prefetchRemote((ZONE_BGM[zone] || []).map(n => `assets/audio/bgm/zone/${n}.ogg`)), 4000);

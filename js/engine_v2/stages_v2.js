@@ -958,7 +958,7 @@ export function chapterOf(stageOrId) {
 
 /** 시험용 전체 잠금 해제 (메뉴 왼쪽 위 아이콘 5번 — menu_v2.js). 메모리에만 있어 게임을 다시 켜면 원래대로 */
 let allStagesOpen = false;
-export function unlockAllStagesTemp() { if (unlockCheatAllowed()) allStagesOpen = true; }   // 플레이 묶음 · 공개 웹판에서는 안 열림 (devGate_v2.js)
+export function unlockAllStagesTemp() { if (unlockCheatAllowed()) allStagesOpen = true; }   // 플레이 묶음에서는 안 열림 (devGate_v2.js)
 /** 해제 중인 구역인가 — 심사용 묶음의 1단계는 공개된 구역만(공개 예정 구역은 2단계 revealAllTemp 뒤에 isZoneReleased가 참이 됨, D-175) */
 const openZone = zone => allStagesOpen && (!reviewBuild() || isZoneReleased(zone));
 export function allStagesUnlocked() { return allStagesOpen; }

@@ -179,7 +179,7 @@ function say(msg) {
 }
 
 export function openTunePanel() {
-    if (!devToolsAllowed()) return;   // 플레이 묶음 · 공개 웹판에서는 패널 없음 (devGate_v2.js)
+    if (!devToolsAllowed()) return;   // 플레이 묶음에서는 패널 없음 (devGate_v2.js)
     if (!panel) {
         panel = document.createElement('aside');
         panel.className = 'v2-tune';

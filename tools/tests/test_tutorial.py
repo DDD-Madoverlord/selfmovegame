@@ -28,7 +28,7 @@ def run(ctx):
     g.shot('tutorial_start', '#screen-menu-v2')
     st = g.js(API + """
         const results=[];
-        for(const cls of ['v2-loading','v2-mobile-web__portrait','v2-mobile-web__banner']) {
+        for(const cls of ['v2-loading']) {
             progress.loadTutorial(null);
             const blocker=document.createElement('div');blocker.className=cls;document.body.appendChild(blocker);
             ui.update();results.push(ui.row.hidden,progress.tutorial.startedAt===null);
@@ -39,7 +39,7 @@ def run(ctx):
         results.push(ui.row.hidden,progress.tutorial.startedAt===null);
         document.querySelector('.v2-settings [data-act="close"]').click();return results;
     """)
-    ctx.check(all(st), '로딩·모바일 세로/브라우저 안내·설정 표시 중에는 안내·표시 시각 기록 보류', str(st))
+    ctx.check(all(st), '로딩·설정 표시 중에는 안내·표시 시각 기록 보류', str(st))
     g.wait(400)
     g.page.click('#btn-to-battle-v2')
     ctx.check(g.js("return progress.tutorial.done.includes('sortie') && b.isActive && !b.autoSkills;"),

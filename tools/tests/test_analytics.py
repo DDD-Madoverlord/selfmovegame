@@ -1,4 +1,4 @@
-"""게임 통계: 최초 접속·유입 출처·전투·구매·공급자 격리·최근 200개 기록"""
+"""게임 통계: 최초 접속·재접속·전투·구매·공급자 격리·최근 200개 기록"""
 
 
 ANALYTICS = "const a = await import('/js/engine_v2/analytics_v2.js');"
@@ -10,8 +10,7 @@ def events(g):
 
 def run(ctx):
     g = ctx.game(fresh=True)
-    g.page.goto(f'{g.base}/index.html?skipTitle=1&utm_source=tiktok&utm_campaign=launch',
-                referer='https://ads.example/landing?private=omitted')
+    g.page.goto(f'{g.base}/index.html?skipTitle=1&utm_source=tiktok')
     g.enter_v2()
     log = events(g)
     first = next(e for e in log if e['name'] == 'first_open')
@@ -25,24 +24,16 @@ def run(ctx):
     ctx.check(all(e['sessionId'] == start['sessionId'] and e['platform'] == 'web'
                   and e['daysSinceFirst'] == 0 and e['version'] and isinstance(e['build'], int)
                   and e['ts'] >= e['firstOpenAt'] for e in log), '이벤트 공통 필드')
-    ctx.check(start['firstTouch']['utm_source'] == 'tiktok'
-              and start['firstTouch']['utm_campaign'] == 'launch'
-              and start['firstTouch']['referrer'] == 'ads.example'
-              and start['firstTouch']['landedAt'] > 0
-              and start['firstTouch'] == start['lastTouch'], '첫 광고 출처·참조 호스트 기록')
+    ctx.check('tiktok' not in str(log) and g.js("return localStorage.getItem('mo_attribution');") is None,
+              '주소에 붙은 광고 출처(utm)는 읽지 않음 (웹 버전을 안 씀, D-204)', str(start))
 
-    g.page.goto(f'{g.base}/index.html?skipTitle=1&utm_source=google&utm_campaign=return')
+    g.page.goto(f'{g.base}/index.html?skipTitle=1')
     g.enter_v2()
     log = events(g)
     again = [e for e in log if e['name'] == 'session_start'][-1]
     ctx.check(not again['isFirstSession'] and again['sessionId'] != start['sessionId']
               and again['installId'] == first['installId'] and again['firstOpenAt'] == first['firstOpenAt']
               and sum(e['name'] == 'first_open' for e in log) == 1, '재접속: 새 세션·기기 ID 유지·first_open 중복 없음')
-    ctx.check(again['firstTouch'] == start['firstTouch']
-              and again['lastTouch']['utm_source'] == 'google'
-              and again['lastTouch']['utm_campaign'] == 'return'
-              and g.js("return JSON.parse(localStorage.getItem('mo_attribution'));") == start['firstTouch'],
-              '재접속: 처음 출처 유지·이번 출처만 변경')
 
     # 기존 전투 검사처럼 시간을 당겨 실제 시간 초과 → 결과 화면 경로를 실행
     g.battle('hero')

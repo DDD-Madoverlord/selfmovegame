@@ -12,7 +12,8 @@ import { progress, exportSave, importSave } from '../engine_v2/progress_v2.js';
 import { hasSession, serverEnabled } from '../engine_v2/api_v2.js';
 import { openBugReport } from './helpDesk_v2.js';
 import { VERSION, BUILD, legalUrl, openLegal } from '../version_v2.js';
-import { isApp, checkForUpdate } from './appUpdate_v2.js';
+import { isApp } from '../engine_v2/platform_v2.js';
+import { checkForUpdate } from './appUpdate_v2.js';
 import { openProbInfo } from './probInfo_v2.js';
 import { readErrorLog, errorLogText, clearErrorLog } from '../engine_v2/errorLog_v2.js';
 import { commerceEnvironment, initCommerceDev, isMockCommerce } from '../engine_v2/commerceDev_v2.js';
@@ -30,8 +31,6 @@ const TOGGLES = [
     // 저사양 모드 (회의 ⑬ 11-21): 해상도 1배 · 이펙트 입자 줄임 · 흐림 효과 끔 — engine_v2/perfHint_v2.js
     { key: 'lowSpec', label: '저사양 모드', desc: '느린 휴대폰용 — 그림 해상도와 이펙트 입자·흐림 효과를 줄여 부드럽게' }
 ];
-// 화면 배치 (Q-015, main_v2.js fitScreens): 휴대폰 배치 = 메인 시안 B · 전투 시안 A
-const LAYOUTS = [['auto', '자동'], ['mobile', '휴대폰'], ['pc', 'PC']];
 // 소리 묶음 (적용 전 / 후 견주기, 2026-11-21 — audio/sound_v2.js): 바꾸면 그 자리에서 다시 읽고 한 번 들려줌
 const SFX_PACK_LABELS = [['old', '적용 전'], ['new', '적용 후']];
 
@@ -65,12 +64,6 @@ export function openSettings() {
                         <span>${t.label}<small>${t.desc}</small></span>
                         <button class="v2-switch" data-toggle="${t.key}" role="switch"><i></i></button>
                     </div>`).join('')}
-                <div class="v2-settings__row">
-                    <span>화면 배치<small>자동: 휴대폰·태블릿은 큰 글자·아이콘 배치, PC는 예전 배치</small></span>
-                    <div class="v2-settings__actions" role="group" aria-label="화면 배치">
-                        ${LAYOUTS.map(([v, label]) => `<button class="v2-btn v2-btn--ghost" data-layout="${v}">${label}</button>`).join('')}
-                    </div>
-                </div>
             </section>
             <section>
                 <h3>진행 데이터</h3>
@@ -91,7 +84,6 @@ export function openSettings() {
                     </span>
                     <div class="v2-settings__actions">
                         <button class="v2-btn v2-btn--ghost" data-act="copy-save">코드 복사</button>
-                        <button class="v2-btn v2-btn--ghost" data-act="download-save">파일로 저장</button>
                     </div>
                 </div>
                 <div class="v2-settings__row" data-row="import">
@@ -108,7 +100,7 @@ export function openSettings() {
             <section>
                 <h3>정보</h3>
                 <div class="v2-settings__row">
-                    <span>버전 ${VERSION} <small data-out="update">빌드 ${BUILD} · ${isApp() ? 'Android 앱' : '웹'}</small></span>
+                    <span>버전 ${VERSION} <small data-out="update">빌드 ${BUILD} · ${isApp() ? 'Android 앱' : '개발 PC'}</small></span>
                     ${isApp() ? '<button class="v2-btn v2-btn--ghost v2-settings__reset" data-act="update">업데이트 확인</button>' : ''}
                 </div>
                 <div class="v2-settings__row" data-row="errors">
@@ -177,11 +169,6 @@ export function openSettings() {
             btn.classList.toggle('is-on', on);
             btn.setAttribute('aria-checked', String(on));
         });
-        el.querySelectorAll('[data-layout]').forEach(btn => {
-            const on = settings.get('layout') === btn.dataset.layout;
-            btn.classList.toggle('is-on', on);
-            btn.setAttribute('aria-pressed', String(on));
-        });
         el.querySelectorAll('[data-sfx-pack]').forEach(btn => {
             const on = sound.pack === btn.dataset.sfxPack;   // 주소(?sfxPack=)로 켠 묶음도 그대로 보임
             btn.classList.toggle('is-on', on);
@@ -204,11 +191,6 @@ export function openSettings() {
     el.querySelectorAll('[data-toggle]').forEach(btn => btn.addEventListener('click', () => {
         const key = btn.dataset.toggle;
         settings.set(key, !settings.get(key));
-        sound.play('ui_toggle');
-        render();
-    }));
-    el.querySelectorAll('[data-layout]').forEach(btn => btn.addEventListener('click', () => {
-        settings.set('layout', btn.dataset.layout);
         sound.play('ui_toggle');
         render();
     }));
@@ -266,20 +248,6 @@ export function openSettings() {
                 box.select();
                 out.textContent = '선택된 코드를 직접 복사해 주세요';
             }
-        } catch (e) { out.textContent = `백업 실패: ${e.message}`; }
-    });
-    el.querySelector('[data-act="download-save"]').addEventListener('click', () => {
-        const out = el.querySelector('[data-out="backup"]');
-        try {
-            const url = URL.createObjectURL(new Blob([exportSave()], { type: 'text/plain;charset=utf-8' }));
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = `MAD-OVERLORD-${new Date().toISOString().slice(0, 10)}.txt`;
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
-            out.textContent = '백업 파일을 저장했습니다';
         } catch (e) { out.textContent = `백업 실패: ${e.message}`; }
     });
     el.querySelector('[data-act="import-save"]').addEventListener('click', () => {

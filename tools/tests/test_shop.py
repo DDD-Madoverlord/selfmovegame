@@ -25,7 +25,7 @@ def run(ctx):
             ['localhost','127.0.0.1','[::1]'].every(hostname => dev.commerceEnvironment({location:{protocol:'http:',hostname}}).candidate),
             !dev.commerceEnvironment({location:{protocol:'http:',hostname:'192.168.1.2'}}).candidate];
     """)
-    ctx.check(all(st), '공개 웹·플레이판 강제 시험 거부, 준비 중·무지급, 후보 주소 제한', str(st))
+    ctx.check(all(st), '개발 환경이 아닌 주소·플레이판 강제 시험 거부, 준비 중·무지급, 후보 주소 제한', str(st))
     g.page.click('#btn-menu-shop-v2')
     ctx.check('결제 준비 중' in g.page.locator('.v2-shop').inner_text(), '일반판 상점 상품은 결제 준비 중')
     # 확률 정보는 설정 › 정보로 옮김 (11-05 피드백 12) — 상점에는 안내 한 줄과 재화 표시줄, 연구소에는 단추 없음

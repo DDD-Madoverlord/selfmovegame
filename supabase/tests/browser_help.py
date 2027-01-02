@@ -37,7 +37,7 @@ def main():
             g = enter(pw, base, api, 'help1', True)
             inst = sql(state, 'SELECT * FROM installs')
             act = sql(state, 'SELECT * FROM daily_activity')
-            check(len(inst) == 1 and 'tiktok' in (inst[0]['attribution'] or '') and act[0]['sessions'] == 1, '동의한 게스트: 세션 시작 1번 · 유입 정보', (inst, act))
+            check(len(inst) == 1 and not inst[0]['attribution'] and act[0]['sessions'] == 1, '동의한 게스트: 세션 시작 1번 · 주소에 붙은 utm은 보내지 않음 (D-204)', (inst, act))
             g.js("setTimeout(() => { throw new Error('시험 오류 123'); }, 0);")
             g.wait(300)
             g.js("const o = Date.now; Date.now = () => o() + 90000; window.dispatchEvent(new Event('pagehide')); Date.now = o;")   # 90초 플레이한 것처럼
