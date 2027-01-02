@@ -11,8 +11,6 @@ import { progress } from '../engine_v2/progress_v2.js';
 import { auth } from '../engine_v2/auth_v2.js';
 import { sound } from '../engine_v2/audio/sound_v2.js';
 import { track } from '../engine_v2/analytics_v2.js';
-import { STAGES } from '../engine_v2/stages_v2.js';
-import { ROSTER } from '../engine_v2/roster_v2.js';
 import { accountRestricted } from '../engine_v2/api_v2.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -41,8 +39,7 @@ const UNSYNCED = {
 
 /** 지금 기록 요약 (게스트 화면 · 기록 고르기 카드) */
 function deviceRecord() {
-    const front = STAGES.find(s => !progress.stage(s.id, 'normal').cleared) || STAGES[STAGES.length - 1];
-    return { zone: front.zone, characters: ROSTER.filter(c => progress.isCharacterUnlocked(c.id)).length, dm: gameState.darkMatter, stars: progress.totalStars() };
+    return { ...progress.recordSummary(), dm: gameState.darkMatter };
 }
 
 /** @param {object} [opts] notice = 서버 연동 · 고르기 뒤 다시 시작했을 때의 결과 { reward, adjusted, side } (authProvider_v2.js) */
@@ -102,13 +99,13 @@ function render() {
             <p class="v2-account__sub">열린 구글 로그인 창에서 계정을 고르세요.</p>`;
     } else if (view.state === 'conflict') {
         const s = view.server || {};
-        const card = (side, title, r, when) => `<button class="v2-account__card${view.pick === side ? ' is-on' : ''}" data-act="pick" data-side="${side}">
+        const card = (side, title, r, when) => `<button class="v2-account__card${view.pick === side ? ' is-on' : ''}" data-act="pick" data-side="${side}" ${view.busy ? 'disabled' : ''}>
             <strong>${title}</strong><span>진행 <em>구역 ${r.zone}</em> · 캐릭터 <em>${r.characters}명</em></span><span>DM <em>${Number(r.dm).toLocaleString()}</em> · 별 <em>${r.stars}</em></span><span>${esc(when)}</span></button>`;
         const lose = view.pick === 'device' ? '구글 계정에 저장된 기록' : '이 기기 (게스트) 기록';
         body = `<small class="v2-account__kicker">TWO RECORDS</small><h2>이 구글 계정에 이미 기록이 있어요</h2><p class="v2-account__sub">두 기록은 합칠 수 없어요. 이어서 할 기록 하나를 고르세요.</p>
             <div class="v2-account__pick">${card('device', '이 기기 (게스트)', d, '지금 이 기기')}${card('server', '구글 계정에 저장된 기록', { zone: s.zone, characters: s.characters, dm: s.dm, stars: s.stars }, `마지막 플레이 ${s.lastPlayed || '-'}`)}</div>
-            <p class="v2-account__warn">${view.pick ? (view.confirm ? `한 번 더 누르면 '${lose}'은 지워집니다. 되돌릴 수 없어요.` : `고르지 않은 '${lose}'은 지워집니다.`) : '기록 카드를 눌러 고르세요.'}</p>
-            <div class="v2-account__row"><button class="v2-btn" data-act="choose" ${view.pick ? '' : 'disabled'}>${view.confirm ? '정말 이 기록으로 계속' : '이 기록으로 계속'}</button><button class="v2-btn v2-btn--ghost" data-act="back">취소</button></div>`;
+            <p class="v2-account__warn" role="status">${view.busy ? '고른 기록을 서버에 확인하고 있어요. 잠시만 기다려 주세요.' : view.pick ? (view.confirm ? `한 번 더 누르면 '${lose}'은 지워집니다. 되돌릴 수 없어요.` : `고르지 않은 '${lose}'은 지워집니다.`) : '기록 카드를 눌러 고르세요.'}</p>
+            <div class="v2-account__row"><button class="v2-btn" data-act="choose" ${view.pick && !view.busy ? '' : 'disabled'}>${view.busy ? '불러오는 중…' : view.confirm ? '정말 이 기록으로 계속' : '이 기록으로 계속'}</button><button class="v2-btn v2-btn--ghost" data-act="back" ${view.busy ? 'disabled' : ''}>취소</button></div>`;
     } else if (view.state === 'linked') {
         const a = auth.state();
         body = `<small class="v2-account__kicker">LINKED</small><h2>구글 계정에 연동됨</h2>
@@ -159,6 +156,7 @@ async function runLink() {
 }
 
 async function onClick(e) {
+    if (view.busy && view.state === 'conflict') return;   // 고른 기록을 처리하는 중 — 끝나면 게임이 다시 시작됨
     if (e.target === el) return closeAccount();   // 바깥 어두운 곳
     const b = e.target.closest('[data-act]');
     if (!b) return;
@@ -171,7 +169,10 @@ async function onClick(e) {
     if (act === 'link') return runLink();
     if (act === 'choose') {
         if (!view.confirm) { view.confirm = true; return render(); }
+        view.busy = true;
+        render();
         const r = await auth.chooseRecord(view.pick);
+        view.busy = false;
         if (!el) return;
         if (r.status === 'error') { view.state = 'error'; view.err = r.reason; view.confirm = false; return render(); }
         grant(r);

@@ -13,7 +13,7 @@
 
 import { gameState } from '../engine/state.js';
 import { PARTS_DB } from '../data/parts.js';
-import { SLOTS, DEFAULT_CHARACTER, characterOfPart, partsOfCharacter } from './roster_v2.js';
+import { ROSTER, SLOTS, DEFAULT_CHARACTER, characterOfPart, partsOfCharacter } from './roster_v2.js';
 import { STAGES, CHAPTERS } from './stages_v2.js';
 import { isZoneReleased, isCharacterReleased, releaseLabelOf, isFeatureOn } from './contentSchedule_v2.js';
 import { minGradeOf, dropGroupOf, setOf, setPerkOf, setIdOf } from './sets_v2.js';
@@ -323,6 +323,13 @@ export const GrowthMethods = {
     /** 기본 캐릭터 · 구역에 도착한 캐릭터 · 예전에 연 캐릭터는 열림 (공개 전 캐릭터는 아님 — 선택창 select_v2.js) */
     isCharacterUnlocked(id) {
         return isCharacterReleased(id) && (id === DEFAULT_CHARACTER || this.unlockedChars.includes(id) || !(id in CHARACTER_ZONE) || this.characterReached(id));
+    },
+    /** 계정 화면 · 기록 고르기 카드의 요약. 두 카드를 견주어 고르므로 기기(account_v2.js)와 서버(supabase/src/lib/state.js)가 이 셈을 같이 씀.
+     *  zone = 지금 도전할 구역(노말에서 아직 안 깬 가장 앞 판) · characters = 쓸 수 있는 캐릭터 수(기본 캐릭터 포함) */
+    recordSummary() {
+        const open = STAGES.filter(s => isZoneReleased(s.zone));
+        const front = open.find(s => !this.stage(s.id, 'normal').cleared) || open[open.length - 1] || STAGES[0];
+        return { zone: front.zone, characters: ROSTER.filter(c => this.isCharacterUnlocked(c.id)).length, stars: this.totalStars() };
     },
     /** 구역에 도착했는데 아직 기록에 없는 캐릭터를 합류시키고 그 목록을 돌려줌 (판 기록 뒤·불러올 때) */
     syncCharacterUnlocks() {

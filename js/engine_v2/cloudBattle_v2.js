@@ -6,7 +6,8 @@
    스페셜맵(보스 러시 · 탑 · 파괴 작전, D-182): 기기가 먼저 지급한 양과 서버 값의 차이만 맞춤, 서버가 거부하면 그 판 지급을 되돌림.
 
    모든 판 보고는 대기열(mo_api_pending) 하나를 지난다 (D-183): 넣고 → flushPendingBattles가 앞에서부터 보내고 받은 보상을 넣음.
-     서버에 못 닿으면 대기열에 남고 결과 화면에 '서버 반영 대기' — 다음 접속 · 다음 판 · 저장 올리기 전에 같은 requestKey로 다시 보냄.
+     서버에 못 닿으면 대기열에 남고 결과 화면에 '서버 반영 대기' — 조금씩 늘려 가며(RETRY_MS) · 연결이 돌아왔을 때 · 다음 접속 · 다음 판 ·
+     저장 올리기 전에 같은 requestKey로 다시 보냄. 결과 화면이 아직 떠 있으면 받은 보상으로 바꿔 보여 줌 (result.later).
    결과 화면 없이 끝나는 판도 보고한다: 작전 포기(quit — 전투 중 DM만) · 승리 연출 중에 나감(이긴 판 그대로).
      전투 중에 앱이 꺼지면: 3초마다 남기는 진행 사본(mo_api_running)을 다음 접속 때 대기열에 넣음.
    ========================================================================== */
@@ -23,6 +24,7 @@ const QUEUE_KEY = 'mo_api_pending';
 const RUN_KEY = 'mo_api_running';
 const RUN_EVERY_MS = 3000;
 const QUEUE_MAX = 300;  // 인터넷 없이 이만큼까지 쌓아 둠 (서버는 7일 전 판까지 받음, D-184)
+const RETRY_MS = [5000, 10000, 20000, 40000, 80000];   // 못 보낸 판을 다시 보내는 간격 — 다 쓰면 2분마다 하는 저장 올리기에 맡김
 const WAIT_MS = 6000;   // 결과 화면을 이만큼만 기다림 — 넘으면 '서버 반영 대기'로 보여 주고 뒤에서 계속
 
 function readQueue() {
@@ -40,12 +42,19 @@ export function cloudBattleOn() {
 
 const applied = new Set();   // 이번 실행에서 반영한 requestKey — 늦은 응답과 대기열 다시 보내기가 겹쳐도 한 번만
 
+/** DM을 서버 값에 맞춰 더하거나 뺌. 지난 판의 결과가 다음 판을 싸우는 중에 오면 그 판의 시작 잔고도 같이 옮김 — 그 판에서 번 DM으로 세지 않게 */
+export function addDm(n) {
+    const before = gameState.darkMatter;
+    gameState.darkMatter = Math.max(0, before + n);
+    if (running) running.battle.stats.startDm += gameState.darkMatter - before;
+}
+
 /** 서버 결과를 기기에 넣음 — 결과 화면에 보일 loot 모양을 돌려줌. entry.deviceDm = 기기가 이 판에서 더한 DM(전투 중 + 새 별 보너스) */
 function applyGranted(d, entry) {
     const key = entry.body.requestKey, g = d.granted;
     if (applied.has(key)) return null;
     applied.add(key);
-    gameState.darkMatter = Math.max(0, gameState.darkMatter + (g.totalDm - entry.deviceDm));
+    addDm(g.totalDm - entry.deviceDm);
     progress.cores += g.cores || 0;
     progress.shards += g.shards || 0;
     progress.stones = (progress.stones || 0) + (g.stones || 0);
@@ -67,7 +76,7 @@ function applySpecial(d, local, key) {
     if (key && applied.has(key)) return null;
     if (key) applied.add(key);
     const g = d.granted;
-    gameState.darkMatter = Math.max(0, gameState.darkMatter + (g.totalDm - local.dm));
+    addDm(g.totalDm - local.dm);
     progress.cores += (g.cores || 0) - (local.cores || 0);
     progress.shards += (g.shards || 0) - (local.shards || 0);
     progress.stones = (progress.stones || 0) + (g.stones || 0) - (local.stones || 0);
@@ -78,7 +87,7 @@ function applySpecial(d, local, key) {
 }
 /** 서버가 받지 않은 스페셜 판: 기기가 먼저 준 것을 되돌림 */
 function revokeSpecial(local) {
-    gameState.darkMatter = Math.max(0, gameState.darkMatter - (local.dm || 0));
+    addDm(-(local.dm || 0));
     progress.cores = Math.max(0, progress.cores - (local.cores || 0));
     progress.shards = Math.max(0, progress.shards - (local.shards || 0));
     progress.stones = Math.max(0, (progress.stones || 0) - (local.stones || 0));
@@ -94,7 +103,30 @@ async function send(entry) {
     return d;
 }
 
-const outcomes = new Map();   // requestKey → { d, value } | { rejected } — 결과 화면을 기다리는 판이 읽음
+const waiting = new Map();   // requestKey → 결과({ d, value } | { rejected })를 받을 함수 — 결과 화면이 기다리는 판
+function arrived(key, outcome) {
+    const done = waiting.get(key);
+    waiting.delete(key);
+    if (done) done(outcome);
+}
+
+let retryTimer = null, retryStep = 0;
+/** 연결 · 서버 문제로 못 보냈으면 곧 다시 (로그인이 풀림 · 이용 제한 · 서버 꺼 둠은 기다려도 같으므로 제외) */
+function retrySoon(e) {
+    if (retryTimer || retryStep >= RETRY_MS.length || !(['NETWORK', 'BAD_RESPONSE', 'SERVER_ERROR'].includes(e.code) || e.status >= 500)) return;
+    retryTimer = setTimeout(() => {
+        retryTimer = null;
+        if (pendingBattles() && !running) flushPendingBattles().catch(() => 0);   // 싸우는 중이면 그 판이 끝날 때 같이 보냄
+    }, RETRY_MS[retryStep++]);
+    retryTimer.unref?.();   // Node 검사가 끝나기를 붙잡지 않게
+}
+/** 연결이 돌아옴 · 보냄 → 다음에 끊기면 처음 간격부터 */
+export function resetRetry() {
+    clearTimeout(retryTimer);
+    retryTimer = null;
+    retryStep = 0;
+}
+
 let flushing = null;
 /** 대기열을 앞에서부터 보냄. 받은 보상은 바로 넣음. 못 보내면 남겨 두고 끝 */
 export function flushPendingBattles() {
@@ -111,12 +143,13 @@ export function flushPendingBattles() {
             }
             try {
                 const d = await send(entry);
-                outcomes.set(key, { d, value: entry.kind === 'special' ? applySpecial(d, entry.local, key) : applyGranted(d, entry) });
+                arrived(key, { d, value: entry.kind === 'special' ? applySpecial(d, entry.local, key) : applyGranted(d, entry) });
+                resetRetry();
                 n++;
             } catch (e) {
-                if (retryable(e)) break;   // 나중에 다시
+                if (retryable(e)) { retrySoon(e); break; }   // 나중에 다시
                 console.warn('[서버] 판 보고를 서버가 받지 않음:', e.code, e.message);   // 잠긴 판 · 모양 오류 등: 다시 보내도 같음
-                outcomes.set(key, { rejected: e });
+                arrived(key, { rejected: e });
                 if (entry.kind === 'special') revokeSpecial(entry.local);
                 else requestRevert('rejected');   // 판 기록 · DM이 서버와 어긋남 → 전투가 아닐 때 서버 기록으로 (cloudSave_v2.js)
             }
@@ -131,21 +164,22 @@ function enqueue(entry) {
     writeQueue([...readQueue().filter(x => x.body.requestKey !== entry.body.requestKey), { ...entry, user: cloudMeta()?.userNo || null }]);
 }
 
-/** 대기열에 넣고 이 판의 결과를 기다림 (최대 WAIT_MS — 넘거나 못 보내면 null, 받는 대로 대기열이 넣어 줌) */
+/** 대기열에 넣고 이 판의 결과를 기다림 → { out, later }. 최대 WAIT_MS — 넘거나 못 보내면 out은 null, 나중에 받으면 later가 풀림 (보상은 대기열이 넣어 줌) */
 async function settleEntry(entry) {
     const key = entry.body.requestKey;
+    const later = new Promise(r => { waiting.set(key, r); });
     enqueue(entry);
+    resetRetry();
     let timer;
-    const timeout = new Promise(r => { timer = setTimeout(r, WAIT_MS); });
+    const timeout = new Promise(r => { timer = setTimeout(() => r(null), WAIT_MS); });
     const work = (async () => {
         await flushPendingBattles().catch(() => 0);
-        if (!outcomes.has(key) && pendingBattles()) await flushPendingBattles().catch(() => 0);   // 이미 돌던 것이 끝난 뒤에 넣은 경우
+        if (waiting.has(key) && pendingBattles()) await flushPendingBattles().catch(() => 0);   // 이미 돌던 것이 끝난 뒤에 넣은 경우
+        return null;
     })();
-    await Promise.race([work, timeout]);
+    const out = await Promise.race([later, work, timeout]);
     clearTimeout(timer);
-    const out = outcomes.get(key) || null;
-    outcomes.delete(key);
-    return out;
+    return { out, later };
 }
 
 // ---- 지금 싸우는 판 ----
@@ -225,6 +259,11 @@ function entryOf(battle, result, key) {
 }
 const keyFor = battle => (running && running.battle === battle ? running.key : uuidv7());
 
+/** 서버의 답으로 결과를 고침. 아직 답이 없으면 '서버 반영 대기' + later(나중에 답이 오면 고친 결과로 풀리는 약속) */
+function resultOf({ out, later }, result, settled) {
+    return out ? settled(out) : { ...result, loot: { ...result.loot, pending: true }, later: later.then(settled) };
+}
+
 /**
  * 판 정산 (battle_v2.js finishBattle에서, 결과 화면 전). result를 서버 값으로 고쳐 돌려줌.
  * @param {object} battle 전투 엔진 (stage · difficulty · growthCharacter · loot · stats · starFlags)
@@ -232,16 +271,14 @@ const keyFor = battle => (running && running.battle === battle ? running.key : u
  */
 export async function settleOnServer(battle, result) {
     const entry = entryOf(battle, result, keyFor(battle));
-    const waiting = settleEntry(entry);   // 대기열에 넣은 뒤에 진행 사본을 지움
+    const reply = settleEntry(entry);   // 대기열에 넣은 뒤에 진행 사본을 지움
     endRunning();
-    const out = await waiting;
-    if (out && out.d) {
+    return resultOf(await reply, result, out => {
+        if (!out.d) return { ...result, loot: { ...result.loot, rejected: true } };
         const g = out.d.granted, rec = out.d.stage?.record;
         return { ...result, loot: out.value || result.loot, bonus: g.starBonus, dm: g.totalDm, serverSettled: true, serverFlags: out.d.flags || [],   // 획득 DM = 전투 + 별 보너스 + 드랍 DM (기기 계산 때와 같은 뜻)
             ...(rec ? { bestStars: [...rec.stars], newStars: out.d.stage.newStars } : {}) };
-    }
-    if (out) return { ...result, loot: { ...result.loot, rejected: true } };
-    return { ...result, loot: { ...result.loot, pending: true } };
+    });
 }
 
 /**
@@ -250,16 +287,14 @@ export async function settleOnServer(battle, result) {
 export async function settleSpecialOnServer(battle, result) {
     const sp = result.special;
     const entry = entryOf(battle, result, keyFor(battle));
-    const waiting = settleEntry(entry);
+    const reply = settleEntry(entry);
     endRunning();
-    const out = await waiting;
-    if (out && out.d) {
+    return resultOf(await reply, result, out => {
+        if (!out.d) return { ...result, dm: 0, special: { ...sp, dm: 0, cores: 0, shards: 0, stones: 0 }, loot: { rejected: true } };
         const g = out.value || out.d.granted;
         const special = { ...sp, ...(out.d.special || {}), dm: g.dm, cores: g.cores, shards: g.shards, stones: g.stones, mode: sp.mode };
         special.left = sp.mode === 'tower' ? Infinity : progress.specialLeft(sp.mode);
         if (sp.mode === 'tower') special.nextFloor = progress.nextTowerFloor();
         return { ...result, special, dm: g.totalDm, serverSettled: true };
-    }
-    if (out) return { ...result, dm: 0, special: { ...sp, dm: 0, cores: 0, shards: 0, stones: 0 }, loot: { rejected: true } };
-    return { ...result, loot: { pending: true } };
+    });
 }

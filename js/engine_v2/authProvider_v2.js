@@ -24,7 +24,7 @@ import { deviceSave, applyServerSave, bootstrap, takeNotice, leaveNotice, forget
     prepareSignOut, clearDeviceRecord, deviceIsFresh, canResume, restartAfterOtherTab } from './cloudSave_v2.js';
 import { saveIsolated } from './saveStore_v2.js';
 import { flushPendingBattles, recoverRunningBattle } from './cloudBattle_v2.js';
-import './cloudRewards_v2.js';   // 방치 · 튜토리얼 · 상점 · 피로도 충전 고리를 채움 (cloudHooks_v2.js)
+import { settlePurchases } from './cloudRewards_v2.js';   // 불러오면 방치 · 튜토리얼 · 상점 · 피로도 충전 고리도 채움 (cloudHooks_v2.js)
 import { isMockCommerce } from './commerceDev_v2.js';
 
 // 첫 실행 동의 창 · 계정 화면에서 동의한 문서 버전 (이용약관 · 처리방침 초안 12-16 — 올린 주소가 생기면 그 판 번호로)
@@ -169,7 +169,8 @@ export function installCloud() {
         flushPendingBattles().catch(() => 0).then(() => bootstrap()).then(d => {
             if (d.changedElsewhere) console.info('[서버] 다른 곳에서 저장된 기록이 있음 (revision', d.revision, ')');
             return uploadNow('start');   // 못 올린 변화 올리기 · 잔고 맞추기 · 다른 기기 진행이면 그 기록으로
-        }).catch(e => console.warn('[서버] 접속 확인 실패:', e.code, e.message));
+        }).then(r => (r === 'reverted' ? 0 : settlePurchases()))   // 결제는 됐는데 지급 전에 꺼진 구매 (D-202). 되돌려서 곧 다시 시작하면 그 뒤에
+            .catch(e => console.warn('[서버] 접속 확인 실패:', e.code, e.message));
     } else if (auth.state().status === 'linked') {
         auth.sessionLost();   // 이 기기에 로그인 토큰이 없음 (예전 가짜 연동 등) → 게스트로, 다시 연동하면 됨
     }

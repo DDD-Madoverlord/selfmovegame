@@ -17,6 +17,7 @@ ASSETS = PUBLIC + 'assets/'
 INDEX = PUBLIC + 'index.html'
 FONTS = ASSETS + 'fonts/'
 DEX_PATH = re.compile(r'base/dex/classes[0-9]*\.dex')
+MANIFEST = 'base/manifest/AndroidManifest.xml'
 
 
 def check_bundle(bundle, files):
@@ -29,7 +30,7 @@ def check_bundle(bundle, files):
         evidence = f'`{INDEX}` 검사 {len(pages)}개 · 발견 {count}개' if pages else f'`{INDEX}` 누락'
         checks.append((bool(pages) and count == 0, f'`{marker}` 없음', evidence))
 
-    plugins = ('AppUpdatePlugin', 'AppBackPlugin', 'RemoteFilesPlugin')
+    plugins = ('AppUpdatePlugin', 'AppBackPlugin', 'RemoteFilesPlugin', 'PlayBillingPlugin')
     matches = {plugin: [] for plugin in plugins}
     dex_count = 0
     for file in files:
@@ -40,13 +41,19 @@ def check_bundle(bundle, files):
                 if plugin.encode('ascii') in dex:
                     matches[plugin].append(f'`{file.filename}`')
 
-    for plugin, required in zip(plugins, (False, True, True)):
+    for plugin, required in zip(plugins, (False, True, True, True)):
         found = matches[plugin]
         label = '포함' if required else '없음'
         evidence = f'DEX 검사 {dex_count}개 · 발견 {len(found)}개'
         if found:
             evidence += ' · ' + ', '.join(found)
         checks.append((dex_count > 0 and bool(found) == required, f'`{plugin}` {label}', evidence))
+
+    # 구글 플레이 결제 (D-202) — 이 권한과 라이브러리가 든 묶음을 올려야 플레이 콘솔에서 상품을 만들 수 있음
+    manifest = bundle.read(MANIFEST) if MANIFEST in names else b''
+    library = re.search(rb'billingclient\.version.{1,120}?([0-9]+\.[0-9]+\.[0-9]+)', manifest, re.S)
+    checks.append((b'com.android.vending.BILLING' in manifest and library is not None, '결제 권한 · 결제 라이브러리 포함',
+                   f'`{MANIFEST}` · 라이브러리 {library.group(1).decode() if library else "없음"}'))
 
     for path in (FONTS + 'fonts.css', PUBLIC + 'js/engine_v2/devGate_v2.js',
                  PUBLIC + 'js/engine_v2/errorLog_v2.js', PUBLIC + 'js/ui_v2/backButton_v2.js'):

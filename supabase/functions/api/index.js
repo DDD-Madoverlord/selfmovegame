@@ -4039,6 +4039,13 @@ var GrowthMethods = {
   isCharacterUnlocked(id) {
     return isCharacterReleased(id) && (id === DEFAULT_CHARACTER || this.unlockedChars.includes(id) || !(id in CHARACTER_ZONE) || this.characterReached(id));
   },
+  /** 계정 화면 · 기록 고르기 카드의 요약. 두 카드를 견주어 고르므로 기기(account_v2.js)와 서버(supabase/src/lib/state.js)가 이 셈을 같이 씀.
+   *  zone = 지금 도전할 구역(노말에서 아직 안 깬 가장 앞 판) · characters = 쓸 수 있는 캐릭터 수(기본 캐릭터 포함) */
+  recordSummary() {
+    const open = STAGES.filter((s) => isZoneReleased(s.zone));
+    const front = open.find((s) => !this.stage(s.id, "normal").cleared) || open[open.length - 1] || STAGES[0];
+    return { zone: front.zone, characters: ROSTER.filter((c) => this.isCharacterUnlocked(c.id)).length, stars: this.totalStars() };
+  },
   /** 구역에 도착했는데 아직 기록에 없는 캐릭터를 합류시키고 그 목록을 돌려줌 (판 기록 뒤·불러올 때) */
   syncCharacterUnlocks() {
     const joined = Object.keys(CHARACTER_ZONE).filter((id) => !this.unlockedChars.includes(id) && isCharacterReleased(id) && this.characterReached(id));
@@ -4666,11 +4673,8 @@ function progressOfSave(save2) {
   return progressSummary(stagesByDifficulty(save2));
 }
 function serverSummary(stateRow) {
-  const byDiff = JSON.parse(stateRow.stages || "{}");
-  const normal2 = byDiff.normal || {};
-  const zone = Object.entries(normal2).filter(([, r]) => r && r.cleared).reduce((z, [id]) => Math.max(z, parseInt(id, 10) || 0), 0);
-  const growth = JSON.parse(stateRow.growth || "{}");
-  return { zone, characters: (growth.unlockedChars || []).length, dm: stateRow.dark_matter, stars: stateRow.star_count, lastPlayed: stateRow.updated_at };
+  const { zone, characters } = new RulesState(fromServerState(stateRow)).recordSummary();
+  return { zone, characters, dm: stateRow.dark_matter, stars: stateRow.star_count, lastPlayed: stateRow.updated_at };
 }
 
 // ../js/engine_v2/shopCatalog_v2.js
@@ -4691,7 +4695,7 @@ var PRODUCTS = [
     name: "주간 패스",
     type: "pass",
     priceKRW: 5500,
-    desc: "168시간 · 매일 1,500 DM·조각 3개, 한국시간 하루 1회·최대 7회·소급 없음. 기간 중 광고 생략·방치 상한 12시간. 7회째 태엽 묘지기(보유 시 조각 1개). 자동 갱신 없음",
+    desc: "168시간 · 매일 1,500 DM·조각 3개, 한국시간 하루 1회·최대 7회·소급 없음. 기간 중 광고 생략·방치 상한 8→12시간·피로도 최대 120→160·긴급 수리 2→4회. 7회째 태엽 묘지기(보유 시 조각 1개). 자동 갱신 없음",
     grant: {}
   },
   {
@@ -6446,10 +6450,10 @@ function register9(router2) {
 }
 
 // sql/balance_verify.sql
-var balance_verify_default = "-- 잔고 검사 (D-164) — 매일 00:30 KST 하루 Cron. 어제 상태가 바뀐 유저만:\n--   마지막 스냅샷 잔고 + 그 뒤 판 보상·원장 증감 합 = 지금 잔고 인지 확인하고, 다른 것만 돌려줌 → Worker가 audit_flags(economy.balance_mismatch.v1)\n-- 바인딩: ?1 = 검사 시작 시각(ms) — 이 뒤에 상태가 바뀐 유저만\nWITH active AS (\n    SELECT user_id FROM user_state WHERE updated_at >= ?1\n), cp AS (\n    SELECT c.user_id, c.week, c.balances, c.battle_cursor, c.ledger_cursor\n      FROM balance_checkpoints c JOIN active a ON a.user_id = c.user_id\n     WHERE c.week = (SELECT max(c2.week) FROM balance_checkpoints c2 WHERE c2.user_id = c.user_id)\n), deltas AS (\n    SELECT b.user_id, b.currency_delta AS d FROM battle_logs b JOIN cp ON cp.user_id = b.user_id AND b.id > cp.battle_cursor\n    UNION ALL\n    SELECT l.user_id, l.currency_delta FROM asset_ledger l JOIN cp ON cp.user_id = l.user_id AND l.id > cp.ledger_cursor\n), sums AS (\n    SELECT x.user_id, j.key AS currency, sum(j.value::bigint) AS amount\n      FROM deltas x, jsonb_each_text(x.d) j GROUP BY x.user_id, j.key\n), k(currency) AS (\n    VALUES ('dark_matter'), ('shards'), ('cores'), ('stones'), ('spent_stars'), ('star_count')\n), cmp AS (\n    SELECT cp.user_id, cp.week, k.currency,\n           coalesce((cp.balances ->> k.currency)::bigint, 0) + coalesce(u.amount, 0) AS expected,\n           CASE k.currency WHEN 'dark_matter' THEN s.dark_matter WHEN 'shards' THEN s.shards WHEN 'cores' THEN s.cores\n                           WHEN 'stones' THEN s.stones WHEN 'spent_stars' THEN s.spent_stars ELSE s.star_count END AS actual\n      FROM cp CROSS JOIN k JOIN user_state s ON s.user_id = cp.user_id\n      LEFT JOIN sums u ON u.user_id = cp.user_id AND u.currency = k.currency\n)\nSELECT user_id, week, currency, expected, actual, actual - expected AS diff\n  FROM cmp WHERE actual <> expected\n ORDER BY user_id, currency;\n";
+var balance_verify_default = "-- 잔고 검사 (D-164) — 매일 00:30 KST 하루 Cron. 어제 상태가 바뀐 유저만:\r\n--   마지막 스냅샷 잔고 + 그 뒤 판 보상·원장 증감 합 = 지금 잔고 인지 확인하고, 다른 것만 돌려줌 → Worker가 audit_flags(economy.balance_mismatch.v1)\r\n-- 바인딩: ?1 = 검사 시작 시각(ms) — 이 뒤에 상태가 바뀐 유저만\r\nWITH active AS (\r\n    SELECT user_id FROM user_state WHERE updated_at >= ?1\r\n), cp AS (\r\n    SELECT c.user_id, c.week, c.balances, c.battle_cursor, c.ledger_cursor\r\n      FROM balance_checkpoints c JOIN active a ON a.user_id = c.user_id\r\n     WHERE c.week = (SELECT max(c2.week) FROM balance_checkpoints c2 WHERE c2.user_id = c.user_id)\r\n), deltas AS (\r\n    SELECT b.user_id, b.currency_delta AS d FROM battle_logs b JOIN cp ON cp.user_id = b.user_id AND b.id > cp.battle_cursor\r\n    UNION ALL\r\n    SELECT l.user_id, l.currency_delta FROM asset_ledger l JOIN cp ON cp.user_id = l.user_id AND l.id > cp.ledger_cursor\r\n), sums AS (\r\n    SELECT x.user_id, j.key AS currency, sum(j.value::bigint) AS amount\r\n      FROM deltas x, jsonb_each_text(x.d) j GROUP BY x.user_id, j.key\r\n), k(currency) AS (\r\n    VALUES ('dark_matter'), ('shards'), ('cores'), ('stones'), ('spent_stars'), ('star_count')\r\n), cmp AS (\r\n    SELECT cp.user_id, cp.week, k.currency,\r\n           coalesce((cp.balances ->> k.currency)::bigint, 0) + coalesce(u.amount, 0) AS expected,\r\n           CASE k.currency WHEN 'dark_matter' THEN s.dark_matter WHEN 'shards' THEN s.shards WHEN 'cores' THEN s.cores\r\n                           WHEN 'stones' THEN s.stones WHEN 'spent_stars' THEN s.spent_stars ELSE s.star_count END AS actual\r\n      FROM cp CROSS JOIN k JOIN user_state s ON s.user_id = cp.user_id\r\n      LEFT JOIN sums u ON u.user_id = cp.user_id AND u.currency = k.currency\r\n)\r\nSELECT user_id, week, currency, expected, actual, actual - expected AS diff\r\n  FROM cmp WHERE actual <> expected\r\n ORDER BY user_id, currency;\r\n";
 
 // sql/balance_checkpoint.sql
-var balance_checkpoint_default = "-- 주간 잔고 스냅샷 (D-164) — 매주 월요일 00:30 KST, 하루 Cron에서. 지난 7일 안에 상태가 바뀐 유저만.\n-- 바인딩: ?1 = 이번 주 월요일 'YYYY-MM-DD', ?2 = 지금(ms), ?3 = 7일 전(ms)\nINSERT INTO balance_checkpoints (user_id, week, balances, battle_cursor, ledger_cursor, created_at)\nSELECT s.user_id, ?1,\n       jsonb_build_object('dark_matter', s.dark_matter, 'shards', s.shards, 'cores', s.cores, 'stones', s.stones,\n                   'spent_stars', s.spent_stars, 'star_count', s.star_count),\n       (SELECT coalesce(max(id), 0) FROM battle_logs),\n       (SELECT coalesce(max(id), 0) FROM asset_ledger),\n       ?2\n  FROM user_state s\n WHERE s.updated_at >= ?3\nON CONFLICT DO NOTHING;\n";
+var balance_checkpoint_default = "-- 주간 잔고 스냅샷 (D-164) — 매주 월요일 00:30 KST, 하루 Cron에서. 지난 7일 안에 상태가 바뀐 유저만.\r\n-- 바인딩: ?1 = 이번 주 월요일 'YYYY-MM-DD', ?2 = 지금(ms), ?3 = 7일 전(ms)\r\nINSERT INTO balance_checkpoints (user_id, week, balances, battle_cursor, ledger_cursor, created_at)\r\nSELECT s.user_id, ?1,\r\n       jsonb_build_object('dark_matter', s.dark_matter, 'shards', s.shards, 'cores', s.cores, 'stones', s.stones,\r\n                   'spent_stars', s.spent_stars, 'star_count', s.star_count),\r\n       (SELECT coalesce(max(id), 0) FROM battle_logs),\r\n       (SELECT coalesce(max(id), 0) FROM asset_ledger),\r\n       ?2\r\n  FROM user_state s\r\n WHERE s.updated_at >= ?3\r\nON CONFLICT DO NOTHING;\r\n";
 
 // src/archive.js
 var CHUNK = 1e4;
@@ -7077,7 +7081,7 @@ function makeStorage(url, key) {
 }
 
 // src/projects.js
-var GAME_DEV = "http://localhost:8099,http://127.0.0.1:8099,https://localhost,http://localhost,http://127.0.0.1";
+var GAME_DEV = "http://localhost:8099,http://127.0.0.1:8099,https://localhost,http://localhost,http://127.0.0.1,https://madoverlord-dev.pages.dev";
 var PROJECTS = {
   zbprmbooxbymihwdhijn: { ENVIRONMENT: "dev", DEV_MOCK_IAP: "1", ALLOWED_ORIGINS: GAME_DEV }
   // 'Mad Overlord' = 개발용 (D-189)

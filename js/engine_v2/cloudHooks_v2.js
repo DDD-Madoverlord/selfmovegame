@@ -13,5 +13,7 @@ export const cloudHooks = {
     purchase: null,
     claimPass: null,
     restore: null,
+    /** 결제는 됐는데 지급이 안 끝난 구글 구매를 마무리 (게임을 켤 때 · 상점을 열 때, D-202) — Promise<새로 지급한 개수> */
+    settlePurchases: null,
     staminaBuy: null
 };

@@ -36,5 +36,19 @@ const cost = progress.upgradeCost(id);
 gameState.darkMatter = 1e6;
 const up = progress.upgrade(id);
 check(up.success && up.cost === cost && gameState.darkMatter === 1e6 - cost && progress.levelOf(id) === 2, `강화: ${id} Lv1→2, ${cost} DM`);
+// 4) 기록 고르기 카드(12-27): 서버 요약(supabase/src/lib/state.js)의 구역 · 캐릭터 수 = 게임의 '이 기기' 카드. 예전에는 서버가 기본 캐릭터를 빼고 세어 늘 1명 적었음
+const { serverSummary } = await import('../../../supabase/src/lib/state.js');
+const { toServerState } = await import('../../../js/engine_v2/rules/saveShape_v2.js');
+const { STAGES } = await import('../../../js/engine_v2/stages_v2.js');
+const row = () => { const st = toServerState(JSON.parse(localStorage.getItem('mo_v2_save'))); return { ...st, ...Object.fromEntries(Object.entries(st).map(([k, v]) => [k, v && typeof v === 'object' ? JSON.stringify(v) : v])), updated_at: 1 }; };
+const same = (label, zone, chars) => {
+    progress.save();
+    const me = progress.recordSummary(), sv = serverSummary(row());
+    check(sv.zone === me.zone && sv.characters === me.characters && sv.stars === me.stars && me.zone === zone && me.characters === chars, `기록 요약 (${label}): 서버 = 기기 = 구역 ${sv.zone} · 캐릭터 ${sv.characters}명 · 별 ${sv.stars}`);
+};
+same('1-1만 깸', 1, 1);
+const clearZone = z => STAGES.filter(s => s.zone === z).forEach(s => progress.recordStage(s.id, { stars: [true, true, true], cleared: true, time: 30 }, 'normal'));
+clearZone(1); same('구역 1을 다 깸', 2, 2);
+clearZone(2); clearZone(3); same('구역 3을 다 깸', 4, 4);
 console.log(fail ? `FAIL ${fail}` : 'ALL PASS');
 process.exit(fail ? 1 : 0);
