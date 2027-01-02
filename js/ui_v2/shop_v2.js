@@ -3,6 +3,7 @@ import { progress } from '../engine_v2/progress_v2.js';
 import { PRODUCTS, productOf } from '../engine_v2/shopCatalog_v2.js';
 import { payment, setMockResult, completeMockPurchase } from '../engine_v2/commerceProviders_v2.js';
 import { isMockCommerce, commerceEnvironment } from '../engine_v2/commerceDev_v2.js';
+import { playStoreNote } from '../engine_v2/playBilling_v2.js';
 import { track } from '../engine_v2/analytics_v2.js';
 import { commerceDialog } from './probInfo_v2.js';
 import { currencyChipsHtml } from './currencyBar_v2.js';
@@ -15,7 +16,7 @@ export function openShop(entry = 'menu', onChange = () => {}) {
     let confirming = null, busy = false, message = '', pendingOrder = null;
     track('shop_open', { entry, tab: 'products', provider: payment.id, environment: commerceEnvironment().environment });
     dialog.panel.innerHTML = `<header><h2>상점</h2><div class="v2-currency" data-currency>${currencyChipsHtml()}</div><button class="v2-btn v2-btn--ghost" data-act="close">닫기</button></header>
-        <p data-mode></p><div data-products></div><section data-confirm hidden></section>
+        <p data-mode></p><p class="v2-shop__storenote" data-store hidden></p><div data-products></div><section data-confirm hidden></section>
         <p data-result role="status" aria-live="polite"></p><div class="v2-commerce__actions">
         <button class="v2-btn" data-act="claim">오늘 패스 받기</button>
         <button class="v2-btn v2-btn--ghost" data-act="restore">구매 복원</button>
@@ -26,11 +27,15 @@ export function openShop(entry = 'menu', onChange = () => {}) {
         if (!dialog.overlay.isConnected) return;
         const server = cloudHooks.commerce?.() || null;   // 연동 계정: 서버 권한 (D-183)
         dialog.panel.querySelector('[data-mode]').textContent = server?.mode === 'test' ? '시험 구매 (개발 서버) — 실제 청구 없음. 구매 · 패스 기록은 이 계정에 저장됩니다.'
+            : server?.mode === 'play' && payment.id === 'google_play' ? '구글 플레이로 결제합니다. 구매 · 패스 기록은 이 계정에 저장됩니다.'
             : isMockCommerce()
             ? '시험 구매 — 실제 청구 없음. 메모리에서만 시험하며 새로고침하면 시험분은 사라집니다. 시험 중 백업 내보내기 불가.' : '결제 준비 중 · 실제 결제와 광고는 아직 연결되지 않았습니다.';
+        const note = server?.mode === 'test' ? playStoreNote() : '';   // 플레이 콘솔에 상품을 잘 등록했는지 — 개발 서버에서만 보임 (D-202)
+        dialog.panel.querySelector('[data-store]').textContent = note;
+        dialog.panel.querySelector('[data-store]').hidden = !note;
         dialog.panel.querySelector('[data-products]').innerHTML = PRODUCTS.map(p => {
             const reason = progress.commerceProductState(p.id);
-            return `<article class="v2-shop__product"><div><h3>${p.name} · ${p.priceKRW.toLocaleString('ko-KR')}원</h3><p>${p.desc}</p></div>
+            return `<article class="v2-shop__product"><div><h3>${p.name} · ${payment.priceText(p)}</h3><p>${p.desc}</p></div>
                 <button class="v2-btn" data-buy="${p.id}" ${reason || busy ? 'disabled' : ''}>${reason || '구매'}</button></article>`;
         }).join('');
         const pass = progress.passView();
@@ -59,8 +64,8 @@ export function openShop(entry = 'menu', onChange = () => {}) {
         if (btn.dataset.buy) {
             confirming = productOf(btn.dataset.buy);
             const box = dialog.panel.querySelector('[data-confirm]');
-            box.innerHTML = `<h3>구매 확인</h3><p>${confirming.name} · ${confirming.priceKRW.toLocaleString('ko-KR')}원</p><p>${confirming.desc}</p>
-                <p>시험 구매 — 실제 청구 없음</p><button class="v2-btn" data-act="purchase">구매 확정</button> <button class="v2-btn v2-btn--ghost" data-act="back">돌아가기</button>`;
+            box.innerHTML = `<h3>구매 확인</h3><p>${confirming.name} · ${payment.priceText(confirming)}</p><p>${confirming.desc}</p>
+                <p>${cloudHooks.commerce?.()?.mode === 'play' ? '결제는 구글 플레이 창에서 진행합니다.' : '시험 구매 — 실제 청구 없음'}</p><button class="v2-btn" data-act="purchase">구매 확정</button> <button class="v2-btn v2-btn--ghost" data-act="back">돌아가기</button>`;
             render(); box.querySelector('[data-act="back"]').focus();
         } else if (btn.dataset.act === 'close') dialog.close();
         else if (btn.dataset.act === 'purchases') openPurchases();
@@ -73,7 +78,7 @@ export function openShop(entry = 'menu', onChange = () => {}) {
             confirming = null;
             pendingOrder = result.status === 'pending' ? result.orderId : null;
             message = result.status === 'success' ? '구매 성공 · 표시된 구성과 권한을 지급했습니다.' : result.status === 'cancelled' ? '구매를 취소했습니다.'
-                : result.status === 'pending' ? '구매 확인 중 · 성공 확인 전에는 지급하지 않습니다.' : result.reason || '구매 실패 · 다시 시도해 주세요.';
+                : result.status === 'pending' ? result.reason || '구매 확인 중 · 성공 확인 전에는 지급하지 않습니다.' : result.reason || '구매 실패 · 다시 시도해 주세요.';
         });
         else if (btn.dataset.act === 'claim') run(async () => {
             const hadPet = progress.ownsPet('clockwork_keeper');
@@ -96,5 +101,7 @@ export function openShop(entry = 'menu', onChange = () => {}) {
     });
     dialog.onClose(() => { clearInterval(timer); unsubscribe(); onChange(); });
     render();
+    payment.refresh().then(render);   // 구글이 알려 주는 가격 (앱만)
+    cloudHooks.settlePurchases?.().then(n => { if (n) { message = '미뤄졌던 구매를 지급했습니다.'; render(); onChange(); } });   // 결제는 됐는데 지급이 안 끝난 것
     dialog.panel.querySelector('[data-act="close"]').focus();
 }

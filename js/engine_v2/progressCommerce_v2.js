@@ -4,6 +4,7 @@ import { gameState } from '../engine/state.js';
 import { track } from './analytics_v2.js';
 import { productOf, CATALOG_VERSION, PASS_HOURS, PASS_DAILY, AD_LIMITS } from './shopCatalog_v2.js';
 import { payment, ads } from './commerceProviders_v2.js';
+import { playBlocked } from './playBilling_v2.js';
 import { isMockCommerce, commerceEnvironment } from './commerceDev_v2.js';
 import { validateCommerce } from './saveStore_v2.js';
 import { kstDayKey, kstWeekKey } from './kstTime_v2.js';
@@ -84,8 +85,8 @@ export const CommerceMethods = {
             if (s.permanents.includes(productId) || (product.grant.petId && this.pets?.owned?.includes(product.grant.petId))) return '보유 중';
             if (product.type === 'pass' && this.activePass(now)) return '이용 중';
             if (product.type === 'consumable' && s.weekly.week === kstWeekKey(now) && s.weekly.products.includes(productId)) return '이번 주 구매 완료';
-            if (s.mode !== 'test') return '결제 준비 중';
-            return this._commerceBusy?.has(productId) ? '구매 확인 중' : null;
+            if (this._commerceBusy?.has(productId)) return '구매 확인 중';
+            return s.mode === 'test' ? null : s.mode === 'play' ? playBlocked(productId) : '결제 준비 중';
         }
         if (!isMockCommerce()) return '결제 준비 중';
         if (product.grant.petId && this.pets?.owned?.includes(product.grant.petId)) return '보유 중';
@@ -103,11 +104,12 @@ export const CommerceMethods = {
         this._commerceBusy.add(productId);
         const req = requestId();
         if (server()) {
-            track('purchase_start', { productId, requestId: req, priceKRW: productOf(productId).priceKRW, provider: 'server_test', environment: commerceEnvironment().environment });
+            const provider = server().mode === 'play' ? 'google_play' : 'server_test';
+            track('purchase_start', { productId, requestId: req, priceKRW: productOf(productId).priceKRW, provider, environment: commerceEnvironment().environment });
             try {
                 if (productOf(productId).type === 'pass') this.settleOfflineBeforePass?.(now);
                 const r = await cloudHooks.purchase(productId);
-                track('purchase_result', { productId, requestId: req, status: r.status, granted: !!r.granted, reason: r.reason || '', provider: 'server_test', environment: commerceEnvironment().environment });
+                track('purchase_result', { productId, requestId: req, status: r.status, granted: !!r.granted, reason: r.reason || '', provider, environment: commerceEnvironment().environment });
                 return r;
             } finally { this._commerceBusy.delete(productId); }
         }

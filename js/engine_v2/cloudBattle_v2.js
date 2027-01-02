@@ -43,7 +43,7 @@ export function cloudBattleOn() {
 const applied = new Set();   // 이번 실행에서 반영한 requestKey — 늦은 응답과 대기열 다시 보내기가 겹쳐도 한 번만
 
 /** DM을 서버 값에 맞춰 더하거나 뺌. 지난 판의 결과가 다음 판을 싸우는 중에 오면 그 판의 시작 잔고도 같이 옮김 — 그 판에서 번 DM으로 세지 않게 */
-function addDm(n) {
+export function addDm(n) {
     const before = gameState.darkMatter;
     gameState.darkMatter = Math.max(0, before + n);
     if (running) running.battle.stats.startDm += gameState.darkMatter - before;
