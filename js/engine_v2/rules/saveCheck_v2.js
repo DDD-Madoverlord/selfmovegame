@@ -5,7 +5,7 @@
      - 서버(PUT /v1/save): 기대 비용만큼 서버 잔고를 줄이고, 기기가 신고한 spends와 사유 · 재화별 합이 같을 때만 받음
      - 게임(cloudSave_v2.js): 올리기 전에 같은 검사를 돌려 spends를 만들고, 통과 못 할 변화(아직 서버로 정산하지 않는 판 드랍 등)면 올리지 않음
    재화 · 판 기록 · 파견 · 방치 · 스페셜 · 피로도 · 상점은 저장으로 바꾸지 않는다 (각 서버 API).
-   옵션은 기기 값을 쓰지 않음 — 새 파츠 · 등급 상승으로 칸이 늘면 여기서(서버 rnd) 뽑음, 기존 옵션은 그대로.
+   옵션은 기기 값을 쓰지 않음 — 파츠와 등급으로 정해지는 고정 옵션(partOptions_v2.js, D-200)을 서버가 채움. 무작위이던 때의 기록도 여기서 고정 옵션으로 바뀜.
    ========================================================================== */
 
 import { RulesState } from './rulesState_v2.js';
@@ -79,11 +79,10 @@ function petConditionMet(rules, id) {
 /**
  * @param {object} prev 이전 저장 v3 (서버 기록 — fromServerState)
  * @param {object} next 새 저장 v3 (mergeBundles(prev, 올린 묶음))
- * @param {object} [o] rnd — 새 옵션 뽑기 (서버는 Math.random, 기기 검사는 상관없음)
  * @returns {{ ok, violations, spends, totals, wallet, result, assignedOptions, changes }}
  *   result = 저장할 값 { owned, options, unlockedChars, charStarRefund } (서버가 정한 것) · wallet = 줄어들 양 { dark_matter, … }
  */
-export function checkSave(prev, next, { rnd = Math.random } = {}) {
+export function checkSave(prev, next) {
     const violations = [], spends = [], changes = [];
     const bad = (field, reason, extra = {}) => { if (violations.length < 40) violations.push({ field, reason, ...extra }); };
     const pay = (reason, currency, amount, ref) => { if (amount > 0) spends.push({ reason, currency, amount, ref }); };
@@ -127,7 +126,7 @@ export function checkSave(prev, next, { rnd = Math.random } = {}) {
                 pay('PART_BUY', 'dark_matter', partPrice(id) || 0, id);
             }
             rules.owned.add(id);
-            rules.ensureGradeOptions(id, rnd);
+            rules.ensureGradeOptions(id);
             changes.push({ type: 'part', id, op: 'add', grade: rules.gradeOf(id) });
         }
 
@@ -175,19 +174,13 @@ export function checkSave(prev, next, { rnd = Math.random } = {}) {
                     pay('GRADE_UP', 'dark_matter', c.dm, id);
                     pay('GRADE_UP', 'stones', c.stones, id);
                     rules.grades[id] = c.grade;
-                    rules.fillOptions(id, gradeOf(c.grade).options, rnd);
+                    rules.ensureGradeOptions(id);
                     continue;
                 }
                 if (cur < tLevel) bad('equipment.levels', 'over_max', { ref: id });
                 break;
             }
             changes.push({ type: 'part', id, op: 'level', from: cLevel0, to: tLevel, grade: rules.gradeOf(id) });
-        }
-
-        // ---- 옵션: 기기 값은 안 씀. 이전 옵션이 바뀌어 있으면 거부 ----
-        for (const [id, list] of Object.entries(obj(prev.options))) {
-            const sent = arr(obj(next.options)[id]);
-            if (arr(list).some((o, i) => sent[i] !== o)) bad('growth.options', 'changed', { ref: id });
         }
 
         // ---- 스킬 레벨 (코어 + DM) ----
@@ -318,7 +311,7 @@ export function checkSave(prev, next, { rnd = Math.random } = {}) {
     for (const c of CURRENCIES) if (wallet[c] > have[c]) bad('wallet', 'insufficient', { ref: c, expected: wallet[c], sent: have[c] });
 
     // charStarRefund는 늘 1: 게임이 불러올 때마다 1로 채우므로, 처음 실행한 게스트의 0을 그대로 두면 같은 저장을 2분마다 다시 올림 (D-184)
-    // 서버가 정한 값: 옵션(새로 뽑은 것 포함) · 보유(저절로 받은 것 포함) · 합류 캐릭터
+    // 서버가 정한 값: 옵션(파츠 · 등급으로 정해짐 — 기기 값이 다르면 assignedOptions로 알려 줌) · 보유(저절로 받은 것 포함) · 합류 캐릭터
     const options = rules ? clone(rules.options) : {};
     const assignedOptions = {};
     for (const [id, list] of Object.entries(options)) {

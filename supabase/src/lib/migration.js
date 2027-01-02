@@ -6,7 +6,7 @@
 import { PARTS_DB } from '../../../js/data/parts.js';
 import { STAGES, isUnlockedNormally } from '../../../js/engine_v2/stages_v2.js';
 import { DIFFICULTIES, difficultyOf } from '../../../js/engine_v2/difficulty_v2.js';
-import { GRADES, gradeOf, gradeIndex, OPTIONS, SKILL_LEVEL, MODULES, MODULE_MAX_LEVEL, RESEARCH, SKIN_STARS, skinById } from '../../../js/engine_v2/growth_v2.js';
+import { GRADES, gradeIndex, SKILL_LEVEL, MODULES, MODULE_MAX_LEVEL, RESEARCH, SKIN_STARS, skinById } from '../../../js/engine_v2/growth_v2.js';
 import { minGradeOf } from '../../../js/engine_v2/sets_v2.js';
 import { PETS, PET_MAX_LEVEL } from '../../../js/engine_v2/pets_v2.js';
 import { TRAIT_TIER_STARS } from '../../../js/engine_v2/traits_v2.js';
@@ -140,14 +140,7 @@ export function checkGuestSave(raw, now = Date.now(), { paidPets = [] } = {}) {
     }
     save.levels = levels;
     if (overLevels) flags.push({ rule: 'migration.suspicious.v1', risk: 'high', reason: '강화 한도를 넘은 파츠', observed: `${overLevels}개`, expected: '열린 난이도 한도 이하', observedValue: overLevels });
-    const options = obj(save.options) || {};
-    for (const [id, list] of Object.entries(options)) {
-        const n = gradeOf(rsParts.gradeOf(id)).options || 0;
-        const clean = (Array.isArray(list) ? list : []).filter((o, i, a) => typeof o === 'string' && OPTIONS[o] && a.indexOf(o) === i).slice(0, n);
-        if (!ids.has(id) || !clean.length) delete options[id];
-        else options[id] = clean;
-    }
-    save.options = options;
+    save.options = JSON.parse(JSON.stringify(rsParts.options));   // 옵션은 기기 값 대신 파츠 · 등급으로 정해지는 고정 옵션 (D-200)
 
     // 5. 펫: 조건을 못 채운 펫 제거 (게스트는 결제 · 패스가 없으므로 기록 조건으로만)
     const pets = obj(save.pets);

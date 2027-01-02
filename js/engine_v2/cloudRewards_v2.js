@@ -61,7 +61,7 @@ export async function cloudDispatchCollect(index) {
         gameState.darkMatter += g.dm || 0;
         progress.shards += g.shards || 0;
         progress.cores += g.cores || 0;
-        applyPart(g.part);
+        applyPart(g.part);   // 새 서버는 파견에서 파츠를 주지 않음 (D-201) — 아직 예전 서버일 때 준 파츠만 받아 둠
         progress.dispatch = d.dispatch.map(x => ({ ...x }));
         finish();
         return { success: true, dm: g.dm, shards: g.shards, cores: g.cores, part: g.part, character: g.character, zone: g.zone, loot: g.loot };

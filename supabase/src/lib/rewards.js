@@ -47,19 +47,18 @@ export function dispatchStart(save, body, now) {
     return { save: next, result: { dispatch: next.dispatch, supportCleared: !!r.supportCleared }, delta: {}, items: [] };
 }
 
-export function dispatchCollect(save, body, now, rnd = Math.random) {
+export function dispatchCollect(save, body, now) {
     const rules = new RulesState(save);
     if (!Number.isInteger(body.index)) throw badInput('index가 필요합니다');
     const before = { cores: rules.cores, shards: rules.shards };
-    const r = rules.collectDispatch(body.index, now, rnd);
+    const r = rules.collectDispatch(body.index, now);   // 모두 확정 — 파츠는 주지 않음 (D-201)
     if (!r.success) throw notAvailable(r.reason);
-    const refundDm = r.part && r.part.type === 'refund' ? r.part.dm || 0 : 0;   // 중복 파츠 환급 DM (grantPart가 기기 잔고에 더하던 몫)
-    const next = writeBack(clone(save), rules, r.dm + refundDm);
-    const granted = { dm: r.dm + refundDm, shards: rules.shards - before.shards, cores: rules.cores - before.cores, part: r.part || null,
+    const next = writeBack(clone(save), rules, r.dm);
+    const granted = { dm: r.dm, shards: rules.shards - before.shards, cores: rules.cores - before.cores,
         character: r.character, zone: r.zone, loot: r.loot || 0 };
     return { save: next, result: { granted, dispatch: next.dispatch },
         delta: { dark_matter: granted.dm, shards: granted.shards, cores: granted.cores },
-        items: r.part && r.part.id ? [{ type: 'part', id: r.part.id, grade: r.part.grade, op: r.part.type === 'refund' ? 'refund' : 'add' }] : [] };
+        items: [] };
 }
 
 // ---- 방치 보상 ----
