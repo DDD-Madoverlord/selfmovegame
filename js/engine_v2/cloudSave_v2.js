@@ -318,11 +318,6 @@ export function uploadNow(reason = 'manual') {
 }
 
 let started = false;
-/** 다른 탭에서 로그아웃함: 이 탭의 진행이 비운 저장을 되살리지 않게 멈추고 다시 시작 */
-export function restartAfterOtherTab() {
-    freezeProgress();
-    globalThis.location?.reload?.();
-}
 /** 로그인 상태로 시작할 때 한 번 (authProvider_v2 installCloud) */
 export function startUploads() {
     if (started) return;

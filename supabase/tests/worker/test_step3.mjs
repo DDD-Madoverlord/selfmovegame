@@ -112,30 +112,13 @@ try {
     r = await auth.deleteAccount();
     check(r.status === 'error' && r.reason === 'relogin', '로그인 없이 계정 삭제 → 안내(relogin)', r);
 
-    // --- 8) 웹: 구글 화면으로 갔다가 돌아오기 (PKCE) ---
-    const sa = await import('../../../js/engine_v2/supabaseAuth_v2.js'), hook = globalThis.madOverlordGoogleSignIn;
+    // --- 8) 구글 로그인 기능이 없는 곳 (개발 PC의 브라우저) ---
+    const hook = globalThis.madOverlordGoogleSignIn;
     delete globalThis.madOverlordGoogleSignIn;
-    let went = null;
-    Object.assign(globalThis.location, { origin: 'http://localhost:8099', pathname: '/', search: '', assign: u => { went = u; } });
-    globalThis.history = { replaceState: (a, b, u) => { globalThis.location.search = u.includes('?') ? u.slice(u.indexOf('?')) : ''; } };
-    /** 구글 화면(시험 서버)을 거쳐 돌아온 주소 */
-    const trip = async who => { w.fake.down.who = who; went = null; const r = await auth.linkGoogle(); const back = new URL((await fetch(went, { redirect: 'manual' })).headers.get('location')); globalThis.location.search = back.search; return { r, back }; };
     localStorage.setItem('mo_v2_save', mid);
-    let tr = await trip('webber');
-    check(tr.r.status === 'redirecting' && /code_challenge=[\w-]{43}&code_challenge_method=s256/.test(went) && tr.back.origin === 'http://localhost:8099' && !api.hasSession(), '웹 연동: 구글 화면으로 이동 (확인 값은 이 기기에만)', went);
-    let again = installCloud();
-    check(again.resume === true && globalThis.location.search === '' && localStorage.getItem('mo_auth_pkce') === null, '돌아오면 이어서 연동 · 주소의 코드와 기억은 바로 지움', again);
     r = await auth.linkGoogle();
-    check(r.status === 'linked' && api.hasSession(), '돌아온 뒤 연동 끝', r);
-    api.setSession(null); cloud.forgetCloud(); auth.sessionLost();
-    await trip('cancel'); again = installCloud(); r = await auth.linkGoogle();
-    check(again.resume && r.status === 'error' && r.reason === 'cancel', '구글 화면에서 취소 → 취소 안내', r);
-    globalThis.location.search = '?code=stolen-code';
-    check(sa.takeReturn() === null && globalThis.location.search === '?code=stolen-code', '우리가 시작하지 않은 로그인 코드는 무시');
-    await trip('webber'); localStorage.setItem('mo_auth_pkce', JSON.stringify({ verifier: 'x'.repeat(64), at: Date.now() }));
-    installCloud(); r = await auth.linkGoogle();
-    check(r.status === 'error' && !api.hasSession(), '확인 값이 다르면(코드만 훔친 경우) 로그인 안 됨', r);
-    globalThis.location.search = ''; globalThis.madOverlordGoogleSignIn = hook;
+    check(r.status === 'error' && r.reason === 'not_ready' && !api.hasSession(), '구글 로그인 기능이 없으면 준비 중 (not_ready) — 구글 로그인은 앱에서만 (D-204)', r);
+    globalThis.madOverlordGoogleSignIn = hook;
 
     // --- 로그인 서버가 잠깐 안 될 때 ---
     await auth.linkGoogle(); if (!api.hasSession()) await auth.chooseRecord('server');

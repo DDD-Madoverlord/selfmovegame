@@ -55,7 +55,6 @@ export function openAccount(entry = 'settings', opts = {}) {
         el.addEventListener('change', onChange);
         document.body.appendChild(el);
     }
-    if (opts.resume) { runLink(); return; }
     render();
 }
 
@@ -142,12 +141,12 @@ function onChange(e) {
     render();
 }
 
-/** 구글 연동 (단추 · 구글 화면에서 돌아왔을 때) */
+/** 구글 연동 */
 async function runLink() {
     view.state = 'linking';
     render();
     const r = await auth.linkGoogle();
-    if (!el || r.status === 'redirecting') return;   // 구글 화면으로 이동 중 — 돌아오면 openAccount(…, { resume: true })로 이어짐
+    if (!el) return;
     track('account_link', { result: r.status, reason: r.reason || '' });
     if (r.status === 'conflict') { view.state = 'conflict'; view.server = r.server; }
     else if (r.status === 'linked') { grant(r); view.state = 'linked'; }

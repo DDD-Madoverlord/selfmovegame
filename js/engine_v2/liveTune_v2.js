@@ -117,7 +117,7 @@ function load() {
     tune = fresh();
     forceGrade = null;
     let saved = null;
-    // 플레이 묶음 · 공개 웹판에서는 이 기기에 남은 조절 값을 읽지 않음 (devGate_v2.js)
+    // 플레이 묶음에서는 이 기기에 남은 조절 값을 읽지 않음 (devGate_v2.js)
     try { saved = devToolsAllowed() ? JSON.parse(read(KEY) || 'null') : null; } catch (e) { saved = null; }
     if (saved && typeof saved === 'object') {
         for (const p of leafPaths()) {

@@ -184,7 +184,7 @@ class Progress {
         this._offlineSavedText = text;
     }
 
-    /** 가져오기·다른 탭이 바꾼 저장을 생명주기 저장으로 덮어쓰지 않는다. */
+    /** 백업 불러오기 · 서버 기록 받기가 바꾼 저장을 생명주기 저장으로 덮어쓰지 않는다. */
     offlineStorageCurrent() {
         return this._offlineSavedText === undefined || saveStore.load(KEY) === this._offlineSavedText;
     }
@@ -273,7 +273,7 @@ class Progress {
      *  캐릭터 전부·파츠 전부를 가짐. 이 뒤의 진행은 실제 저장에 안 남고, 게임을 다시 켜면 원래 저장.
      *  심사용 묶음에서는 출시 범위만: 공개된 캐릭터와 그 파츠만 가지고, 숨긴 구역 · 캐릭터 · 기능은 열지 않음 (D-177) */
     unlockEverythingTemp() {
-        if (this.everythingUnlocked || !unlockCheatAllowed()) return false;   // 플레이 묶음 · 공개 웹판에서는 안 열림 (devGate_v2.js)
+        if (this.everythingUnlocked || !unlockCheatAllowed()) return false;   // 플레이 묶음에서는 안 열림 (devGate_v2.js)
         saveStore.isolateSaveInMemory();
         this.everythingUnlocked = true;
         const scoped = reviewBuild();   // 심사용 묶음: 출시 범위(구역 1~4 · 공개된 캐릭터)만 (D-177)

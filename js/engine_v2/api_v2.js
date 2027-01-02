@@ -2,7 +2,7 @@
    PROJECT: MAD OVERLORD // 서버 API 공통 (서버 연동 3단계, D-179 — 설계_API.md 1장 · 4장)
    주소 · 로그인 토큰 · 토큰 재발급 · 요청 키(UUIDv7) · 재시도 · 서버 시간 보정(clock_v2.js).
 
-   서버는 '켤 때만' 쓴다 (D-174: 플레이 묶음 · 공개 웹판은 동의 전에 바깥으로 요청을 보내지 않음):
+   서버는 '켤 때만' 쓴다 (D-174: 플레이 묶음은 동의 전에 바깥으로 요청을 보내지 않음):
      - 운영: 빌드가 window.madOverlordSupabase = { url, key } 를 넣을 때 (아직 없음 — 운영 프로젝트를 만들면)
      - 개발 환경(devToolsAllowed — localhost · 개발판 앱): 주소 끝에 ?server=… 를 한 번 붙이면 이 기기에 기억
          ?server=dev                    → 개발용 Supabase 프로젝트 (supabase_v2.js — 공개해도 되는 주소와 키)
@@ -13,6 +13,7 @@
    토큰은 'mo_api_session'(localStorage) — 이름이 mo_v2_로 시작하지 않아 백업 코드(saveStore.exportSave)에 들어가지 않는다.
    ========================================================================== */
 
+import { isApp } from './platform_v2.js';
 import { devToolsAllowed } from './devGate_v2.js';
 import { gameClock, gameNow } from './clock_v2.js';
 import { VERSION } from '../version_v2.js';
@@ -78,7 +79,7 @@ export function installId() {
     }
     return id;
 }
-const platform = () => (globalThis.Capacitor?.isNativePlatform?.() ? 'android' : 'web');
+const platform = () => (isApp() ? 'android' : 'web');   // 서버가 받는 이름 — 'web'은 개발 PC의 브라우저
 
 /** 요청 키: UUIDv7 (앞 48비트 = 시각 — 서버가 ±24시간 밖이면 거부하므로 보정된 시각 gameNow) */
 export function uuidv7(now = gameNow()) {
@@ -111,10 +112,6 @@ export function setSession(tokens) {
     store(SESSION_KEY, session ? JSON.stringify(session) : null);
 }
 export const hasSession = () => !!session;
-/** 다른 탭에서 로그아웃(토큰을 지움)했을 때 부름 */
-export function onSessionCleared(fn) {
-    try { globalThis.addEventListener?.('storage', e => { if (e.key === SESSION_KEY && e.newValue === null && session) { session = null; fn(); } }); } catch (e) { /* 검사 환경 */ }
-}
 
 /** 서버가 로그인을 더 받지 않을 때(재발급 실패 · 로그아웃된 세션 · 삭제된 계정) — auth_v2가 게스트로 바꿈 */
 export function onSessionLost(fn) {
@@ -138,24 +135,15 @@ function setRestricted(on) {
     if (on) restrictedListeners.forEach(fn => { try { fn(); } catch (e) { /* 무시 */ } });
 }
 
-/** 다른 탭이 저장한 토큰이 지금 것과 다르면 그것으로 (탭 둘이 같은 저장소를 씀) */
-function adoptStored() {
-    const s = readSession();
-    if (!s || (session && s.refreshToken === session.refreshToken)) return false;
-    session = s;
-    return true;
-}
 let refreshing = null;
 function refresh() {
     if (!session) return Promise.reject(new ServerError('UNAUTHORIZED', '다시 로그인이 필요합니다', 401));
-    if (!refreshing && adoptStored() && Date.now() < session.accessUntil) return Promise.resolve();   // 다른 탭이 이미 새로 받음
     refreshing ||= (async () => {
-        const used = session.refreshToken;
         try {
-            setSession(await refreshTokens(serverTarget(), used));
+            setSession(await refreshTokens(serverTarget(), session.refreshToken));
         } catch (e) {
             if (e.kind !== 'denied') throw new ServerError('NETWORK', '로그인 서버에 연결하지 못했습니다');
-            if (!(adoptStored() && session.refreshToken !== used)) lose();
+            lose();
             throw new ServerError('UNAUTHORIZED', '다시 로그인이 필요합니다', 401);
         } finally {
             refreshing = null;

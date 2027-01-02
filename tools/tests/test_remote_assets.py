@@ -1,6 +1,6 @@
 """앱 밖에 둔 파일 (D-162, 2026-12-13 — 앱 용량 100MB 아래): 앱판은 구역 배경음 · 스토리 인트로 2~10을 서버에서 받음
 (js/engine_v2/remoteAssets_v2.js). 브라우저에서는 window.madOverlordRemote 목록과 네이티브 RemoteFiles를 흉내 내서 봄 —
-목록이 없으면(웹판 · 개발 서버) 지금처럼 경로 그대로 · 구역 곡을 받는 동안 battle 곡 → 다 받으면 구역 곡 ·
+목록이 없으면(모두 넣은 앱 · 개발 PC) 경로 그대로 · 구역 곡을 받는 동안 battle 곡 → 다 받으면 구역 곡 ·
 못 받으면 battle 그대로 · 인트로는 컷을 받은 주소로 틀고, 못 받으면 건너뜀(본 것으로 기록 안 함) · 뒤에서 하나씩 미리 받기.
 네이티브(RemoteFilesPlugin.java)와 빌드(app/build_www.py)는 에뮬레이터에서 따로 확인 (MD/작업기록.md 12-13)."""
 import json
@@ -59,7 +59,7 @@ def run(ctx):
     g.enter_v2()
     g.wait(4500)   # 메인 화면 4초 뒤 미리 받기(main_v2.js)가 목록 없이 한 번 지나가게 — 아래에서 목록을 넣은 뒤 혼자 받지 않음
 
-    # ---- 목록이 없으면(웹판 · 개발 서버) 지금처럼 경로 그대로 ----
+    # ---- 목록이 없으면(모두 넣은 앱 · 개발 PC) 경로 그대로 ----
     st = g.js(R + "const p = 'assets/audio/bgm/zone/igyou.ogg'; return { far: RA.isRemote(p), cached: RA.cachedUrl(p), url: await RA.remoteUrl(p) };")
     ctx.check(st == {'far': False, 'cached': 'assets/audio/bgm/zone/igyou.ogg', 'url': 'assets/audio/bgm/zone/igyou.ogg'}, '목록 없음: 경로 그대로', str(st))
 

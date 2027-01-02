@@ -362,8 +362,6 @@ def run(out, part, zones, cap, smoke, audio=True):
         t0 = time.time()
         # 심사용 묶음과 같은 상태: 시험 기능은 닫고(개발 PC라 열리는 것을 막음) 잠금 해제만 엶
         page.add_init_script('window.madOverlordDevTools = false; window.madOverlordReview = true; window.madOverlordNoPerfHint = true;')
-        # 웹판에만 뜨는 안내(전체 화면 단추 · 화면 회전 안내)는 앱에 없으므로 숨김
-        page.add_init_script("document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '.v2-mobile-web { display: none !important; }'; document.head.appendChild(st); });")
         if audio:
             page.expose_function('__recAudioChunk', lambda b64: snd_file.write(base64.b64decode(b64)) and None)
             page.expose_function('__recAudioStart', lambda: snd_info.setdefault('start', time.time() - t0) and None)

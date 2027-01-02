@@ -1,5 +1,5 @@
 /* ==========================================================================
-   게임 통계 이벤트 층 (v2): 기기 안 기록으로 유입 → 첫 플레이 → 재접속을 확인한다.
+   게임 통계 이벤트 층 (v2): 기기 안 기록으로 첫 플레이 → 재접속을 확인한다.
    이벤트: first_open, session_start, screen_view, stage_start, stage_end,
            part_purchase, character_unlock(구역 도착 합류, D-119), session_end. 개인정보 없이 무작위 installId만 사용한다.
    공급자 추가: addAnalyticsProvider(event => { ... }); Firebase Analytics / GA4도
@@ -7,6 +7,7 @@
    ========================================================================== */
 
 import { VERSION, BUILD } from '../version_v2.js';
+import { isApp } from './platform_v2.js';
 import { liveTune } from './liveTune_v2.js';
 
 function readStored(key, fallback) {
@@ -41,20 +42,6 @@ export function readAnalyticsLog() {
     return log.slice();
 }
 
-function attribution(ts) {
-    const query = new URLSearchParams(window.location.search);
-    const touch = {};
-    for (const key of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term']) {
-        if (query.get(key)) touch[key] = query.get(key);
-    }
-    if (window.madOverlordApp && !Object.keys(touch).length) return touch;
-    try {
-        if (document.referrer) touch.referrer = new URL(document.referrer).host;
-    } catch (e) { /* 유효하지 않은 참조 주소는 생략 */ }
-    touch.landedAt = ts;
-    return touch;
-}
-
 export function initAnalytics() {
     if (session) return;
     const ts = Date.now();
@@ -65,14 +52,8 @@ export function initAnalytics() {
     writeStored('mo_install_id', installId);
     if (isFirstSession) writeStored('mo_first_open_at', firstOpenAt);
     session = { sessionId: randomId(), installId, firstOpenAt, startedAt: ts };
-    const lastTouch = attribution(ts);
-    let firstTouch = readStored('mo_attribution', null);
-    if (!firstTouch || typeof firstTouch !== 'object' || Array.isArray(firstTouch)) {
-        firstTouch = { ...lastTouch, landedAt: ts };
-        writeStored('mo_attribution', firstTouch);
-    }
     if (isFirstSession) track('first_open');
-    track('session_start', { firstTouch, lastTouch, isFirstSession });
+    track('session_start', { isFirstSession });
 
     const endSession = () => {
         if (sessionEnded) return;
@@ -92,7 +73,7 @@ export function track(name, params = {}) {
         ...params, name, ts,
         sessionId: session.sessionId,
         installId: session.installId,
-        platform: window.madOverlordApp ? 'app' : 'web',
+        platform: isApp() ? 'app' : 'web',   // 'web'은 개발 PC의 브라우저
         version: VERSION, build: BUILD,
         ...(liveTune.isModified() ? { tuned: 1 } : {}),   // 밸런스 조절 값으로 한 판 (시험용, D-127 — 통계에서 거르기)
         firstOpenAt: session.firstOpenAt,

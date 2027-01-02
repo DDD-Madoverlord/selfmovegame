@@ -1192,7 +1192,7 @@ function makeStorage(url, key) {
 }
 
 // src/projects.js
-var GAME_DEV = "http://localhost:8099,http://127.0.0.1:8099,https://localhost,http://localhost,http://127.0.0.1,https://madoverlord-dev.pages.dev";
+var GAME_DEV = "http://localhost:8099,http://127.0.0.1:8099,https://localhost,http://localhost,http://127.0.0.1";
 var PROJECTS = {
   zbprmbooxbymihwdhijn: { ENVIRONMENT: "dev", DEV_MOCK_IAP: "1", ALLOWED_ORIGINS: GAME_DEV }
   // 'Mad Overlord' = 개발용 (D-189)

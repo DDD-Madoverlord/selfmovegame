@@ -95,10 +95,6 @@ def run(ctx):
     g.wait(100)
     ctx.check(g.page.evaluate("""() => { const box = document.querySelector('[data-code="backup"]');
         return !box.hidden && box.value.startsWith('MO1:') && box.selectionEnd === box.value.length; }"""), '클립보드 차단 시 글상자 표시·선택')
-    with g.page.expect_download() as download:
-        g.page.click('[data-act="download-save"]')
-    ctx.check(download.value.suggested_filename.startswith('MAD-OVERLORD-') and download.value.suggested_filename.endswith('.txt'),
-              '날짜를 넣은 백업 txt 내려받기')
     g.page.fill('[data-code="import"]', '틀린 코드')
     g.page.once('dialog', lambda dialog: dialog.accept())
     g.page.click('[data-act="import-save"]')

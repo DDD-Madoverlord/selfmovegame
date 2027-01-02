@@ -17,7 +17,6 @@ import os
 import subprocess
 import sys
 import time
-import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SERVER = os.path.join(ROOT, 'supabase')
@@ -53,16 +52,12 @@ def open_game(pw, base, api, who):
 
 
 def link_click(g):
-    """연동 단추 → 구글 화면(시험 서버) → 게임으로 돌아옴 → 게임에 들어가면 이어서 연동"""
-    urllib.request.urlopen(f'{g.api}/__who?name={g.who}').read()
+    """연동 단추 → 기기의 구글 계정 창(앱에만 있어 madOverlordGoogleSignIn으로 대신) → 연동"""
+    g.js(f"window.madOverlordGoogleSignIn = async () => 'dev:{g.who}:{g.who}@example.com';")
     g.js("const acc = await import('/js/ui_v2/account_v2.js'); acc.openAccount('settings');")
     g.page.check('.v2-account [data-agree="0"]')
     g.page.check('.v2-account [data-agree="1"]')
     g.page.click('.v2-account [data-act=link]')
-    g.page.wait_for_url('**code=*', timeout=15000)
-    g.page.wait_for_selector('#btn-select-v2', state='visible', timeout=30000)
-    g.wait(300)
-    g.enter_v2()
 
 
 def after_restart(g):
@@ -209,7 +204,7 @@ def main():
             a.wait(3600)   # 진행 사본(3초마다)이 남을 때까지
             a.page.reload()
             a.enter_v2()
-            a.wait(11000)  # 방금 남긴 사본은 다른 탭일 수 있어 9초 뒤에 보냄
+            a.wait(2500)   # 다시 켜면 바로 보냄
             last = sql(state, 'SELECT result, claimed_dm FROM battle_logs ORDER BY id DESC LIMIT 1')[0]
             check(last['result'] == 'quit' and last['claimed_dm'] >= 444 and wallet()['dm'] - w0['dm'] == last['claimed_dm'], f"A 전투 중 새로고침 → 다음 접속 때 그 판을 보고 (DM {last['claimed_dm']})", (last, w0, wallet()))
             a.js("window.madOverlordGameV2.switchScreen('lab'); window.madOverlordGameV2.switchScreen('menu');")

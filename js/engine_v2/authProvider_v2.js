@@ -9,19 +9,17 @@
    서버 기록이 있는 계정이라도 고르기 화면 없이 바로 잇는 경우: 기기가 비어 있음(로그아웃 뒤 · 새 기기) → 서버 기록 / 로그인만 풀렸던 같은 계정 → 기기 기록 그대로
    연동 · 고르기가 끝나면 서버가 돌려준 기록을 기기 저장에 넣고 게임을 다시 시작 (cloudSave_v2.js) → 시작 뒤 계정 화면에 결과 안내.
 
-   구글 로그인:
-     - 웹: 구글 화면으로 이동했다가 돌아옴 → linkGoogle()은 'redirecting'을 돌려주고 화면이 바뀜. 돌아오면 installCloud()가 { resume: true }
-       → main_v2.js가 계정 화면을 열고 linkGoogle()을 이어서 부름
-     - 앱: 기기의 구글 계정 창(googleSignIn_v2.js · GoogleSignInPlugin.java) → 구글 ID 토큰 → Supabase가 확인 (D-194).
-       window.madOverlordGoogleSignIn() 이 있으면 그것을 대신 씀 (검사용) — idToken 문자열을 돌려주고, 취소하면 { reason: 'cancel' } 가 붙은 오류를 던진다.
+   구글 로그인: 기기의 구글 계정 창(googleSignIn_v2.js · GoogleSignInPlugin.java) → 구글 ID 토큰 → Supabase가 확인 (D-194). 앱에서만 된다 —
+     개발 PC의 브라우저에서는 '준비 중'(not_ready). window.madOverlordGoogleSignIn() 이 있으면 그것을 대신 씀 (검사용):
+     idToken 문자열을 돌려주고, 취소하면 { reason: 'cancel' } 가 붙은 오류를 던진다.
    ========================================================================== */
 
 import { auth, setAuthProvider } from './auth_v2.js';
-import { api, serverTarget, serverEnabled, hasSession, setSession, endSession, uuidv7, onSessionLost, onSessionCleared } from './api_v2.js';
-import { startGoogle, takeReturn, exchange, withIdToken } from './supabaseAuth_v2.js';
-import { isApp, googleSignIn, googleSignedOut } from './googleSignIn_v2.js';
+import { api, serverTarget, serverEnabled, hasSession, setSession, endSession, uuidv7, onSessionLost } from './api_v2.js';
+import { withIdToken } from './supabaseAuth_v2.js';
+import { googleSignIn, googleSignedOut } from './googleSignIn_v2.js';
 import { deviceSave, applyServerSave, bootstrap, takeNotice, leaveNotice, forgetCloud, startUploads, uploadNow,
-    prepareSignOut, clearDeviceRecord, deviceIsFresh, canResume, restartAfterOtherTab } from './cloudSave_v2.js';
+    prepareSignOut, clearDeviceRecord, deviceIsFresh, canResume } from './cloudSave_v2.js';
 import { saveIsolated } from './saveStore_v2.js';
 import { flushPendingBattles, recoverRunningBattle } from './cloudBattle_v2.js';
 import { settlePurchases } from './cloudRewards_v2.js';   // 불러오면 방치 · 튜토리얼 · 상점 · 피로도 충전 고리도 채움 (cloudHooks_v2.js)
@@ -31,21 +29,11 @@ import { isMockCommerce } from './commerceDev_v2.js';
 const CONSENT = [{ kind: 'terms', version: 'draft-20261216' }, { kind: 'privacy', version: 'draft-20261216' }];
 
 let pending = null;   // 기록 고르기 대기 { login, email } — 고르기가 끝날 때까지 로그인은 메모리에만
-let returned = null;  // 구글 화면에서 막 돌아옴 (supabaseAuth_v2.js takeReturn)
 
-/** 구글 로그인 → 토큰. 웹에서 구글 화면으로 떠나면 null */
+/** 구글 로그인 → 토큰 */
 async function googleLogin() {
-    const target = serverTarget();
-    if (returned) {
-        const back = returned;
-        returned = null;
-        if (back.error) throw Object.assign(new Error('구글 로그인 안 됨'), { reason: back.error });
-        return exchange(target, back);
-    }
-    if (typeof globalThis.madOverlordGoogleSignIn === 'function') return withIdToken(target, await globalThis.madOverlordGoogleSignIn());
-    if (isApp()) return withIdToken(target, await googleSignIn());
-    await startGoogle(target);
-    return null;
+    const signIn = globalThis.madOverlordGoogleSignIn || googleSignIn;
+    return withIdToken(serverTarget(), await signIn());
 }
 
 /** 오류 → 계정 화면 안내 이유 (account_v2.js ERR) */
@@ -87,7 +75,6 @@ export const cloudAuthProvider = {
         pending = null;
         let login;
         try { login = await googleLogin(); } catch (e) { return fail(e); }
-        if (!login) return { status: 'redirecting' };
         try {
             const g = await api('POST', '/v1/auth/check', { body: {}, login, retry: 1 });
             if (g.hasServerRecord) {
@@ -153,15 +140,13 @@ export const cloudAuthProvider = {
 /**
  * 게임 시작 때 한 번 (main_v2.js). 서버가 꺼져 있으면 아무것도 안 함(false).
  * 켜져 있으면 공급자를 끼우고, 로그인 상태면 접속 확인(bootstrap — 서버 시간 보정 · revision 기억).
- * @returns {false | { notice: object|null, resume: boolean }} notice = 연동 · 고르기 뒤 다시 시작했을 때의 안내, resume = 구글 화면에서 돌아옴(연동을 이어서)
+ * @returns {false | { notice: object|null }} notice = 연동 · 고르기 뒤 다시 시작했을 때의 안내
  */
 export function installCloud() {
     if (!serverEnabled()) return false;
     setAuthProvider(cloudAuthProvider);
     onSessionLost(() => auth.sessionLost());
-    onSessionCleared(restartAfterOtherTab);
     const notice = takeNotice();
-    returned = takeReturn();
     if (hasSession()) {
         startUploads();   // 저장 올리기 (4단계 — 연구소를 나갈 때 · 앱이 내려갈 때 · 2분마다)
         // 지난번에 못 보낸 판 보고(5단계)를 먼저 보내고 접속 확인
@@ -175,5 +160,5 @@ export function installCloud() {
         auth.sessionLost();   // 이 기기에 로그인 토큰이 없음 (예전 가짜 연동 등) → 게스트로, 다시 연동하면 됨
     }
     console.info(`[서버] ${serverTarget().url} 연결 켬${hasSession() ? ' · 로그인됨' : ''}`);
-    return { notice, resume: !!returned };
+    return { notice };
 }

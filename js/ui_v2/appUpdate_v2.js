@@ -1,11 +1,11 @@
 /* ==========================================================================
    PROJECT: MAD OVERLORD // 앱 업데이트 확인 (D-074, NAS D-081)
-   Android 앱(Capacitor)에서만: 업데이트 정보(JSON)를 읽어 지금 버전(version_v2.js)보다 새것이면
+   개발판 앱(NAS APK)에서만: 업데이트 정보(JSON)를 읽어 지금 버전(version_v2.js)보다 새것이면
    "새 버전" 창 → [업데이트] → 앱 안에서 APK를 받고(진행 막대) Android 설치 화면을 연다 (네이티브 플러그인 AppUpdate).
    - 설치 전 확인: 체크섬·패키지·서명·빌드 번호 (네이티브 플러그인).
    - 플레이판(AppUpdate 플러그인 없음)은 확인하지 않음 — 구글 플레이에서 업데이트.
    - 어디서 읽나: window.madOverlordUpdateFeed (app/update.local.json의 feed를 build_www.py가 넣음 — NAS의 latest.json),
-     없으면 GitHub 최신 릴리스. 앱 안에서는 네이티브(AppUpdate.fetchText)로 읽어 CORS에 걸리지 않음.
+     없으면 GitHub 최신 릴리스. 네이티브(AppUpdate.fetchText)로 읽어 CORS에 걸리지 않음.
    - NAS 모양 (app/release.py가 씀): { version, build, name, notes, required, file(latest.json 기준 상대 주소)|url, size, sha256 }
      GitHub 모양: 태그 vX.Y.Z + APK 첨부, 이름·설명에 [필수].
    - 새것 = 버전이 높거나, 버전이 같고 빌드가 높음. required면 [나중에] 없이 업데이트만.
@@ -17,10 +17,8 @@ import { sound } from '../engine_v2/audio/sound_v2.js';
 
 const TIMEOUT_MS = 8000;
 
-/** 앱 안인가 (웹 브라우저면 false) */
-export function isApp() {
-    return !!window.madOverlordApp && !!window.Capacitor;
-}
+/** 업데이트 플러그인 — 개발판 앱에만 있음 */
+const updater = () => window.Capacitor?.Plugins?.AppUpdate;
 
 /** 'v0.2.1' · '0.2.1-b3' → [0, 2, 1] 끼리 비교: a가 더 새것이면 1, 같으면 0, 옛것이면 -1 */
 export function compareVersions(a, b) {
@@ -72,38 +70,16 @@ export function parseFeed(r, feed) {
     };
 }
 
-/** 주소의 글을 읽음 — 앱이면 네이티브(CORS 없음), 아니면 fetch. 실패하면 null */
-async function readText(url, headers) {
-    const plugin = window.Capacitor?.Plugins?.AppUpdate;
-    if (isApp() && plugin?.fetchText) {
-        try {
-            const r = await plugin.fetchText({ url, timeout: TIMEOUT_MS, headers });
-            return r.status >= 200 && r.status < 300 ? r.text : null;
-        } catch {
-            return null;
-        }
-    }
-    const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
-    try {
-        const res = await fetch(url, { signal: ctl.signal, headers, cache: 'no-store' });
-        return res.ok ? await res.text() : null;
-    } catch {
-        return null;
-    } finally {
-        clearTimeout(timer);
-    }
-}
-
-/** 최신 릴리스 { version, build, name, notes, url, size, required } 또는 null (정보 없음·인터넷 없음) */
+/** 최신 릴리스 { version, build, name, notes, url, size, required } 또는 null (개발판 앱이 아님 · 정보 없음 · 인터넷 없음) */
 export async function fetchLatest() {
-    if (isApp() && !window.Capacitor?.Plugins?.AppUpdate) return null;
+    const plugin = updater();
+    if (!plugin) return null;
     const feed = window.madOverlordUpdateFeed || `https://api.github.com/repos/${RELEASE_REPO}/releases/latest`;
     const headers = /api\.github\.com/.test(feed) ? { Accept: 'application/vnd.github+json' } : {};
-    const text = await readText(`${feed}${feed.includes('?') ? '&' : '?'}t=${Date.now()}`, headers);   // 캐시를 거치지 않게
-    if (!text) return null;
+    const url = `${feed}${feed.includes('?') ? '&' : '?'}t=${Date.now()}`;   // 캐시를 거치지 않게
     try {
-        return parseFeed(JSON.parse(text), feed);
+        const r = await plugin.fetchText({ url, timeout: TIMEOUT_MS, headers });
+        return r.status >= 200 && r.status < 300 ? parseFeed(JSON.parse(r.text), feed) : null;
     } catch {
         return null;
     }
@@ -111,11 +87,10 @@ export async function fetchLatest() {
 
 /**
  * 새 버전 확인. silent면 새 버전이 있을 때만 창을 띄움 (앱 시작 때),
- * 아니면 "최신 버전" / "확인할 수 없음"도 알려 줌 (설정 창 버튼). 돌려주는 값: 'update' | 'latest' | 'offline' | 'web' | 'play'
+ * 아니면 "최신 버전" / "확인할 수 없음"도 알려 줌 (설정 창 버튼). 돌려주는 값: 'update' | 'latest' | 'offline' | 'play'(플러그인 없음)
  */
 export async function checkForUpdate({ silent = true, onStatus } = {}) {
-    if (!isApp()) return 'web';
-    if (!window.Capacitor?.Plugins?.AppUpdate) {
+    if (!updater()) {
         if (!silent) onStatus?.('구글 플레이에서 업데이트됩니다');
         return 'play';
     }
@@ -167,7 +142,7 @@ function showUpdateDialog(info) {
     go.addEventListener('click', async () => {
         sound.play('ui_click');
         go.disabled = true;
-        const plugin = window.Capacitor?.Plugins?.AppUpdate;
+        const plugin = updater();
         bar.hidden = false;
         status.textContent = '내려받는 중…';
         const sub = await plugin.addListener('progress', p => {

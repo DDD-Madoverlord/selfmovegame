@@ -8,6 +8,7 @@
    ========================================================================== */
 
 import { VERSION, BUILD, legalUrl, openLegal } from '../version_v2.js';
+import { devParam } from '../engine_v2/platform_v2.js';
 import { reviewBuild } from '../engine_v2/devGate_v2.js';
 import * as saveStore from '../engine_v2/saveStore_v2.js';
 import { ROSTER } from '../engine_v2/roster_v2.js';
@@ -21,14 +22,8 @@ import { openAccount } from './account_v2.js';
 const CONSENT_KEY = 'mo_v2_consent';   // 약관·개인정보 동의 (한 번) — 저장 백업에도 들어감
 const KEY_ART = 'assets/sprites/intro/st1/A.webp';
 
-function localHost() {
-    return typeof location !== 'undefined' && ['localhost', '127.0.0.1', ''].includes(location.hostname);
-}
-
 /** 시작 화면을 건너뛸지: 로컬 주소의 ?skipTitle=1 (자동 검사 · 측정) */
-export function skipTitle() {
-    return localHost() && new URLSearchParams(location.search).get('skipTitle') === '1';
-}
+export const skipTitle = () => devParam('skipTitle') === '1';
 
 function consented() {
     try { return !!JSON.parse(saveStore.load(CONSENT_KEY) || 'null'); } catch (e) { return false; }

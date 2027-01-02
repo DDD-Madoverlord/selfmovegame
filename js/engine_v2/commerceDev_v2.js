@@ -1,14 +1,12 @@
 /* 시험은 후보 환경 + 명시적 활성화일 때만. 일반 저장에는 쓰지 않는다. */
 import * as saveStore from './saveStore_v2.js';
+import { runtime } from './platform_v2.js';
 
 let enabled = false;
+/** environment = 돌고 있는 곳 (platform_v2.js) · candidate = 가짜 결제를 켤 수 있는 곳(개발 PC · 개발판 앱)인가 */
 export function commerceEnvironment(env = globalThis) {
-    const loc = env.location || {};
-    const appDev = !!env.Capacitor?.Plugins?.AppUpdate;
-    const app = !!env.madOverlordApp || !!env.Capacitor?.isNativePlatform?.();
-    const local = !app && ['http:', 'https:'].includes(loc.protocol)
-        && ['localhost', '127.0.0.1', '[::1]'].includes(loc.hostname);
-    return { candidate: appDev || local, appDev, environment: appDev ? 'app-dev' : local ? 'local' : 'public' };
+    const environment = runtime(env), appDev = environment === 'app-dev';
+    return { candidate: appDev || environment === 'local', appDev, environment };
 }
 export function isMockCommerce() { return enabled && commerceEnvironment().candidate; }
 export function initCommerceDev({ env = globalThis, explicit = false } = {}) {

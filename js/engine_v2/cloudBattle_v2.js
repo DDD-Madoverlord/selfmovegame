@@ -217,21 +217,13 @@ export function leaveCloudBattle(battle) {
     if (entry) flushPendingBattles().catch(() => 0);
 }
 
-/** 지난번 전투 중에 앱이 꺼졌으면 그 판을 대기열에 (접속 때 한 번). 방금 남긴 사본이면 다른 탭이 싸우는 중일 수 있어 잠시 뒤 다시 봄 */
+/** 지난번 전투 중에 앱이 꺼졌으면 그 판을 대기열에 넣음 (접속 때 한 번 — 바로 뒤에 authProvider_v2 installCloud가 보냄) */
 export function recoverRunningBattle() {
-    const read = () => { try { return JSON.parse(localStorage.getItem(RUN_KEY) || 'null'); } catch (e) { return null; } };
-    const found = read();
-    if (!found || !found.body) return;
-    const take = () => {
-        const now = read();
-        if (now && now.body.requestKey === found.body.requestKey) {
-            if (now.at !== found.at) return;   // 사본이 계속 바뀜 = 다른 탭에서 싸우는 중
-            localStorage.removeItem(RUN_KEY);
-        }
-        enqueue(found);
-    };
-    if (Date.now() - found.at > RUN_EVERY_MS * 3) { take(); return; }
-    setTimeout(() => { take(); flushPendingBattles().catch(() => 0); }, RUN_EVERY_MS * 3);
+    let found = null;
+    try { found = JSON.parse(localStorage.getItem(RUN_KEY) || 'null'); } catch (e) { /* 깨진 사본 */ }
+    if (!found?.body) return;
+    enqueue(found);
+    localStorage.removeItem(RUN_KEY);
 }
 
 /** 판 → 보고. result가 없으면 작전 포기. 보낼 것이 없으면(번 DM 없는 포기) null */

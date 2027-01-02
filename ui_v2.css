@@ -2944,41 +2944,7 @@ body.v2-fit .v2-growth__box { width: 940px; max-height: 655px; }
 .v2-showroom__stats dt .v2-icon, .v2-chip--res em, .v2-mlabskills,
 .v2-charcard__stats .is-mobile, .v2-charcard__stats dt .v2-icon, .v2-partcard__totals { display: none; }
 .v2-bar__text small { font-size: inherit; }
-.v2-settings .v2-btn.is-on { color: #16120a; --btn-c: var(--v2-amber); }   /* 설정 '화면 배치'에서 고른 단추 */
-.v2-settings [data-layout] { min-width: 0; padding: 10px 14px; white-space: nowrap; }
-
-/* ---------- 모바일 웹: 가로 화면·전체 화면·앱 안 브라우저 안내 ---------- */
-.v2-mobile-web { font-family: var(--v2-font); color: var(--v2-text); }
-.v2-mobile-web [hidden] { display: none !important; }
-.v2-mobile-web__portrait {
-    position: fixed; inset: 0; z-index: 20000;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 16px; padding: 110px 24px 32px; box-sizing: border-box;
-    background: var(--v2-bg); text-align: center;
-    border-top: 4px solid var(--v2-amber);
-}
-.v2-mobile-web__rotate { width: 72px; height: 72px; flex-shrink: 0; color: var(--v2-amber); }
-.v2-mobile-web__portrait h2 { margin: 0; font-size: 24px; color: var(--v2-amber); }
-.v2-mobile-web__portrait p { margin: 0; font-size: 14px; color: var(--v2-dim); }
-.v2-mobile-web__fullscreen, .v2-mobile-web__external, .v2-mobile-web__close {
-    border: 1px solid var(--v2-edge); border-radius: 4px;
-    background: var(--v2-steel-lo); color: var(--v2-amber);
-    padding: 10px 12px; font: inherit; font-size: 13px; cursor: pointer;
-    text-decoration: none; text-align: center;
-}
-.v2-mobile-web > .v2-mobile-web__fullscreen {
-    position: fixed; right: max(10px, env(safe-area-inset-right));
-    bottom: max(10px, env(safe-area-inset-bottom)); z-index: 19000;
-}
-.v2-mobile-web__banner {
-    position: fixed; top: 0; left: 0; right: 0; z-index: 21000;
-    display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
-    padding: 10px 48px 10px 12px; padding-top: max(10px, env(safe-area-inset-top));
-    background: var(--v2-steel-lo); border-bottom: 1px solid var(--v2-edge);
-    font-size: 13px; line-height: 1.5;
-}
-.v2-mobile-web__banner > span:first-child { flex: 1 1 260px; }
-.v2-mobile-web__close { position: absolute; top: 8px; right: 8px; font-size: 20px; padding: 4px 10px; }
+.v2-settings .v2-btn.is-on { color: #16120a; --btn-c: var(--v2-amber); }   /* 설정에서 고른 단추 (소리 묶음) */
 
 /* ??? ?? ?? ?? (v2) */
 .v2-charcard.is-coming-soon { border-style: dashed; border-color: #aa9063; }
