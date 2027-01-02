@@ -26,7 +26,7 @@ import { sound } from '../engine_v2/audio/sound_v2.js';
 import { icon, fillIcons } from './icons.js';
 import { openSettings } from './settingsPanel_v2.js';
 import { GRADES, gradeOf, gradeIndex, SKILL_LEVEL } from '../engine_v2/growth_v2.js';
-import { optionText } from './growthUi_v2.js';
+import { optionText, optionCardHtml } from './growthUi_v2.js';
 import { refreshCurrency } from './currencyBar_v2.js';
 import { setOf, setIdOf, setCounts, setLabelOf, setBonusList, isDropOnly, SETS, SET_TIERS, SET_PERKS } from '../engine_v2/sets_v2.js';
 import { ROLE as ROLE_MODS, MELEE_FEATURE } from '../engine_v2/battle/tuning.js';
@@ -378,6 +378,7 @@ export class LabController {
                     <div class="v2-partcard__stats">HP +${st.hp} · DPS +${st.dps}${st.range ? ` · RNG +${st.range}` : ''}${(t => (t ? ` · <b class="v2-partcard__trait">${t}</b>` : ''))(partTraitText(slot, part))}</div>
                     <dl class="v2-partcard__totals"></dl>
                     ${sk ? `<div class="v2-partcard__skill" style="--sk:${sk.color}"><em>${ROLE[slot].tag}</em>${icon(sk.icon, 13)}${sk.name}</div>` : '<div class="v2-partcard__skill">스킬 없음</div>'}
+                    ${optionCardHtml(part.id)}
                 </div>`;
             card.addEventListener('click', () => {
                 gameState.selectCartPart(slot, part.id);
@@ -743,8 +744,9 @@ export class LabController {
         if (gTag) { gTag.textContent = gShow ? gv.name : ''; gTag.style.setProperty('--grade', gv.color); }
         const opts = $('lab-upg-opts-v2');
         const craft = valid && !owned0 ? progress.craftCost(part.id) : null;   // 안 가진 세트 파츠: 조각으로 만들기 (Q-008)
-        if (opts) opts.textContent = valid && owned0 ? (optionText(part.id) || (g.id === 'common' ? '옵션 없음 — 레어부터 (하드 이상 드랍·조각)' : ''))
-            : craft ? `파츠 조각 ${craft.shards}개 + DM ${craft.dm.toLocaleString()}로 만들 수 있음 (보유 조각 ${progress.shards}) · ${isDropOnly(part) ? '보스 첫 클리어(헬 이상) 확정 보상으로도 나옴' : 'DM으로도 살 수 있음'}` : '';
+        // 옵션은 파츠마다 정해져 있어 얻기 전에도 보임 (D-200). 만드는 값은 [만들기] 단추에도 있음
+        if (opts) opts.textContent = !valid ? '' : optionText(part.id)
+            + (craft ? ` · 조각 ${craft.shards}개 + DM ${craft.dm.toLocaleString()}으로 만들 수 있음 (보유 조각 ${progress.shards})${isDropOnly(part) ? '' : ' · DM으로도 살 수 있음'}` : '');
         const gc = valid ? progress.shardUpgradeCost(part.id) : null;
         const gBtn = $('btn-grade-v2');
         if (gBtn) {

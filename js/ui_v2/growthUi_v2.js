@@ -45,10 +45,22 @@ export function gradeTag(partId) {
     return g.id === 'common' ? '' : `<span class="v2-gradetag" style="--grade:${g.color}">${g.name}</span>`;
 }
 
-/** 옵션 한 줄 */
+// 옵션은 파츠마다 정해져 있음 (partOptions_v2.js, D-200) → 얻기 전에도, 등급을 올리기 전에도 무엇이 붙는지 보여 줌
+const optionList = (ids, fmt) => ids.map(o => OPTIONS[o]).filter(Boolean).map(fmt).join(' · ');
+
+/** 연구소 강화 줄: "옵션: 공성(…) · 유니크로 올리면 + 보스 사냥꾼(…)" */
 export function optionText(partId) {
-    const opts = progress.optionsOf(partId).map(o => OPTIONS[o]).filter(Boolean);
-    return opts.length ? `옵션: ${opts.map(o => `${o.name}(${o.desc})`).join(' · ')}` : '';
+    const { now, next } = progress.optionPreview(partId), full = o => `${o.name}(${o.desc})`;
+    return [now.length ? `옵션: ${optionList(now, full)}` : '옵션 없음',
+        next ? `${gradeOf(next.grade).name}로 올리면 + ${optionList(next.options, full)}` : ''].filter(Boolean).join(' · ');
+}
+
+/** 파츠 카드의 옵션 줄 (HTML) — 휴대폰은 고른 카드에만 (강화 줄의 옵션은 휴대폰에서 숨김) */
+export function optionCardHtml(partId) {
+    const { now, next } = progress.optionPreview(partId);
+    const line = (o, pre = '') => `${pre}<b>${o.name}</b> ${o.desc}`;
+    return [...now.map(id => `<div class="v2-partcard__opt">${line(OPTIONS[id])}</div>`),
+        ...(next ? next.options.map(id => `<div class="v2-partcard__opt is-next">${line(OPTIONS[id], `${gradeOf(next.grade).name}부터 `)}</div>`) : [])].join('');
 }
 
 // ---- 작전 지원 창 ----

@@ -94,6 +94,9 @@ WEB_HEADERS = '''/assets/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
 '''
+# 심사용 웹판: 검색에 걸리지 않게 ('/*' 묶음에 이어 붙음 — 12-28, 심사 전용 주소에 따로 올림)
+REVIEW_HEADERS = '''  X-Robots-Tag: noindex, nofollow, noarchive
+'''
 
 
 def web_head():
@@ -368,7 +371,7 @@ def main():
     total, count = st['total'], st['count']
     if web:
         with open(os.path.join(out, '_headers'), 'w', encoding='utf-8') as f:
-            f.write(WEB_HEADERS)
+            f.write(WEB_HEADERS + (REVIEW_HEADERS if review else ''))
         count, total = check_web_limits(out)
         print(f'web: 파일 {count}개, {total / 1048576:.1f} MB → {out} · 버전 {version} (빌드 {build})')
     else:
@@ -383,7 +386,7 @@ def main():
     print(f'다시 압축: {st["converted"]}개 줄임, {st["conv_before"] / 1048576:.1f} → {st["conv_after"] / 1048576:.1f} MB'
           f' · 캐시 적중 {st["hits"]}개' + (' · --no-webp (다시 압축 안 함)' if not webp else ''))
     if web:
-        print('심사용 웹판 — 공개 주소에 올리지 말 것 (잠금 해제 기능이 들어 있음)' if review else '배포 명령(저장소 루트에서): npx wrangler pages deploy app/web --project-name <이름>')
+        print('심사용 웹판 — 출시용 · 팀 테스트용 주소에 올리지 말 것 (잠금 해제 기능이 들어 있음). 추측하기 어려운 이름의 심사 전용 Pages 프로젝트에만' if review else '배포 명령(저장소 루트에서): npx wrangler pages deploy app/web --project-name <이름>')
 
 
 if __name__ == '__main__':

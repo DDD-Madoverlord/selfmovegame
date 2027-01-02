@@ -310,7 +310,7 @@ class Progress {
         return `${gradeOf(lock.tier).name} 파츠는 이 캐릭터의 ${gradeOf(lock.from).name} 파츠를 ${lock.need}개 가지면 열립니다 (지금 ${lock.have}개)`;
     }
 
-    /** 장바구니 확정: 보유하지 않은 파츠는 구매 후 장착 (세트 파츠는 등급 바닥만큼 옵션을 채움) */
+    /** 장바구니 확정: 보유하지 않은 파츠는 구매 후 장착 (세트 파츠는 등급 바닥만큼 정해진 옵션이 붙음) */
     confirmCart() {
         const locked = this.cartLocked();
         if (locked.length) return { success: false, reason: `${locked[0].name}: 드랍·조각으로만 얻는 파츠입니다` };

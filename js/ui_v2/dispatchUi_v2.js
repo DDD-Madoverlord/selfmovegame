@@ -11,7 +11,7 @@ import { progress } from '../engine_v2/progress_v2.js';
 import { rosterOf, ROSTER, SLOTS, partsOfCharacter } from '../engine_v2/roster_v2.js';
 import { CHAPTERS } from '../engine_v2/stages_v2.js';
 import { isZoneReleased, releaseLabelOf } from '../engine_v2/contentSchedule_v2.js';
-import { DISPATCH, gradeOf } from '../engine_v2/growth_v2.js';
+import { DISPATCH } from '../engine_v2/growth_v2.js';
 import { ENEMY_TYPES } from '../engine_v2/enemies_v2.js';
 import { ENEMY_ART } from '../engine_v2/enemyArt_v2.js';
 import { VFX_SHEETS } from '../engine_v2/vfx/vfxPlayer.js';
@@ -435,8 +435,7 @@ function rewardHtml(zone) {
     const r = DISPATCH.reward(zone);
     return `<li class="is-dm"><b>${r.dm.toLocaleString()}</b><small>DM</small></li>`
         + `<li class="is-shard"><b>${r.shards}</b><small>조각</small></li>`
-        + `<li class="is-core"><b>${r.cores}</b><small>코어</small></li>`
-        + `<li class="is-part"><b>${Math.round(r.partChance * 100)}%</b><small>파츠</small></li>`;
+        + `<li class="is-core"><b>${r.cores}</b><small>코어</small></li>`;
 }
 
 // ---- 새 파견 ----
@@ -465,7 +464,7 @@ function newHtml() {
         ${zones.length ? `<div class="v2-dsp-zones">${zoneCards}</div><div class="v2-dsp-chars">${chars}</div>
         <div class="v2-dsp-go">${ex ? `<span>예상 보상</span><ul class="v2-dsp__reward">${rewardHtml(pickedZone)}</ul>` : ''}
             <button data-act="dispatch" data-char="${pickedChar || ''}" data-zone="${pickedZone || ''}" ${can ? '' : 'disabled'}>파견 보내기</button></div>
-        <p class="v2-growth__hint">파츠는 30% 확률로 그 캐릭터 것 (레어 이하). 기록·장면은 연출이고 보상은 구역으로 정해져요.</p>`
+        <p class="v2-growth__hint">보상은 구역마다 정해져 있어요. 기록·장면은 연출이에요.</p>`
         : `${CHAPTERS.some(ch => !isZoneReleased(ch.zone)) ? `<div class="v2-dsp-zones">${zoneCards}</div>` : ''}<p class="v2-growth__hint">노말에서 구역 보스전(1-B)을 깨면 그 구역에 파견할 수 있어요.</p>`}
     </section>`;
 }
@@ -487,14 +486,12 @@ export function showReturn(r) {
     const el = document.createElement('div');
     el.className = 'v2-dsp-back';
     el.style.setProperty('--sk', ro ? ro.color : '#888');
-    const g = r.part ? gradeOf(r.part.grade) : null;
     const rows = [[`+${r.dm.toLocaleString()}`, 'DM', 'is-dm'], [`+${r.shards}`, '파츠 조각', 'is-shard'], [`+${r.cores}`, '스킬 코어', 'is-core']];
-    if (r.part) rows.push([esc(r.part.name), `${g.name} 파츠 ${r.part.type === 'refund' ? '(이미 있어 조각으로 환급)' : '획득'}`, 'is-part']);
     el.innerHTML = `<div class="v2-dsp-back__art" style="background-image:${z.back ? `url('${z.back}'), ` : ''}url('${z.far[0]}')"></div>
         <canvas class="v2-dsp-back__rig"></canvas>
         <div class="v2-dsp-back__card">
             <h3>귀환 완료</h3><p><b>${esc(ro ? ro.faction : r.character)}</b> · 구역 ${r.zone} ${esc(shortZone(r.zone))}</p>
-            <ul>${rows.map(([v, k, cls], i) => `<li class="${cls}" style="animation-delay:${0.25 + i * 0.18}s${cls === 'is-part' && g ? `;--grade:${g.color}` : ''}"><b>${v}</b><small>${k}</small></li>`).join('')}</ul>
+            <ul>${rows.map(([v, k, cls], i) => `<li class="${cls}" style="animation-delay:${0.25 + i * 0.18}s"><b>${v}</b><small>${k}</small></li>`).join('')}</ul>
             <button data-act="dspClose">확인</button>
         </div>`;
     const rig = makeRig(el.querySelector('canvas'), r.character, { width: 340, height: 300, rootX: 170, rootY: 282, scale: 0.42, fit: { x: 14, y: 10 } });
