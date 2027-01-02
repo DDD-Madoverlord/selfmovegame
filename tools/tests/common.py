@@ -97,8 +97,12 @@ class Game:
             self.errors.append('console: ' + msg.text[:300])
 
     def enter_v2(self):
-        if self.page.locator('#screen-mode-selector').count():   # 선택 화면이 없으면 이미 v2로 들어가는 중 (index.html 자동 시작)
-            self.page.click('#btn-select-v2')
+        # 선택 단추가 보일 때까지 기다림 — 백업 가져오기처럼 게임이 스스로 새로 고치는 중이면 예전 화면을 보고 지나치지 않게
+        try:
+            self.page.click('#btn-select-v2', timeout=8000)
+        except Exception:   # 선택 화면 없이 바로 v2로 들어간 경우 (index.html 자동 시작)
+            if not self.page.locator('#screen-menu-v2').count():
+                raise
         self.page.wait_for_selector('#screen-menu-v2.active', timeout=30000)
         self.page.wait_for_selector('.v2-loading', state='detached', timeout=30000)
         # 스토리 인트로(1-1·2-1·3-1 첫 출격, D-100)는 출격 단추를 누르는 검사마다 끼어들므로 끔 — test_story_intro.py만 다시 켬

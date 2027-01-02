@@ -199,7 +199,7 @@ def run(ctx):
     code = g.js("const {exportSave}=await import('/js/engine_v2/progress_v2.js');return exportSave();")
     g.js('gameState.darkMatter=7;progress.save();')
     with g.page.expect_navigation(timeout=15000):   # 가져오면 게임이 새로고침함 — 그 새로고침을 기다림 (안 기다리면 가끔 시간 초과)
-        g.js(f"const {{importSave}}=await import('/js/engine_v2/progress_v2.js');importSave({json.dumps(code)});")
+        g.js(f"const {{importSave}}=await import('/js/engine_v2/progress_v2.js');setTimeout(() => importSave({json.dumps(code)}), 0);")   # 이 호출이 끝난 뒤에 새로고침
     g.enter_v2()
     ctx.check(g.js("return gameState.darkMatter!==7 && progress.tutorial.rewardClaimed && progress.tutorial.introSeen.length===3;"),
               '백업 실제 내보내기·가져오기 왕복: 완료·수령·소개 상태 보존')
